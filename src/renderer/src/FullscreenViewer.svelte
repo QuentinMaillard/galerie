@@ -23,6 +23,7 @@
   let loaded = $state(false)
 
   let stageEl: HTMLDivElement | undefined = $state()
+  let viewerEl: HTMLDivElement | undefined = $state()
   let artworkEl: HTMLImageElement | undefined = $state()
   let idleTimer: ReturnType<typeof setTimeout> | undefined
   let dragStart = { x: 0, y: 0 }
@@ -48,18 +49,22 @@
   }
 
   // Dimensions réellement occupées par l'œuvre dans la fenêtre, une fois
-  // contenue dans la scène : sert à borner le glissement.
+  // contenue dans la scène : sert à borner le glissement. On mesure l'image
+  // telle qu'elle est affichée (orientation EXIF comprise), pas les métadonnées
+  // du fichier.
   function contentSize(): { width: number; height: number } {
     if (!stageEl) {
       return { width: 0, height: 0 }
     }
     const stageWidth = stageEl.offsetWidth
     const stageHeight = stageEl.offsetHeight
-    if (!image || image.width <= 0 || image.height <= 0) {
+    const width = artworkEl?.naturalWidth ?? 0
+    const height = artworkEl?.naturalHeight ?? 0
+    if (width <= 0 || height <= 0) {
       return { width: stageWidth, height: stageHeight }
     }
-    const fit = Math.min(stageWidth / image.width, stageHeight / image.height)
-    return { width: image.width * fit, height: image.height * fit }
+    const fit = Math.min(stageWidth / width, stageHeight / height)
+    return { width: width * fit, height: height * fit }
   }
 
   function clampOffset(): void {
@@ -117,6 +122,18 @@
   })
 
   $effect(() => {
+    // Le focus entre dans la visionneuse : sans cela, Espace ou Entrée
+    // réactiveraient le bouton de la grille resté focalisé dessous.
+    const previous = document.activeElement
+    viewerEl?.focus()
+    return () => {
+      if (previous instanceof HTMLElement) {
+        previous.focus()
+      }
+    }
+  })
+
+  $effect(() => {
     // Une image déjà en cache peut être complète avant l'attachement de onload.
     if (artworkEl?.complete && artworkEl.naturalWidth > 0) {
       loaded = true
@@ -161,9 +178,11 @@
 </script>
 
 <div
+  bind:this={viewerEl}
   class="viewer"
   class:idle
   role="presentation"
+  tabindex="-1"
   onwheel={onWheel}
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}
@@ -249,6 +268,7 @@
     background: var(--paper);
     user-select: none;
     touch-action: none;
+    outline: none;
   }
 
   .viewer.idle,
