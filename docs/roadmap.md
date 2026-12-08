@@ -34,7 +34,8 @@ moi.
 - Aucune fioriture d'interface : ni compteur, ni nom de fichier, ni barre de
   progression. Seules deux flèches basses et une croix, qui s'effacent quand la
   souris s'immobilise ; la contemplation ne doit rien avoir sous les yeux.
-- Le curseur disparaît après quelques secondes d'inactivité.
+- Le curseur et les commandes s'effacent dès que la souris s'immobilise (0,7 s),
+  en 0,7 s de fondu : on ne doit rien avoir sous les yeux.
 - Les images voisines sont préchargées pour que la flèche soit instantanée.
 - La navigation manuelle coupe net. Le fondu est réservé au diaporama (F9) :
   naviguer n'est pas contempler.
