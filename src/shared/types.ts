@@ -9,6 +9,7 @@ export interface ImageEntry {
   width: number
   height: number
   thumbUrl: string
+  fullUrl: string
 }
 
 export interface ChooseResult {

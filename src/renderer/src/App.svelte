@@ -2,11 +2,13 @@
   import { onMount } from 'svelte'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
+  import FullscreenViewer from './FullscreenViewer.svelte'
   import type { ImageEntry } from '../../shared/types'
 
   let loading = $state(true)
   let sourceFolder = $state<string | null>(null)
   let images = $state<ImageEntry[]>([])
+  let viewerIndex = $state<number | null>(null)
 
   onMount(async () => {
     const settings = await window.api.getSettings()
@@ -32,5 +34,8 @@
 {:else if !sourceFolder}
   <Welcome {chooseFolder} />
 {:else}
-  <MasonryGrid {images} />
+  <MasonryGrid {images} onopen={(index) => (viewerIndex = index)} />
+  {#if viewerIndex !== null}
+    <FullscreenViewer {images} index={viewerIndex} onclose={() => (viewerIndex = null)} />
+  {/if}
 {/if}

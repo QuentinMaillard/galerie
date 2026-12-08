@@ -3,14 +3,18 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { loadSettings, saveSettings } from './config'
 import { scanImages } from './scanner'
-import { setRegistry } from './thumbnails'
-import { registerThumbProtocol } from './protocol'
+import { setRegistry } from './registry'
+import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
 import type { Settings, ChooseResult, ImageEntry } from '../shared/types'
 
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'thumb',
+    privileges: { secure: true, stream: true }
+  },
+  {
+    scheme: 'image',
     privileges: { secure: true, stream: true }
   }
 ])
@@ -36,6 +40,10 @@ function createWindow(): void {
 
   win.on('ready-to-show', () => win.show())
 
+  win.webContents.on('preload-error', (_event, preloadPath, error) => {
+    console.error(`Échec du preload ${preloadPath} :`, error)
+  })
+
   if (process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -45,6 +53,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   registerThumbProtocol()
+  registerImageProtocol()
 
   ipcMain.handle(IPC.getSettings, (): Settings => loadSettings())
 

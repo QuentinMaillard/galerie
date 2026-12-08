@@ -34,8 +34,19 @@ img {
 }
 
 .item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
   break-inside: avoid;
   margin-bottom: 28px;
+  cursor: pointer;
+}
+
+.item:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 4px;
 }
 
 .item img {

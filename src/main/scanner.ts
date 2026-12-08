@@ -40,7 +40,8 @@ export async function scanImages(root: string): Promise<ImageEntry[]> {
       name: basename(file, extname(file)),
       width,
       height,
-      thumbUrl: `thumb://${id}`
+      thumbUrl: `thumb://${id}`,
+      fullUrl: `image://${id}`
     })
   }
 

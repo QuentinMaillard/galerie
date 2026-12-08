@@ -2,16 +2,10 @@ import { app } from 'electron'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import sharp from 'sharp'
+import { getSourcePath } from './registry'
 
 const THUMB_WIDTH = 480
 const THUMB_QUALITY = 80
-
-// id -> chemin source. Reconstruit à chaque scan (cache en mémoire uniquement).
-let registry = new Map<string, string>()
-
-export function setRegistry(entries: { id: string; path: string }[]): void {
-  registry = new Map(entries.map((entry) => [entry.id, entry.path]))
-}
 
 function thumbnailsDir(): string {
   return join(app.getPath('userData'), 'thumbnails')
@@ -29,7 +23,7 @@ export async function getOrCreateThumbnail(id: string): Promise<string> {
     return target
   }
 
-  const source = registry.get(id)
+  const source = getSourcePath(id)
   if (!source) {
     throw new Error(`Unknown thumbnail id: ${id}`)
   }
