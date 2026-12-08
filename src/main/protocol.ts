@@ -5,7 +5,7 @@ import { getOrCreateThumbnail } from './thumbnails'
 import { getSourcePath } from './registry'
 import { mimeTypeFor, needsTranscoding } from './imageFormat'
 
-const TRANSCODE_QUALITY = 92
+const TRANSCODE_QUALITY = 95
 
 export function registerThumbProtocol(): void {
   protocol.handle('thumb', async (request) => {
@@ -30,7 +30,10 @@ export function registerImageProtocol(): void {
       }
 
       if (needsTranscoding(source)) {
-        const jpeg = await sharp(source).rotate().jpeg({ quality: TRANSCODE_QUALITY }).toBuffer()
+        const jpeg = await sharp(source)
+          .rotate()
+          .jpeg({ quality: TRANSCODE_QUALITY, chromaSubsampling: '4:4:4' })
+          .toBuffer()
         return new Response(new Uint8Array(jpeg), {
           headers: { 'content-type': 'image/jpeg' }
         })

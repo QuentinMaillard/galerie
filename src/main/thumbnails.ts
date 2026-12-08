@@ -1,14 +1,30 @@
 import { app } from 'electron'
 import { join } from 'node:path'
-import { existsSync, mkdirSync, renameSync } from 'node:fs'
+import { existsSync, renameSync } from 'node:fs'
 import sharp from 'sharp'
 import { getSourcePath } from './registry'
+import { prepareCacheDir } from './thumbnailCache'
 
-const THUMB_WIDTH = 480
-const THUMB_QUALITY = 80
+// 960 px couvre une colonne de 300 px CSS sur un écran 2x, avec de la marge.
+const THUMB_WIDTH = 960
+const THUMB_QUALITY = 85
+
+// Toute modification de ces paramètres doit changer la spécification : le cache
+// est alors purgé au prochain scan.
+const THUMB_SPEC = `${THUMB_WIDTH}px-q${THUMB_QUALITY}-444`
+
+let prepared = false
 
 function thumbnailsDir(): string {
   return join(app.getPath('userData'), 'thumbnails')
+}
+
+function ensureCache(): void {
+  if (prepared) {
+    return
+  }
+  prepareCacheDir(thumbnailsDir(), THUMB_SPEC)
+  prepared = true
 }
 
 function cachePath(id: string): string {
@@ -18,6 +34,8 @@ function cachePath(id: string): string {
 const pending = new Map<string, Promise<string>>()
 
 export async function getOrCreateThumbnail(id: string): Promise<string> {
+  ensureCache()
+
   const target = cachePath(id)
   if (existsSync(target)) {
     return target
@@ -34,12 +52,11 @@ export async function getOrCreateThumbnail(id: string): Promise<string> {
   }
 
   const job = (async () => {
-    mkdirSync(thumbnailsDir(), { recursive: true })
     const tmp = `${target}.tmp`
     await sharp(source)
       .rotate()
       .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
-      .jpeg({ quality: THUMB_QUALITY })
+      .jpeg({ quality: THUMB_QUALITY, chromaSubsampling: '4:4:4', mozjpeg: true })
       .toFile(tmp)
     renameSync(tmp, target)
     return target
