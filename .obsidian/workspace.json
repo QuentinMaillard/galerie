@@ -23,18 +23,33 @@
             }
           },
           {
-            "id": "ace55829c5738564",
+            "id": "5833219385befbfb",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "docs/features/F3 — Favori.md",
+                "file": "docs/features/F4 — Édition des champs.md",
                 "mode": "source",
                 "source": false,
                 "propertiesDisplay": null
               },
               "icon": "lucide-file",
-              "title": "F3 — Favori"
+              "title": "F4 — Édition des champs"
+            }
+          },
+          {
+            "id": "e537a4f47612e3ea",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/features/F6 — Index et date d'ajout.md",
+                "mode": "source",
+                "source": false,
+                "propertiesDisplay": null
+              },
+              "icon": "lucide-file",
+              "title": "F6 — Index et date d'ajout"
             }
           }
         ]
@@ -207,41 +222,45 @@
   },
   "active": "e04c2c8d2490ca6d",
   "lastOpenFiles": [
+    "docs/features/F16 - Ajouter un bouton sous la croix pour affhicher le pannel d'infos.md",
+    "out/renderer/assets/index-Do2dWaib.js",
+    "electron.vite.config.ts.1796773128065-78133d7e6f4508.mjs",
+    "docs/features/EPIC 2 - extension web.md",
+    "out/renderer/assets/index-B-p7j-Fl.js",
+    "electron.vite.config.ts.1796773112992-1db24898b24f68.mjs",
+    "src/renderer/src/dateFormat.ts",
+    "f6-btime",
+    "docs/features/EPIC 1 - Créer des modes différents.md",
+    "docs/features/F15 - Nouveaux champs.md",
+    "oeuvres/Friedrich_Kunath_Storms-Never-Last.png_exiftool_tmp",
+    "out/renderer/assets/index-ySA2pDmK.css",
+    "out/renderer/assets/index-cQdw5V2E.js",
+    "electron.vite.config.ts.1796772684731-f69c0b1bb8b498.mjs",
+    "docs/features/F14 - Animations et UI.md",
+    "oeuvres/Kawase-Hasui_Snow-at-Zojo-ji-I.jpg",
+    "oeuvres/Kawase-Hasuiii_Snow-at-Zojo-ji-I.jpg",
+    "oeuvres/Maurits-Cornelis-Escher_Three-Worldsss_1955.jpg",
+    "docs/features/F4.5 - Utiliser le nom de fichier comme metadata.md",
+    "docs/features/F6 — Index et date d'ajout.md",
+    "docs/features/F13 - Création automatique des champs.md",
+    "docs/features/F4 — Édition des champs.md",
     "docs/features/F3 — Favori.md",
-    "docs/features/F2 — Panneau d'informations en lecture.md",
-    "docs/features.base",
-    "electron.vite.config.ts.1796763301765-65e017fed471d8.mjs",
-    "out/renderer/assets/index-Dh4cibNh.js",
-    "electron.vite.config.ts.1796763301214-03b0a17d5a0858.mjs",
-    "electron.vite.config.ts.1796763096872-dd5b64bea36d9.mjs",
-    "out/renderer/assets/index-D1w39cyC.js",
-    "out/renderer/assets/index-DciC1uaL.css",
-    "electron.vite.config.ts.1796763096324-a9cb41064cf948.mjs",
-    "png-probe2.mjs",
-    "test/metadataRequest.test.ts",
-    "node_modules/exiftool-vendored.pl/README.md",
-    "node_modules/luxon/README.md",
-    "node_modules/luxon/LICENSE.md",
-    "node_modules/exiftool-vendored/SECURITY.md",
-    "node_modules/exiftool-vendored/README.md",
-    "node_modules/exiftool-vendored/CHANGELOG.md",
-    "node_modules/batch-cluster/SECURITY.md",
-    "node_modules/batch-cluster/README.md",
-    "node_modules/batch-cluster/CHANGELOG.md",
-    "node_modules/@photostructure/tz-lookup/README.md",
-    "node_modules/@types/luxon/README.md",
-    "node_modules/he/README.md",
-    "node_modules/fsevents/README.md",
-    "docs/templates/story.md",
-    "docs/templates/feature.md",
-    "docs/features/F1 — Visionneuse plein écran.md",
-    "docs/roadmap.md",
-    "docs/features/F11 — Réglages.md",
-    "docs/features/F10 — Sélection multiple dans la grille.md",
-    "docs/features/F9 — Diaporama.md",
-    "docs/features/F8 — Surveillance du dossier.md",
-    "docs/features/F7 — Timeline.md",
-    "docs/features/F5 — Tri, filtres, recherche.md",
-    "docs/features/F4 — Édition des champs.md"
+    "docs/features/F12 — Pouvoir afficher les raccourcis clavier.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@types/luxon/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@photostructure/tz-lookup/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-libvips-darwin-arm64/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-darwin-arm64/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/LICENSE.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/semver/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/sharp/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/he/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/LICENSE.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/detect-libc/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored.pl/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored/SECURITY.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored/README.md",
+    "node_modules/retry/equation.gif"
   ]
 }

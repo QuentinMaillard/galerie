@@ -3,7 +3,8 @@ Modèle d'une feature. Un fichier par feature, dans `docs/features/`.
 
 Le frontmatter est un contrat lu par `docs/features.base` : ne pas renommer les
 propriétés. `status` doit valoir exactement l'un des états du tableau :
-"À affiner", "Prête", "En cours", "À vérifier", "Livrée", "Refusée".
+"À affiner", "Prête", "En cours", "À vérifier", "Code review", "À merge",
+"Livrée", "Refusée".
 `order` fixe l'ordre de livraison, sans trous ni doublons.
 -->
 ---

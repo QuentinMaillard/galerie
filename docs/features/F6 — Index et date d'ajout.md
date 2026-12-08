@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Livrée
 order: 5
 depends_on: []
 spec: §5, §6.3, §11.5
@@ -58,3 +58,4 @@ dossier).
 - **Tranché.** L'index suit désormais le renommage dérivé de F4.5 (`LibraryIndex.move`) ; une date hors plage est traitée comme inconnue.
 - **Ouvert.** Les filtres et le tri actifs arrivent avec F5. Déplacer le dossier source change la clé de l'index ; les mois suivent la date d'ajout, jamais l'année de création.
 - **Ensuite.** Constater le critère à l'œil, puis commit et merge après validation.
+- **2026-12-09 — Constat manuel effectué ; intégrée sur `main` (commit `1c08b97`).**

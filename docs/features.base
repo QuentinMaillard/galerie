@@ -20,10 +20,12 @@ views:
       - À affiner
       - Prête
       - En cours
+      - En pause
       - À vérifier
+      - Code review
+      - À merge
       - Livrée
       - Refusée
-      - 
     order:
       - file.name
       - order
