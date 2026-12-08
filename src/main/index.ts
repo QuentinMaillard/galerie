@@ -44,6 +44,16 @@ function createWindow(): void {
     console.error(`Échec du preload ${preloadPath} :`, error)
   })
 
+  // L'application ne montre que des fichiers locaux : aucune fenêtre ni
+  // navigation vers l'extérieur ne doit pouvoir s'ouvrir depuis le renderer.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== win.webContents.getURL()) {
+      event.preventDefault()
+      console.warn(`Navigation refusée : ${url}`)
+    }
+  })
+
   if (process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {

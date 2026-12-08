@@ -9,3 +9,11 @@ export function setRegistry(entries: { id: string; path: string }[]): void {
 export function getSourcePath(id: string): string | undefined {
   return sources.get(id)
 }
+
+// Un identifiant est un sha256 hexadécimal : le refuser tôt évite de toucher
+// au disque pour une URL fantaisiste.
+const ID_PATTERN = /^[0-9a-f]{64}$/
+
+export function isValidImageId(id: string): boolean {
+  return ID_PATTERN.test(id)
+}

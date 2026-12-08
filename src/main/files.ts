@@ -1,39 +1,45 @@
 import { readdir } from 'node:fs/promises'
-import { join, extname } from 'node:path'
+import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-
-const SUPPORTED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tiff'])
-
-export function isSupportedImage(filename: string): boolean {
-  return SUPPORTED_EXTENSIONS.has(extname(filename).toLowerCase())
-}
+import { isSupportedImage } from './imageFormat'
 
 export async function discoverImageFiles(root: string): Promise<string[]> {
   const results: string[] = []
 
-  async function walk(dir: string): Promise<void> {
+  async function walk(dir: string, isRoot: boolean): Promise<void> {
     let entries
     try {
       entries = await readdir(dir, { withFileTypes: true })
-    } catch {
+    } catch (error) {
+      // Un sous-dossier illisible ne doit pas priver de tout le reste ; la
+      // racine, elle, est une erreur : on ne peut pas faire croire à un dossier
+      // vide.
+      if (isRoot) {
+        throw error
+      }
+      console.warn(`Sous-dossier ignoré (illisible) : ${dir}`, error)
       return
     }
     for (const entry of entries) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
-        await walk(full)
+        await walk(full, false)
       } else if (entry.isFile() && isSupportedImage(entry.name)) {
         results.push(full)
       }
     }
   }
 
-  await walk(root)
-  return results
+  await walk(root, true)
+  // Ordre stable : le parcours d'une série ne doit pas changer d'un lancement
+  // à l'autre.
+  return results.sort((a, b) => a.localeCompare(b))
 }
 
-export function stableId(filePath: string, size: number, mtimeMs: number): string {
-  return createHash('sha256')
-    .update(`${filePath}\u0000${size}\u0000${mtimeMs}`)
-    .digest('hex')
+// L'identité d'une œuvre ne dépend que de son chemin relatif à la racine : ni
+// la taille ni mtime, qu'une écriture de métadonnées modifie sans changer
+// l'œuvre. Renommer le fichier reste une changement d'identité, ce que
+// l'application ne fait jamais.
+export function stableId(relativePath: string): string {
+  return createHash('sha256').update(relativePath).digest('hex')
 }

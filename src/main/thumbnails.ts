@@ -11,7 +11,7 @@ const THUMB_QUALITY = 85
 
 // Toute modification de ces paramètres doit changer la spécification : le cache
 // est alors purgé au prochain scan.
-const THUMB_SPEC = `${THUMB_WIDTH}px-q${THUMB_QUALITY}-444`
+const THUMB_SPEC = `${THUMB_WIDTH}px-q${THUMB_QUALITY}-444-v2`
 
 let prepared = false
 

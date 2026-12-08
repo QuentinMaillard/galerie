@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isSupportedImage, discoverImageFiles, stableId } from '../src/main/files'
+import { discoverImageFiles, stableId } from '../src/main/files'
+import { isSupportedImage } from '../src/main/imageFormat'
 
 describe('isSupportedImage', () => {
   it('accepte les extensions supportées, sans tenir compte de la casse', () => {
@@ -22,7 +23,7 @@ describe('isSupportedImage', () => {
 })
 
 describe('discoverImageFiles', () => {
-  it('trouve récursivement les images et ignore le reste', async () => {
+  it('trouve récursivement les images et ignore le reste, dans un ordre stable', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
     mkdirSync(join(dir, 'sub'))
     writeFileSync(join(dir, 'one.jpg'), 'x')
@@ -31,17 +32,25 @@ describe('discoverImageFiles', () => {
     writeFileSync(join(dir, 'ignore.txt'), 'x')
 
     const files = await discoverImageFiles(dir)
-    const names = files.map((f) => f.split('/').pop()).sort()
-    expect(names).toEqual(['one.jpg', 'three.webp', 'two.PNG'])
+
+    expect(files.map((file) => file.slice(dir.length + 1))).toEqual([
+      'one.jpg',
+      'sub/three.webp',
+      'two.PNG'
+    ])
+  })
+
+  it('signale une racine illisible au lieu de la faire passer pour vide', async () => {
+    await expect(discoverImageFiles('/chemin/qui/n/existe/pas')).rejects.toThrow()
   })
 })
 
 describe('stableId', () => {
-  it('est stable et varie selon chemin/taille/mtime', () => {
-    const a = stableId('/a.jpg', 10, 100)
-    expect(stableId('/a.jpg', 10, 100)).toBe(a)
-    expect(stableId('/a.jpg', 11, 100)).not.toBe(a)
-    expect(stableId('/b.jpg', 10, 100)).not.toBe(a)
-    expect(stableId('/a.jpg', 10, 101)).not.toBe(a)
+  it('dépend du seul chemin relatif', () => {
+    const id = stableId('salle/one.jpg')
+    expect(stableId('salle/one.jpg')).toBe(id)
+    expect(stableId('salle/two.jpg')).not.toBe(id)
+    expect(stableId('one.jpg')).not.toBe(id)
+    expect(id).toMatch(/^[0-9a-f]{64}$/)
   })
 })
