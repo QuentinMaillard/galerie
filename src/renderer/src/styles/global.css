@@ -1,0 +1,91 @@
+:root {
+  --paper: #faf8f3;
+  --ink: #3a3630;
+  --muted: #8b857b;
+  --thumb-bg: #efeae0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.masonry {
+  column-width: 300px;
+  column-gap: 28px;
+  padding: 32px;
+}
+
+.item {
+  break-inside: avoid;
+  margin-bottom: 28px;
+}
+
+.item img {
+  width: 100%;
+  height: auto;
+  background: var(--thumb-bg);
+}
+
+.state {
+  display: flex;
+  height: 100vh;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.welcome {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.welcome button {
+  margin-top: 10px;
+  padding: 11px 22px;
+  font-size: 14px;
+  color: var(--paper);
+  background: var(--ink);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.welcome button:hover {
+  opacity: 0.9;
+}
