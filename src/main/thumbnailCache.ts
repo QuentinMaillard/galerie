@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -19,4 +20,14 @@ export function prepareCacheDir(dir: string, spec: string): void {
     }
   }
   writeFileSync(marker, spec)
+}
+
+// Clé du fichier de vignette : le cache doit suivre le fichier source (chemin,
+// taille, mtime), pas l'identité de l'œuvre. Deux racines différentes ne
+// partagent donc jamais une vignette, et un remplacement externe invalide
+// l'ancienne.
+export function thumbnailCacheKey(source: string, size: number, mtimeMs: number): string {
+  return createHash('sha256')
+    .update(`${source}\u0000${size}\u0000${mtimeMs}`)
+    .digest('hex')
 }

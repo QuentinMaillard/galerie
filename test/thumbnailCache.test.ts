@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { prepareCacheDir } from '../src/main/thumbnailCache'
+import { prepareCacheDir, thumbnailCacheKey } from '../src/main/thumbnailCache'
 
 function cacheMarker(dir: string): string {
   return readFileSync(join(dir, '.spec'), 'utf8')
@@ -40,5 +40,16 @@ describe('prepareCacheDir', () => {
     prepareCacheDir(cache, 'spec-a')
 
     expect(existsSync(join(cache, 'vignette.jpg'))).toBe(true)
+  })
+})
+
+describe('thumbnailCacheKey', () => {
+  it('suit le chemin, la taille et mtime du fichier source', () => {
+    const key = thumbnailCacheKey('/art/one.jpg', 10, 100)
+    expect(thumbnailCacheKey('/art/one.jpg', 10, 100)).toBe(key)
+    expect(thumbnailCacheKey('/art/two.jpg', 10, 100)).not.toBe(key)
+    expect(thumbnailCacheKey('/art/one.jpg', 11, 100)).not.toBe(key)
+    expect(thumbnailCacheKey('/art/one.jpg', 10, 101)).not.toBe(key)
+    expect(key).toMatch(/^[0-9a-f]{64}$/)
   })
 })

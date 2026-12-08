@@ -1,17 +1,19 @@
 import { app } from 'electron'
 import { join } from 'node:path'
 import { existsSync, renameSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import sharp from 'sharp'
 import { getSourcePath } from './registry'
-import { prepareCacheDir } from './thumbnailCache'
+import { prepareCacheDir, thumbnailCacheKey } from './thumbnailCache'
 
 // 960 px couvre une colonne de 300 px CSS sur un écran 2x, avec de la marge.
 const THUMB_WIDTH = 960
 const THUMB_QUALITY = 85
 
 // Toute modification de ces paramètres doit changer la spécification : le cache
-// est alors purgé au prochain scan.
-const THUMB_SPEC = `${THUMB_WIDTH}px-q${THUMB_QUALITY}-444-v2`
+// est alors purgé au prochain scan. v3 : les clés de cache sont désormais
+// dérivées du fichier source, les anciennes (identité seule) sont périmées.
+const THUMB_SPEC = `${THUMB_WIDTH}px-q${THUMB_QUALITY}-444-v3`
 
 let prepared = false
 
@@ -27,8 +29,8 @@ function ensureCache(): void {
   prepared = true
 }
 
-function cachePath(id: string): string {
-  return join(thumbnailsDir(), `${id}.jpg`)
+function cachePath(key: string): string {
+  return join(thumbnailsDir(), `${key}.jpg`)
 }
 
 const pending = new Map<string, Promise<string>>()
@@ -36,17 +38,19 @@ const pending = new Map<string, Promise<string>>()
 export async function getOrCreateThumbnail(id: string): Promise<string> {
   ensureCache()
 
-  const target = cachePath(id)
-  if (existsSync(target)) {
-    return target
-  }
-
   const source = getSourcePath(id)
   if (!source) {
     throw new Error(`Unknown thumbnail id: ${id}`)
   }
 
-  const inFlight = pending.get(id)
+  const fileStat = await stat(source)
+  const key = thumbnailCacheKey(source, fileStat.size, fileStat.mtimeMs)
+  const target = cachePath(key)
+  if (existsSync(target)) {
+    return target
+  }
+
+  const inFlight = pending.get(key)
   if (inFlight) {
     return inFlight
   }
@@ -62,10 +66,10 @@ export async function getOrCreateThumbnail(id: string): Promise<string> {
     return target
   })()
 
-  pending.set(id, job)
+  pending.set(key, job)
   try {
     return await job
   } finally {
-    pending.delete(id)
+    pending.delete(key)
   }
 }
