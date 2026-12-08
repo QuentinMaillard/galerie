@@ -1,5 +1,6 @@
 <script lang="ts">
   import Heart from './Heart.svelte'
+  import { imageRatio } from './imageRatio'
   import type { ImageEntry } from '../../shared/types'
 
   let {
@@ -14,9 +15,7 @@
     onfavoritetoggle: (id: string) => void
   } = $props()
 
-  const ratio = $derived(
-    image.width > 0 && image.height > 0 ? `${image.width} / ${image.height}` : undefined
-  )
+  const ratio = $derived(imageRatio(image))
 </script>
 
 <div class="item">

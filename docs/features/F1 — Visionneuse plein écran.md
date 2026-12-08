@@ -14,7 +14,8 @@ entière, afin de la contempler sans que l'application se rappelle à moi.**
 
 **Particularités.**
 - Image entière (jamais rognée), centrée sur le fond papier, sans cadre, sans
-  ombre, sans légende.
+  ombre, sans légende — sauf le repère période + date exacte demandé par F6
+  quand la visionneuse est ouverte depuis la timeline.
 - `←` / `→` parcourent la série dans l'ordre et le filtre en cours. Aux
   extrémités, la navigation s'arrête : pas de bouclage en contemplation
   manuelle.

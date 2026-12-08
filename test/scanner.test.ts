@@ -60,11 +60,17 @@ describe('stableId', () => {
 
 describe('addedAtFromTimes', () => {
   it('préfère la date de création du fichier', () => {
-    expect(addedAtFromTimes(1_700_000_000_000, 1_800_000_000_000)).toBe(1_700_000_000_000)
+    expect(addedAtFromTimes(1_700_000_000_000, 1_800_000_000_000, 1_900_000_000_000)).toBe(
+      1_700_000_000_000
+    )
   })
 
   it('retombe sur la date de modification sans birthtime', () => {
-    expect(addedAtFromTimes(0, 1_800_000_000_000)).toBe(1_800_000_000_000)
+    expect(addedAtFromTimes(0, 1_800_000_000_000, 1_900_000_000_000)).toBe(1_800_000_000_000)
+  })
+
+  it('ne laisse pas une date système future dépasser la première détection', () => {
+    expect(addedAtFromTimes(2_000_000_000_000, 0, 1_900_000_000_000)).toBe(1_900_000_000_000)
   })
 })
 
@@ -78,9 +84,13 @@ describe('toImageEntry', () => {
       height: 600,
       thumbUrl: `thumb://${'a'.repeat(64)}`,
       fullUrl: `image://${'a'.repeat(64)}`,
-      addedAt: 1_700_000_000_000
+      addedAt: 1_700_000_000_000,
+      size: 1234,
+      mtimeMs: 1_700_000_000_000,
+      birthtimeMs: 1_700_000_000_000
     }
-    const { path: _path, ...expected } = scanned
+    const { path: _path, size: _size, mtimeMs: _mtime, birthtimeMs: _birth, ...expected } =
+      scanned
 
     const entry = toImageEntry(scanned)
 

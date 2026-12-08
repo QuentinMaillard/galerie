@@ -38,8 +38,8 @@ export async function discoverImageFiles(root: string): Promise<string[]> {
 
 // L'identité d'une œuvre ne dépend que de son chemin relatif à la racine : ni
 // la taille ni mtime, qu'une écriture de métadonnées modifie sans changer
-// l'œuvre. Renommer le fichier reste une changement d'identité, ce que
-// l'application ne fait jamais.
+// l'œuvre. Un renommage change l'identité : l'application ne le fait que pour
+// le nom dérivé de F4.5, et met alors l'index à jour.
 export function stableId(relativePath: string): string {
   return createHash('sha256').update(relativePath).digest('hex')
 }

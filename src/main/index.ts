@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { basename, extname, join, relative } from 'node:path'
 import { existsSync } from 'node:fs'
 import { loadSettings, saveSettings } from './config'
-import { scanImages, toImageEntry } from './scanner'
+import { scanImages, toImageEntry, withAddedAt } from './scanner'
+import { LibraryIndex } from './libraryIndex'
 import { stableId } from './files'
 import { setRegistry, getSourcePath, isValidImageId, replaceSource } from './registry'
 import { renameToMatchMetadata } from './renameImage'
@@ -56,6 +57,18 @@ function defaultSourceFolder(): string {
 let favoriteCache: FavoriteCache | null = null
 let vocabularyCache: VocabularyCache | null = null
 const vocabularyWarmups = new Map<string, Promise<void>>()
+let libraryIndex: LibraryIndex | null = null
+
+function getLibraryIndex(): LibraryIndex {
+  libraryIndex ??= new LibraryIndex(join(app.getPath('userData'), 'index.json'))
+  return libraryIndex
+}
+
+async function scanFolder(folder: string): Promise<Awaited<ReturnType<typeof scanImages>>> {
+  const images = await scanImages(folder)
+  const dates = getLibraryIndex().reconcile(folder, images)
+  return images.map((image) => withAddedAt(image, dates.get(image.path) ?? image.addedAt))
+}
 
 function getFavoriteCache(): FavoriteCache {
   favoriteCache ??= new FavoriteCache(join(app.getPath('userData'), 'favorites.json'))
@@ -222,7 +235,7 @@ app.whenReady().then(() => {
     const folder = result.filePaths[0]
     // On ne persiste le dossier qu'une fois le scan réussi : sinon un volume
     // absent laisserait l'application bloquée sur un dossier fautif.
-    const images = await scanImages(folder)
+    const images = await scanFolder(folder)
     saveSettings({ sourceFolder: folder })
     setRegistry(images)
     warmVocabularyInBackground(folder, images)
@@ -234,7 +247,7 @@ app.whenReady().then(() => {
     if (!settings.sourceFolder) {
       return []
     }
-    const images = await scanImages(settings.sourceFolder)
+    const images = await scanFolder(settings.sourceFolder)
     setRegistry(images)
     warmVocabularyInBackground(settings.sourceFolder, images)
     return images.map(toImageEntry)
@@ -287,6 +300,7 @@ app.whenReady().then(() => {
             const newId = stableId(relative(folder, renamed))
             replaceSource(written.id, newId, renamed)
             moveFavorite(folder, written.id, newId)
+            getLibraryIndex().move(folder, source, renamed)
             result = { id: newId, name: basename(renamed, extname(renamed)) }
           }
         } catch (error) {

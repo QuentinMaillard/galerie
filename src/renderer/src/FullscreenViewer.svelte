@@ -14,13 +14,14 @@
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
-  import { formatAddedAt } from './viewer/format'
+  import { formatAddedAt, formatAddedPeriod } from './viewer/format'
   import { loadCurrentMetadata } from './viewer/metadataLoader'
 
   let {
     images,
     index,
     favorites,
+    showAddedPeriod,
     onclose,
     onfavoritetoggle,
     onfavoriteread,
@@ -29,6 +30,7 @@
     images: ImageEntry[]
     index: number
     favorites: ReadonlySet<string>
+    showAddedPeriod: boolean
     onclose: () => void
     onfavoritetoggle: (id: string) => void
     onfavoriteread: (id: string, favorite: boolean) => void
@@ -90,6 +92,10 @@
   const favorite = $derived(image !== undefined && favorites.has(image.id))
   const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
   const displayTitle = $derived(imageMetadata?.title || image?.name || '')
+  // Le repère de période n'a de sens que si l'on vient de la timeline.
+  const addedPeriod = $derived(
+    showAddedPeriod && image ? formatAddedPeriod(image.addedAt) : null
+  )
 
   function resetView(): void {
     scale = 1
@@ -673,6 +679,10 @@
       </button>
     </div>
   </div>
+
+  {#if addedPeriod}
+    <p class="added-period">{addedPeriod}</p>
+  {/if}
 </div>
 
 <style>
@@ -921,6 +931,23 @@
     position: absolute;
     top: 12px;
     right: 14px;
+  }
+
+  .added-period {
+    position: absolute;
+    bottom: 18px;
+    left: 28px;
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 300ms ease;
+  }
+
+  .viewer.idle .added-period {
+    opacity: 0;
   }
 
   .nav {

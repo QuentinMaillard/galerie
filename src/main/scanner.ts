@@ -10,7 +10,12 @@ import type { ImageEntry } from '../shared/types'
 // générées à la demande par le protocole, pas ici.
 const SCAN_CONCURRENCY = 8
 
-export type ScannedImage = ImageEntry & { path: string }
+export type ScannedImage = ImageEntry & {
+  path: string
+  size: number
+  mtimeMs: number
+  birthtimeMs: number
+}
 
 async function readDimensions(file: string): Promise<{ width: number; height: number }> {
   try {
@@ -48,7 +53,10 @@ async function scanFile(root: string, file: string): Promise<ScannedImage | null
     height,
     thumbUrl: `thumb://${id}`,
     fullUrl: `image://${id}`,
-    addedAt: addedAtFromTimes(stats.birthtimeMs, stats.mtimeMs)
+    addedAt: addedAtFromTimes(stats.birthtimeMs, stats.mtimeMs, Date.now()),
+    size: stats.size,
+    mtimeMs: stats.mtimeMs,
+    birthtimeMs: stats.birthtimeMs
   }
 }
 
@@ -81,4 +89,10 @@ export function toImageEntry(image: ScannedImage): ImageEntry {
     fullUrl: image.fullUrl,
     addedAt: image.addedAt
   }
+}
+
+// La date d'ajout est recalculée par l'index de première détection ; les
+// empreintes de fichier restent dans le processus principal.
+export function withAddedAt(image: ScannedImage, addedAt: number): ScannedImage {
+  return { ...image, addedAt }
 }

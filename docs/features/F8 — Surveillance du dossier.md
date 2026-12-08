@@ -3,7 +3,6 @@ status: À affiner
 order: 8
 depends_on:
   - F6
-  - F7
 spec: §3, §11.5
 ---
 
@@ -19,6 +18,8 @@ voir apparaître sans relancer l'application.**
 - Modification externe d'une métadonnée : la grille et le panneau se mettent à
   jour sans confirmation.
 - Suppression externe : l'œuvre disparaît, sans message.
+- Un rescan partiel (sous-dossier illisible) ne doit pas oublier la date
+  d'ajout des fichiers absents du scan ; ce cas se règle ici, pas en F6.
 - Aucune notification, aucune animation d'arrivée. La grille se recompose en
   silence — c'est la manière de l'app.
 - L'app ne déplace, ne renomme et ne supprime jamais un fichier.
@@ -26,4 +27,4 @@ voir apparaître sans relancer l'application.**
 **Critère observable.** App ouverte, je glisse une image dans le dossier : elle
 apparaît en tête de la timeline en quelques secondes. (Spec §11.5)
 
-**Dépend de.** F6 et F7.
+**Dépend de.** F6 (index, date d'ajout et timeline).

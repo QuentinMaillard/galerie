@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -7,6 +7,7 @@ import { exiftool } from 'exiftool-vendored'
 import type { WriteTags } from 'exiftool-vendored'
 import { readImageMetadata, closeMetadataReader } from '../src/main/metadata'
 import { scanImages } from '../src/main/scanner'
+import { LibraryIndex } from '../src/main/libraryIndex'
 
 // Ces tests touchent exiftool pour de vrai, mais uniquement dans un dossier
 // temporaire : la collection `oeuvres/` n'est jamais modifiée.
@@ -103,6 +104,37 @@ describe('scanImages', () => {
       expect(warn).toHaveBeenCalled()
     } finally {
       warn.mockRestore()
+    }
+  })
+
+  it('conserve la date de première détection après un déplacement entre sous-dossiers', async () => {
+    const collection = await mkdtemp(join(tmpdir(), 'galerie-move-'))
+    try {
+      await mkdir(join(collection, 'salle'))
+      await mkdir(join(collection, 'reserve'))
+      const source = join(collection, 'salle', 'oeuvre.jpg')
+      const image = await sharp({
+        create: { width: 16, height: 16, channels: 3, background: '#888888' }
+      })
+        .jpeg()
+        .toBuffer()
+      await writeFile(source, image)
+
+      const index = new LibraryIndex(join(collection, 'index.json'))
+      const first = index.reconcile(collection, await scanImages(collection))
+      const addedAt = first.get(source)
+      expect(addedAt).toBeGreaterThan(0)
+
+      const target = join(collection, 'reserve', 'oeuvre.jpg')
+      await rename(source, target)
+
+      const entries = await scanImages(collection)
+      const moved = index.reconcile(collection, entries)
+
+      expect(entries).toHaveLength(1)
+      expect(moved.get(target)).toBe(addedAt)
+    } finally {
+      await rm(collection, { recursive: true, force: true })
     }
   })
 })

@@ -3,14 +3,19 @@
   import { SvelteSet } from 'svelte/reactivity'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
+  import Timeline from './Timeline.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
+  import { buildTimeline } from './timeline/grouping'
   import { FavoriteWriter } from './favorites/favoriteWriter'
   import type { ImageEntry, MetadataWriteResult } from '../../shared/types'
 
   let loading = $state(true)
   let sourceFolder = $state<string | null>(null)
   let images = $state<ImageEntry[]>([])
+  let view = $state<'grid' | 'timeline'>('grid')
   let viewerIndex = $state<number | null>(null)
+  // La visionneuse suit l'ordre de la vue qui l'a ouverte : grille ou timeline.
+  let viewerSource = $state<'grid' | 'timeline'>('grid')
   let error = $state<string | null>(null)
   // État affiché (optimiste) et dernier état connu du fichier : une bascule
   // échouée revient à ce dernier, pas à l'inverse du clic.
@@ -35,11 +40,21 @@
       }
     }
   )
-  // Élément qui a ouvert la visionneuse : la grille devient inerte, donc le
-  // focus ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
+  // Élément qui a ouvert la visionneuse : la vue devient inerte, donc le focus
+  // ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
   let trigger: HTMLElement | null = null
 
-  function openViewer(index: number, element: HTMLElement): void {
+  const timeline = $derived(buildTimeline(images))
+  const viewerImages = $derived(
+    viewerSource === 'timeline' ? timeline.images : images
+  )
+
+  function openViewer(
+    source: 'grid' | 'timeline',
+    index: number,
+    element: HTMLElement
+  ): void {
+    viewerSource = source
     trigger = element
     viewerIndex = index
   }
@@ -242,22 +257,49 @@
   {#if error}
     <p class="banner" role="alert">{error}</p>
   {/if}
-  <!-- La grille reste montée pour conserver le défilement, mais elle est inerte
+  <!-- La vue reste montée pour conserver le défilement, mais elle est inerte
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
   <div inert={viewerIndex !== null}>
-    <MasonryGrid
-      {images}
-      {favorites}
-      onopen={openViewer}
-      onfavoritetoggle={toggleFavorite}
-    />
+    <nav class="topbar" aria-label="Vues">
+      <button
+        type="button"
+        class:active={view === 'grid'}
+        aria-current={view === 'grid' ? 'page' : undefined}
+        onclick={() => (view = 'grid')}
+      >
+        Galerie
+      </button>
+      <button
+        type="button"
+        class:active={view === 'timeline'}
+        aria-current={view === 'timeline' ? 'page' : undefined}
+        onclick={() => (view = 'timeline')}
+      >
+        Timeline
+      </button>
+    </nav>
+
+    {#if view === 'grid'}
+      <MasonryGrid
+        {images}
+        {favorites}
+        onopen={(index, element) => openViewer('grid', index, element)}
+        onfavoritetoggle={toggleFavorite}
+      />
+    {:else}
+      <Timeline
+        months={timeline.months}
+        onopen={(index, element) => openViewer('timeline', index, element)}
+      />
+    {/if}
   </div>
   {#if viewerIndex !== null}
     <FullscreenViewer
-      {images}
+      images={viewerImages}
       {favorites}
       index={viewerIndex}
+      showAddedPeriod={viewerSource === 'timeline'}
       onfavoritetoggle={toggleFavorite}
       onfavoriteread={syncFavoriteFromFile}
       onidentitychange={renameImage}
@@ -279,6 +321,39 @@
 {/if}
 
 <style>
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: flex-end;
+    gap: 18px;
+    padding: 14px 32px 6px;
+    background: var(--paper);
+  }
+
+  .topbar button {
+    padding: 0;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color 180ms ease;
+  }
+
+  .topbar button:hover,
+  .topbar button.active {
+    color: var(--ink);
+  }
+
+  .topbar button:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
   .banner {
     position: fixed;
     top: 0;
