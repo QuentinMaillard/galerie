@@ -9,7 +9,7 @@
     onclose
   }: { images: ImageEntry[]; index: number; onclose: () => void } = $props()
 
-  const CURSOR_IDLE_MS = 2000
+  const IDLE_DELAY_MS = 700
 
   // L'index d'entrée n'est lu qu'au montage : la visionneuse est une session,
   // refermée puis remontée à chaque ouverture.
@@ -19,7 +19,7 @@
   let offsetX = $state(0)
   let offsetY = $state(0)
   let dragging = $state(false)
-  let cursorHidden = $state(false)
+  let idle = $state(false)
   let loaded = $state(false)
 
   let stageEl: HTMLDivElement | undefined = $state()
@@ -70,14 +70,14 @@
   }
 
   function onWheel(event: WheelEvent): void {
-    wakeCursor()
+    wake()
     event.preventDefault()
     scale = nextScale(scale, event.deltaY)
     clampOffset()
   }
 
   function onPointerDown(event: PointerEvent): void {
-    wakeCursor()
+    wake()
     if (scale === 1) {
       return
     }
@@ -88,7 +88,7 @@
   }
 
   function onPointerMove(event: PointerEvent): void {
-    wakeCursor()
+    wake()
     if (!dragging) {
       return
     }
@@ -101,16 +101,18 @@
     dragging = false
   }
 
-  function wakeCursor(): void {
-    cursorHidden = false
+  // Curseur et commandes s'effacent ensemble : en contemplation, l'interface
+  // ne doit pas exister.
+  function wake(): void {
+    idle = false
     clearTimeout(idleTimer)
     idleTimer = setTimeout(() => {
-      cursorHidden = true
-    }, CURSOR_IDLE_MS)
+      idle = true
+    }, IDLE_DELAY_MS)
   }
 
   $effect(() => {
-    wakeCursor()
+    wake()
     return () => clearTimeout(idleTimer)
   })
 
@@ -160,7 +162,7 @@
 
 <div
   class="viewer"
-  class:cursor-hidden={cursorHidden}
+  class:idle
   role="presentation"
   onwheel={onWheel}
   onpointerdown={onPointerDown}
@@ -188,6 +190,52 @@
       />
     </div>
   {/if}
+
+  <div
+    class="controls"
+    role="presentation"
+    onpointerdown={(event) => {
+      event.stopPropagation()
+      wake()
+    }}
+    onwheel={(event) => event.stopPropagation()}
+  >
+    <button
+      class="control close"
+      type="button"
+      aria-label="Quitter le plein écran"
+      onclick={onclose}
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+
+    <div class="nav">
+      <button
+        class="control"
+        type="button"
+        aria-label="Œuvre précédente"
+        disabled={current === 0}
+        onclick={() => move(-1)}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+      <button
+        class="control"
+        type="button"
+        aria-label="Œuvre suivante"
+        disabled={current === images.length - 1}
+        onclick={() => move(1)}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+    </div>
+  </div>
 </div>
 
 <style>
@@ -203,8 +251,8 @@
     touch-action: none;
   }
 
-  .viewer.cursor-hidden,
-  .viewer.cursor-hidden .stage {
+  .viewer.idle,
+  .viewer.idle .stage {
     cursor: none;
   }
 
@@ -244,5 +292,83 @@
     height: 100%;
     object-fit: contain;
     pointer-events: none;
+  }
+
+  /* L'interface s'efface lentement, mais revient vite : la disparition est une
+     récompense, l'apparition doit être immédiate. */
+  .controls {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 300ms ease,
+      visibility 0s linear 0s;
+  }
+
+  .viewer.idle .controls {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 700ms ease,
+      visibility 0s linear 700ms;
+  }
+
+  /* Un disque de papier translucide : le glyphe reste lisible sur une toile
+     sombre sans jamais peser plus qu'une tache claire. */
+  .control {
+    display: inline-flex;
+    width: 46px;
+    height: 46px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: inherit;
+    background: var(--paper);
+    border: 0;
+    border-radius: 50%;
+    opacity: 0.82;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 200ms ease;
+  }
+
+  .control:hover {
+    opacity: 1;
+  }
+
+  .control:disabled {
+    opacity: 0.28;
+    cursor: default;
+  }
+
+  .control:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .control svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+  }
+
+  .nav {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    gap: 18px;
+    transform: translateX(-50%);
   }
 </style>
