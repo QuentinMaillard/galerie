@@ -22,7 +22,36 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 ## Repo layout
 
 - `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
+- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `features/` holds one file per feature, with its stories inside; `features.base` is the Kanban board grouped by the `status` frontmatter property; `templates/` holds the feature and story templates. The feature frontmatter (`status`, `order`, `depends_on`, `spec`) is a contract read by the base: never rename its keys nor invent status values.
 - `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
+
+## Workflow produit (kanban)
+
+The Kanban board is the source of truth for delivery state: `docs/features.base`
+reads the `status` frontmatter of each `docs/features/F<n> — <nom>.md` file. The
+statuses, in order, are exactly:
+
+| Statut | Ce qu'il affirme | Qui le décide |
+| --- | --- | --- |
+| À affiner | L'idée existe ; la story n'est pas tranchée. | product-owner |
+| Prête | Story, particularités et critère observable écrits ; le périmètre est clos. | product-owner |
+| En cours | L'implémentation a commencé. Une seule feature à la fois. | Implémenteur |
+| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté. | Implémenteur |
+| Livrée | Le critère observable a été constaté à la main. | product-owner |
+| Refusée | Hors périmètre, ou idée écartée. On garde la trace. | product-owner |
+
+- **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
+  jour le kanban** (le `status` du fichier de feature), dans la même foulée que
+  le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
+- L'implémenteur annonce la transition ; le product-owner écrit le frontmatter
+  et tient le tableau. Il ne passe à `Livrée` qu'après vérification manuelle du
+  critère observable.
+- Ne jamais renommer les clés du frontmatter (`status`, `order`, `depends_on`,
+  `spec`) ni inventer une valeur de statut : les valeurs sont les colonnes
+  définies dans `groupOrder` de `docs/features.base`. La colonne vide (statut
+  absent ou mal orthographié) doit le rester.
+- Une feature refusée ne se supprime pas : elle se range dans `Refusée`. Une
+  feature livrée ne se rouvre pas sans story nouvelle.
 
 ## Scope (deliberately excluded)
 
