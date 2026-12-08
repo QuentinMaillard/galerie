@@ -1,0 +1,124 @@
+# Galerie contemplative – Spécifications
+
+App de bureau locale (Electron) pour regarder, ranger et apprécier des peintures stockées dans un dossier `Art`. Comme une galerie photo classique, mais pensée pour la contemplation : une image à la fois, sans bruit.
+
+## 1. Principes
+
+- **Minimaliste.** Chaque fonctionnalité doit se justifier. En cas de doute, ne pas l'ajouter.
+- **Le fichier est la source de vérité.** Tags, artiste, genre, favori et note sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier et tout suit.
+- **100 % local.** Pas de compte, pas de réseau, pas de télémétrie.
+- **Ambiance papier.** Fond blanc cassé, typographie sobre, aucune ornementation.
+
+## 2. Stack suggérée
+
+- Electron (processus principal + renderer), TypeScript.
+- Renderer : HTML/CSS + framework léger au choix (Svelte, Vue ou JS vanilla). Pas de framework UI lourd.
+- Métadonnées : `exiftool-vendored` (lecture/écriture XMP/IPTC/EXIF sur JPG, PNG, WebP, TIFF).
+- Miniatures : `sharp`, mises en cache dans le dossier de données de l'app (`app.getPath('userData')`), jamais dans `Art`.
+- Surveillance du dossier : `chokidar`.
+- Index local : simple fichier JSON ou SQLite, uniquement comme **cache** (reconstructible en rescannant le dossier), plus la date de première détection (voir §5).
+
+## 3. Dossier source
+
+- Dossier par défaut : `Art` (chemin choisi au premier lancement, modifiable dans les réglages).
+- Scan récursif. Formats : `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`.
+- Détection automatique des fichiers ajoutés, supprimés ou modifiés pendant que l'app tourne.
+- L'app ne déplace, ne renomme et ne supprime jamais un fichier.
+
+## 4. Modèle de métadonnées (« comme un fichier audio »)
+
+Chaque œuvre se comporte comme un morceau de musique.
+
+| Champ app | Équivalent audio | Champ dans le fichier |
+| --- | --- | --- |
+| Titre | Titre | `XMP-dc:Title` |
+| Artiste | Artiste | `XMP-dc:Creator` |
+| Genre | Genre | `XMP-iptcCore:IntellectualGenre` |
+| Tags | (étiquettes libres) | `XMP-dc:Subject` (+ `IPTC:Keywords` pour compatibilité) |
+| Favori ♥ | Favori | `XMP-xmp:Label` = `favori` |
+| Note personnelle | Commentaire | `XMP-dc:Description` |
+
+Règles :
+
+- Un tag est une chaîne libre, insensible à la casse, sans hiérarchie. Autocomplétion à partir des tags existants.
+- Un seul artiste et un seul genre par œuvre (comme l'audio). Autocomplétion également.
+- Si le titre est vide, afficher le nom du fichier sans extension.
+- Écriture avec `-overwrite_original` ; ne jamais laisser de fichiers `_original` dans `Art`. Écriture atomique : en cas d'échec, le fichier d'origine reste intact.
+- Les métadonnées déjà présentes dans les fichiers (venant d'autres logiciels) sont lues et conservées ; l'app ne touche que les champs du tableau ci-dessus.
+
+## 5. Date d'ajout
+
+- La date d'ajout d'une œuvre = date de création du fichier dans le système (`birthtime`).
+- Comme `birthtime` peut changer lors d'une copie ou d'un déplacement, l'app enregistre dans son index la date de **première détection** de chaque fichier (identifié par son chemin relatif + sa taille, ou un hash). Si `birthtime` est antérieure à cette date au premier scan, c'est `birthtime` qui prévaut.
+- Fallback si `birthtime` indisponible : `mtime`.
+
+## 6. Écrans
+
+### 6.1 Grille (écran principal)
+
+- Inspiration : cosmos.so/explore. Grille **masonry** (colonnes de largeur fixe, hauteurs naturelles des images), sans légende, sans cadre, espacement généreux.
+- Au survol : léger voile et un petit cœur cliquable en coin. Rien d'autre.
+- Barre du haut très discrète : champ de recherche, tri, filtres, accès Timeline et Réglages.
+- Chargement progressif (virtualisation / lazy loading des miniatures) pour rester fluide avec plusieurs milliers d'images.
+
+### 6.2 Vue plein écran (contemplation)
+
+- Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
+- Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la grille.
+- `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
+- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, genre, tags, note). Masqué par défaut, il se ferme avec `I` ou `Échap`.
+- `Espace` : lance/arrête le diaporama (voir §6.4).
+- Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
+
+### 6.3 Timeline
+
+- Vue chronologique des découvertes, la plus récente en haut, regroupée par mois et par année (« Novembre 2026 », etc.).
+- Chaque groupe affiche ses œuvres en petites vignettes ; clic = vue plein écran.
+- Les filtres actifs (tag, artiste, genre, favoris) s'appliquent aussi à la timeline.
+
+### 6.4 Diaporama contemplatif
+
+- Défilement automatique et lent en plein écran, fondu enchaîné entre les œuvres, sans aucune interface.
+- Durée par œuvre réglable (défaut 10 s ; options 5 / 10 / 20 / 30 s).
+- Source : l'ensemble des œuvres visibles (donc respecte les filtres/tri en cours, par exemple « favoris uniquement »).
+- Ordre : suivant le tri en cours, ou aléatoire (option).
+- `Espace` pause/reprise, flèches pour avancer/reculer, `Échap` pour quitter.
+
+## 7. Tri, filtres, recherche
+
+- **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), genre, titre, aléatoire.
+- **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par genre, favoris uniquement.
+- **Recherche** : texte libre sur titre, artiste, genre, tags, note.
+- Liste des artistes, genres et tags accessible depuis un menu simple avec le nombre d'œuvres de chacun.
+
+## 8. Édition des métadonnées
+
+- Depuis le panneau `I` de la vue plein écran (édition d'une œuvre).
+- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, ou définition d'un artiste/genre pour toute la sélection.
+- Toute modification est écrite immédiatement dans le fichier (pas de bouton « Enregistrer »). Indicateur discret en cas d'erreur d'écriture, avec possibilité de réessayer.
+
+## 9. Réglages (liste exhaustive)
+
+- Dossier source.
+- Durée par défaut du diaporama et ordre aléatoire oui/non.
+- Bouton « Reconstruire le cache ».
+
+## 10. Hors périmètre (volontairement)
+
+- Pas de thème sombre, pas de comptes, pas de synchronisation cloud, pas de partage, pas d'édition d'image, pas d'import depuis le web, pas de renommage ou déplacement de fichiers, pas d'albums/collections (les tags suffisent).
+
+## 11. Critères d'acceptation
+
+1. Je pointe l'app vers `Art`, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
+2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste et le genre y sont.
+3. Je filtre par un tag et je trie par artiste : la grille se met à jour instantanément.
+4. Je mets un ♥ et je filtre « favoris » : seules ces œuvres restent, y compris dans la timeline et le diaporama.
+5. Je dépose une nouvelle image dans `Art` pendant que l'app tourne : elle apparaît en tête de la timeline sans relancer.
+6. En plein écran, aucune interface n'est visible tant que je n'appuie pas sur `I`.
+7. Le diaporama tourne sans interaction avec des fondus enchaînés et s'arrête avec `Échap`.
+
+## 12. Questions ouvertes pour l'agent de code
+
+- Choix précis du framework renderer (Svelte recommandé pour la légèreté).
+- Stratégie d'identification stable d'un fichier (chemin vs hash) pour la date de première détection.
+- Comportement si un fichier est en lecture seule ou sur un volume réseau.
