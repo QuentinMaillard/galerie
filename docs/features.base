@@ -1,0 +1,45 @@
+filters:
+  and:
+    - file.inFolder("docs/features")
+properties:
+  note.status:
+    displayName: Statut
+  note.order:
+    displayName: Ordre
+  note.depends_on:
+    displayName: Dépend de
+  note.spec:
+    displayName: Spec
+views:
+  - type: kanban
+    name: Tableau
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - À affiner
+      - Prête
+      - En cours
+      - À vérifier
+      - Livrée
+      - Refusée
+      - 
+    order:
+      - file.name
+      - order
+      - depends_on
+      - spec
+    sort:
+      - property: order
+        direction: ASC
+  - type: table
+    name: Ordre de livraison
+    order:
+      - file.name
+      - status
+      - order
+      - depends_on
+      - spec
+    sort:
+      - property: order
+        direction: ASC
