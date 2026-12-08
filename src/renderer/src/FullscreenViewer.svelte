@@ -1,8 +1,11 @@
 <script lang="ts">
-  import type { ImageEntry } from '../../shared/types'
+  import type { ImageEntry, ImageMetadata } from '../../shared/types'
+  import { tick } from 'svelte'
   import { moveIndex } from './viewer/navigation'
-  import { actionForKey } from './viewer/shortcuts'
+  import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
+  import { formatAddedAt } from './viewer/format'
+  import { loadCurrentMetadata } from './viewer/metadataLoader'
 
   let {
     images,
@@ -23,15 +26,35 @@
   let idle = $state(false)
   let loaded = $state(false)
   let failed = $state(false)
+  let panelOpen = $state(false)
+  // Les métadonnées sont lues à la demande, à l'ouverture du panneau : ni le
+  // scan ni le premier rendu ne paient exiftool pour toute la collection.
+  // L'identifiant est conservé avec la donnée : une réponse périmée ne peut pas
+  // se faire passer pour celle de l'œuvre affichée.
+  let metadata = $state<{ id: string; data: ImageMetadata } | null>(null)
+  let metadataStatus = $state<'idle' | 'loading' | 'loaded' | 'failed'>('idle')
+  let metadataRequest = 0
 
   let stageEl: HTMLDivElement | undefined = $state()
   let viewerEl: HTMLDivElement | undefined = $state()
   let artworkEl: HTMLImageElement | undefined = $state()
+  let panelInnerEl: HTMLElement | undefined = $state()
   let idleTimer: ReturnType<typeof setTimeout> | undefined
   let dragStart = { x: 0, y: 0 }
   let dragOrigin = { x: 0, y: 0 }
 
   const image = $derived(images[current])
+  const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
+  const displayTitle = $derived(imageMetadata?.title || image?.name || '')
+  // Pendant la lecture, le titre ne doit pas passer pour le repli définitif du
+  // nom de fichier.
+  const headingText = $derived(
+    metadataStatus === 'loading' && !imageMetadata ? '…' : displayTitle
+  )
+
+  function fieldValue(value: string): string {
+    return metadataStatus === 'loading' ? '…' : value || '—'
+  }
 
   function resetView(): void {
     scale = 1
@@ -47,6 +70,11 @@
     if (next === current) {
       return
     }
+    // Toute lecture en vol devient périmée dès qu'on change d'œuvre, panneau
+    // ouvert ou non : sa réponse ne doit jamais s'appliquer à la suivante.
+    metadataRequest++
+    metadata = null
+    metadataStatus = 'idle'
     current = next
     resetView()
   }
@@ -93,6 +121,51 @@
     event.preventDefault()
     scale = nextScale(scale, event.deltaY)
     clampOffset()
+  }
+
+  async function loadMetadata(id: string): Promise<void> {
+    const request = ++metadataRequest
+    metadataStatus = 'loading'
+    metadata = null
+    try {
+      const result = await loadCurrentMetadata(
+        window.api.readMetadata,
+        id,
+        () => request !== metadataRequest
+      )
+      if (result === null) {
+        return
+      }
+      metadata = { id, data: result }
+      metadataStatus = 'loaded'
+    } catch (error) {
+      if (request !== metadataRequest) {
+        return
+      }
+      metadataStatus = 'failed'
+      console.error(`Métadonnées illisibles : ${id}`, error)
+    }
+  }
+
+  function closePanel(): void {
+    panelOpen = false
+    wake()
+    // Le panneau disparaît : le clavier revient à l'œuvre.
+    viewerEl?.focus()
+  }
+
+  // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
+  // `transitionend` les corrige une fois la largeur posée. Le focus entre
+  // dans le contenu défilant pour qu'un texte long se parcoure au clavier.
+  async function toggleInfo(): Promise<void> {
+    panelOpen = !panelOpen
+    wake()
+    if (!panelOpen) {
+      viewerEl?.focus()
+      return
+    }
+    await tick()
+    panelInnerEl?.focus()
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -172,21 +245,40 @@
   })
 
   $effect(() => {
+    const id = image?.id
+    if (!panelOpen || !id) {
+      return
+    }
+    // L'état visuel bascule tout de suite : le débounce ne retarde que la
+    // lecture, jamais le passage en `…`.
+    metadata = null
+    metadataStatus = 'loading'
+    // Naviguer panneau ouvert ne doit pas empiler une lecture par image
+    // traversée : seule l'œuvre sur laquelle on s'arrête est lue.
+    const timer = setTimeout(() => void loadMetadata(id), 80)
+    return () => clearTimeout(timer)
+  })
+
+  $effect(() => {
     // La grille reste montée sous la visionneuse ; on gèle son défilement pour
     // la retrouver intacte à la sortie.
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     function onKeydown(event: KeyboardEvent): void {
-      const action = actionForKey(event.key)
-      if (!action) {
+      const intent = viewerIntent(event.key, panelOpen)
+      if (!intent) {
         return
       }
       event.preventDefault()
-      if (action === 'close') {
+      if (intent === 'close-panel') {
+        closePanel()
+      } else if (intent === 'close') {
         onclose()
+      } else if (intent === 'toggle-info') {
+        void toggleInfo()
       } else {
-        move(action === 'previous' ? -1 : 1)
+        move(intent === 'previous' ? -1 : 1)
       }
     }
 
@@ -202,15 +294,11 @@
   bind:this={viewerEl}
   class="viewer"
   class:idle
+  class:panel-open={panelOpen}
   role="dialog"
   aria-modal="true"
   aria-label="Œuvre en plein écran"
   tabindex="-1"
-  onwheel={onWheel}
-  onpointerdown={onPointerDown}
-  onpointermove={onPointerMove}
-  onpointerup={stopDragging}
-  onpointercancel={stopDragging}
 >
   {#if image}
     <div
@@ -218,7 +306,13 @@
       class="stage"
       class:zoomed={scale > 1}
       class:dragging
+      role="presentation"
       style:transform={`translate(${offsetX}px, ${offsetY}px) scale(${scale})`}
+      onwheel={onWheel}
+      onpointerdown={onPointerDown}
+      onpointermove={onPointerMove}
+      onpointerup={stopDragging}
+      onpointercancel={stopDragging}
     >
       <img class="placeholder" src={image.thumbUrl} alt="" aria-hidden="true" draggable="false" />
       <img
@@ -226,7 +320,7 @@
         class="artwork"
         class:loaded
         src={image.fullUrl}
-        alt={failed ? `Œuvre illisible : ${image.name}` : image.name}
+        alt={failed ? `Œuvre illisible : ${displayTitle}` : displayTitle}
         draggable="false"
         onload={() => (loaded = true)}
         onerror={() => {
@@ -235,6 +329,75 @@
         }}
       />
     </div>
+
+    <aside
+      class="panel"
+      class:open={panelOpen}
+      inert={!panelOpen}
+      onpointermove={wake}
+      ontransitionend={(event) => {
+        if (event.propertyName === 'width') {
+          clampOffset()
+        }
+      }}
+    >
+      <div
+        bind:this={panelInnerEl}
+        class="panel-inner"
+        role="region"
+        aria-label="Informations de l'œuvre"
+        tabindex="-1"
+      >
+        <h2 class="title" class:fallback={!imageMetadata?.title}>
+          {headingText}
+        </h2>
+
+        {#if metadataStatus === 'failed'}
+          <p class="notice" role="status">Métadonnées illisibles.</p>
+        {/if}
+
+        <div class="field">
+          <span class="label">Artiste</span>
+          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.artist}>
+            {fieldValue(imageMetadata?.artist ?? '')}
+          </p>
+        </div>
+
+        <div class="field">
+          <span class="label">Genre</span>
+          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.genre}>
+            {fieldValue(imageMetadata?.genre ?? '')}
+          </p>
+        </div>
+
+        <div class="field">
+          <span class="label">Tags</span>
+          {#if metadataStatus === 'loading'}
+            <p class="value empty">…</p>
+          {:else if imageMetadata && imageMetadata.tags.length > 0}
+            <ul class="tags">
+              {#each imageMetadata.tags as tag (tag)}
+                <li>{tag}</li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="value empty">—</p>
+          {/if}
+        </div>
+
+        <div class="field">
+          <span class="label">Coup de cœur</span>
+          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.favorite}>
+            {metadataStatus === 'loading' ? '…' : imageMetadata?.favorite ? '♥' : '—'}
+          </p>
+        </div>
+
+        <div class="field">
+          <span class="label">Date d'ajout</span>
+          <p class="value">{formatAddedAt(image.addedAt)}</p>
+        </div>
+      </div>
+    </aside>
   {/if}
 
   <div
@@ -294,21 +457,21 @@
     overflow: hidden;
     background: var(--paper);
     user-select: none;
-    touch-action: none;
     outline: none;
   }
 
-  .viewer.idle,
   .viewer.idle .stage {
     cursor: none;
   }
 
   .stage {
     position: relative;
-    flex: none;
-    width: 100vw;
-    height: 100vh;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: 100%;
     transform-origin: center center;
+    touch-action: none;
     will-change: transform;
   }
 
@@ -339,6 +502,103 @@
     height: 100%;
     object-fit: contain;
     pointer-events: none;
+  }
+
+  /* Le tiroir rétrécit la scène au lieu de la recouvrir : l'œuvre reste
+     entière et se recentre pendant que la largeur s'anime. */
+  .panel {
+    flex: none;
+    width: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    outline: none;
+    transition: width 260ms ease;
+  }
+
+  .panel.open {
+    width: min(340px, 100vw);
+    box-shadow: inset 1px 0 0 rgb(58 54 48 / 14%);
+  }
+
+  .panel-inner {
+    display: flex;
+    width: min(340px, 100vw);
+    height: 100%;
+    flex-direction: column;
+    gap: 14px;
+    padding: 64px 28px 32px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    /* Focus programmatique à l'ouverture : le panneau est déjà visible, un
+       cadre autour de tout son contenu serait du bruit. */
+    outline: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .panel.open .panel-inner {
+    opacity: 1;
+    transition-delay: 80ms;
+  }
+
+  .title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .title.fallback {
+    color: var(--muted);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .label {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .value {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .value.empty {
+    color: var(--muted);
+  }
+
+  .notice {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tags li {
+    padding: 2px 9px;
+    font-size: 12px;
+    border: 1px solid rgb(58 54 48 / 18%);
+    border-radius: 999px;
   }
 
   /* L'interface s'efface lentement, mais revient vite : la disparition est une
@@ -417,5 +677,10 @@
     display: flex;
     gap: 18px;
     transform: translateX(-50%);
+    transition: left 260ms ease;
+  }
+
+  .viewer.panel-open .nav {
+    left: calc((100% - min(340px, 100vw)) / 2);
   }
 </style>

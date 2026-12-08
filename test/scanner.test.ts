@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { discoverImageFiles, stableId } from '../src/main/files'
 import { isSupportedImage } from '../src/main/imageFormat'
+import { addedAtFromTimes } from '../src/main/dates'
+import { toImageEntry } from '../src/main/scanner'
+import type { ScannedImage } from '../src/main/scanner'
 
 describe('isSupportedImage', () => {
   it('accepte les extensions supportées, sans tenir compte de la casse', () => {
@@ -52,5 +55,36 @@ describe('stableId', () => {
     expect(stableId('salle/two.jpg')).not.toBe(id)
     expect(stableId('one.jpg')).not.toBe(id)
     expect(id).toMatch(/^[0-9a-f]{64}$/)
+  })
+})
+
+describe('addedAtFromTimes', () => {
+  it('préfère la date de création du fichier', () => {
+    expect(addedAtFromTimes(1_700_000_000_000, 1_800_000_000_000)).toBe(1_700_000_000_000)
+  })
+
+  it('retombe sur la date de modification sans birthtime', () => {
+    expect(addedAtFromTimes(0, 1_800_000_000_000)).toBe(1_800_000_000_000)
+  })
+})
+
+describe('toImageEntry', () => {
+  it('retire le chemin avant l’IPC, sans perdre aucun champ affiché', () => {
+    const scanned: ScannedImage = {
+      id: 'a'.repeat(64),
+      path: '/art/salle/one.jpg',
+      name: 'one',
+      width: 800,
+      height: 600,
+      thumbUrl: `thumb://${'a'.repeat(64)}`,
+      fullUrl: `image://${'a'.repeat(64)}`,
+      addedAt: 1_700_000_000_000
+    }
+    const { path: _path, ...expected } = scanned
+
+    const entry = toImageEntry(scanned)
+
+    expect(entry).not.toHaveProperty('path')
+    expect(entry).toEqual(expected)
   })
 })

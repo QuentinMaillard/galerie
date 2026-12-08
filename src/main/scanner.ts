@@ -2,7 +2,15 @@ import { stat } from 'node:fs/promises'
 import { basename, extname, relative } from 'node:path'
 import sharp from 'sharp'
 import { discoverImageFiles, stableId } from './files'
+import { addedAtFromTimes } from './dates'
 import type { ImageEntry } from '../shared/types'
+
+// Miniatures et dimensions coûtent cher : on borne les décodages simultanés
+// pour ne pas ouvrir des milliers de fichiers d'un coup. Les vignettes sont
+// générées à la demande par le protocole, pas ici.
+const SCAN_CONCURRENCY = 8
+
+export type ScannedImage = ImageEntry & { path: string }
 
 async function readDimensions(file: string): Promise<{ width: number; height: number }> {
   try {
@@ -18,33 +26,59 @@ async function readDimensions(file: string): Promise<{ width: number; height: nu
   return { width: 0, height: 0 }
 }
 
-export async function scanImages(root: string): Promise<ImageEntry[]> {
+async function scanFile(root: string, file: string): Promise<ScannedImage | null> {
+  // Fichier disparu entre le parcours et la lecture : on l'ignore, mais on le
+  // dit plutôt que de faire comme s'il n'avait jamais existé.
+  let stats
+  try {
+    stats = await stat(file)
+  } catch (error) {
+    console.warn(`Fichier ignoré (illisible) : ${file}`, error)
+    return null
+  }
+
+  const { width, height } = await readDimensions(file)
+  const id = stableId(relative(root, file))
+
+  return {
+    id,
+    path: file,
+    name: basename(file, extname(file)),
+    width,
+    height,
+    thumbUrl: `thumb://${id}`,
+    fullUrl: `image://${id}`,
+    addedAt: addedAtFromTimes(stats.birthtimeMs, stats.mtimeMs)
+  }
+}
+
+export async function scanImages(root: string): Promise<ScannedImage[]> {
   const files = await discoverImageFiles(root)
-  const entries: ImageEntry[] = []
+  const entries: ScannedImage[] = []
 
-  for (const file of files) {
-    // Fichier disparu entre le parcours et la lecture : on l'ignore, mais on le
-    // dit plutôt que de faire comme s'il n'avait jamais existé.
-    try {
-      await stat(file)
-    } catch (error) {
-      console.warn(`Fichier ignoré (illisible) : ${file}`, error)
-      continue
+  for (let start = 0; start < files.length; start += SCAN_CONCURRENCY) {
+    const batch = files.slice(start, start + SCAN_CONCURRENCY)
+    const scanned = await Promise.all(batch.map((file) => scanFile(root, file)))
+    for (const entry of scanned) {
+      if (entry) {
+        entries.push(entry)
+      }
     }
-
-    const { width, height } = await readDimensions(file)
-    const id = stableId(relative(root, file))
-
-    entries.push({
-      id,
-      path: file,
-      name: basename(file, extname(file)),
-      width,
-      height,
-      thumbUrl: `thumb://${id}`,
-      fullUrl: `image://${id}`
-    })
   }
 
   return entries
+}
+
+// Le chemin reste dans le processus principal : le renderer n'en a plus besoin
+// et l'IPC ne transporte que ce qui s'affiche.
+export function toImageEntry(image: ScannedImage): ImageEntry {
+  return {
+    id: image.id,
+    name: image.name,
+    width: image.width,
+    height: image.height,
+    thumbUrl: image.thumbUrl,
+    fullUrl: image.fullUrl,
+    addedAt: image.addedAt
+  }
 }

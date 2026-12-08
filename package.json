@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "exiftool-vendored": "^39.5.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

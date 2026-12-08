@@ -2,11 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { loadSettings, saveSettings } from './config'
-import { scanImages } from './scanner'
-import { setRegistry } from './registry'
+import { scanImages, toImageEntry } from './scanner'
+import { setRegistry, getSourcePath, isValidImageId } from './registry'
+import { closeMetadataReader, readImageMetadata } from './metadata'
+import { readMetadataFor } from './metadataRequest'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
-import type { Settings, ChooseResult, ImageEntry } from '../shared/types'
+import type { Settings, ChooseResult, ImageEntry, ImageMetadata } from '../shared/types'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -85,7 +87,7 @@ app.whenReady().then(() => {
     const images = await scanImages(folder)
     saveSettings({ sourceFolder: folder })
     setRegistry(images)
-    return { cancelled: false, folder, images }
+    return { cancelled: false, folder, images: images.map(toImageEntry) }
   })
 
   ipcMain.handle(IPC.listImages, async (): Promise<ImageEntry[]> => {
@@ -95,8 +97,18 @@ app.whenReady().then(() => {
     }
     const images = await scanImages(settings.sourceFolder)
     setRegistry(images)
-    return images
+    return images.map(toImageEntry)
   })
+
+  // Les métadonnées ne sont lues qu'à l'ouverture du panneau : le premier
+  // rendu ne paie pas exiftool pour toute la collection.
+  ipcMain.handle(IPC.readMetadata, (_event, id: unknown): Promise<ImageMetadata> =>
+    readMetadataFor(id, {
+      isValidId: isValidImageId,
+      sourcePath: getSourcePath,
+      read: readImageMetadata
+    })
+  )
 
   createWindow()
 
@@ -111,4 +123,22 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+// exiftool tourne dans un processus persistant : on attend sa fermeture avant
+// de quitter, sans boucler sur l'événement relancé par app.quit().
+let metadataReaderClosed = false
+app.on('before-quit', (event) => {
+  if (metadataReaderClosed) {
+    return
+  }
+  event.preventDefault()
+  closeMetadataReader()
+    .catch((error) => {
+      console.error('Arrêt du lecteur de métadonnées impossible :', error)
+    })
+    .finally(() => {
+      metadataReaderClosed = true
+      app.quit()
+    })
 })
