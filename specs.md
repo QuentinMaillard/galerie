@@ -5,7 +5,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 ## 1. Principes
 
 - **Minimaliste.** Chaque fonctionnalité doit se justifier. En cas de doute, ne pas l'ajouter.
-- **Le fichier est la source de vérité.** Tags, artiste, genre, favori et note sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier et tout suit.
+- **Le fichier est la source de vérité.** Tags, artiste, genre et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier et tout suit.
 - **100 % local.** Pas de compte, pas de réseau, pas de télémétrie.
 - **Ambiance papier.** Fond blanc cassé, typographie sobre, aucune ornementation.
 
@@ -36,7 +36,6 @@ Chaque œuvre se comporte comme un morceau de musique.
 | Genre | Genre | `XMP-iptcCore:IntellectualGenre` |
 | Tags | (étiquettes libres) | `XMP-dc:Subject` (+ `IPTC:Keywords` pour compatibilité) |
 | Favori ♥ | Favori | `XMP-xmp:Label` = `favori` |
-| Note personnelle | Commentaire | `XMP-dc:Description` |
 
 Règles :
 
@@ -66,7 +65,7 @@ Règles :
 - Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
 - Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la grille.
 - `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
-- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, genre, tags, note). Masqué par défaut, il se ferme avec `I` ou `Échap`.
+- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, genre, tags, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
 - `Espace` : lance/arrête le diaporama (voir §6.4).
 - Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
 
@@ -88,7 +87,7 @@ Règles :
 
 - **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), genre, titre, aléatoire.
 - **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par genre, favoris uniquement.
-- **Recherche** : texte libre sur titre, artiste, genre, tags, note.
+- **Recherche** : texte libre sur titre, artiste, genre, tags.
 - Liste des artistes, genres et tags accessible depuis un menu simple avec le nombre d'œuvres de chacun.
 
 ## 8. Édition des métadonnées

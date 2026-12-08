@@ -17,7 +17,7 @@ plusieurs œuvres d'un coup, afin de ne pas répéter le même geste.**
 - Sélection par `Cmd`/`Ctrl` + clic, conformément à la spec. Pas de sélection
   au lasso, pas de case à cocher permanente.
 - Actions : ajouter ou retirer un tag, définir un artiste ou un genre. Rien
-  d'autre — pas d'édition de note en masse, pas de suppression.
+  d'autre — pas d'édition en masse, pas de suppression.
 - Barre d'action discrète en bas, visible seulement quand une sélection existe.
 - Sélection lisible par un voile léger et un filet intérieur d'un pixel. Pas de
   coche, pas de badge.

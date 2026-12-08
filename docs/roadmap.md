@@ -91,7 +91,7 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
 
 ## Hors périmètre, à refuser poliment
 
-Albums et collections, notation par étoiles, notes en markdown, thème sombre,
+Albums et collections, notation par étoiles, thème sombre,
 tri par couleur ou par dominante, import depuis le web, partage, comptes,
 synchronisation, « œuvre du jour », statistiques de collection, recherche
 floue par similarité.

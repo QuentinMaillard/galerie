@@ -21,7 +21,7 @@ catalogue.**
   aléatoire.
 - Filtres combinables : tags (plusieurs), artiste, genre, favoris uniquement.
   OU à l'intérieur d'une catégorie, ET entre catégories.
-- Recherche libre sur titre, artiste, genre, tags et note ; insensible à la
+- Recherche libre sur titre, artiste, genre et tags ; insensible à la
   casse et aux accents (un « ete » doit trouver « Été »).
 - Les filtres et le tri valent partout : grille, navigation en plein écran,
   timeline, diaporama.

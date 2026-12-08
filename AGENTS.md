@@ -10,11 +10,11 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 
 ## Non-obvious architectural constraints (from specs.md)
 
-- **The image file is the source of truth.** Title, artist, genre, tags, favorite, and note are written into the image's own metadata (XMP/IPTC/EXIF). There is no authoritative database.
+- **The image file is the source of truth.** Title, artist, genre, tags and favorite are written into the image's own metadata (XMP/IPTC/EXIF). There is no authoritative database.
 - **The index is a cache only** (JSON or SQLite), always reconstructible by rescanning the folder. It additionally stores each file's first-detection date.
 - **Never move, rename, or delete image files.** The app only reads and writes metadata in place.
 - **Write metadata atomically via exiftool `-overwrite_original`** — never leave `_original` backup files in the source folder.
-- **Touch only the spec'd fields** (`XMP-dc:Title`, `XMP-dc:Creator`, `XMP-dc:Subject`, `XMP-dc:Description`, `IPTC:IntellectualGenre`, `IPTC:Keywords`, `XMP-xmp:Label`). Preserve all other pre-existing metadata.
+- **Touch only the spec'd fields** (`XMP-dc:Title`, `XMP-dc:Creator`, `XMP-dc:Subject`, `IPTC:IntellectualGenre`, `IPTC:Keywords`, `XMP-xmp:Label`). Preserve all other pre-existing metadata.
 - **Thumbnails are cached in `app.getPath('userData')`, never in the source folder.**
 - Supported formats: `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`. Recursive scan, live folder watching (chokidar).
 - "Date added" = file `birthtime`, falling back to the first-detection date recorded in the index (because `birthtime` shifts on copy/move).

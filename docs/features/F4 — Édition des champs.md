@@ -19,9 +19,8 @@ collection me ressemble et survive à l'application.**
 - Autocomplétion pour artiste, genre et tags, alimentée par l'existant.
 - Tag : chaîne libre, insensible à la casse, sans hiérarchie. `Entrée` valide,
   `Échap` annule la saisie du champ sans fermer le panneau.
-- Note : texte libre, multiligne, sans mise en forme.
 - Un seul artiste, un seul genre par œuvre.
-- Champs touchés, et eux seuls : titre, artiste, genre, tags, note. Toute autre
+- Champs touchés, et eux seuls : titre, artiste, genre, tags, favori. Toute autre
   métadonnée du fichier est préservée intacte.
 - En cas d'échec : indicateur discret sur le champ concerné, action de réessai.
   L'œuvre reste contemplable, rien n'est bloqué.
