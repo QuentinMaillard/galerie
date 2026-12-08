@@ -10,6 +10,13 @@ export function getSourcePath(id: string): string | undefined {
   return sources.get(id)
 }
 
+// Le fichier vient d'être renommé : son identifiant dérivé du chemin change.
+// L'ancien id ne doit plus résoudre, sous peine de servir un chemin disparu.
+export function replaceSource(oldId: string, newId: string, path: string): void {
+  sources.delete(oldId)
+  sources.set(newId, path)
+}
+
 // Un identifiant est un sha256 hexadécimal : le refuser tôt évite de toucher
 // au disque pour une URL fantaisiste.
 const ID_PATTERN = /^[0-9a-f]{64}$/

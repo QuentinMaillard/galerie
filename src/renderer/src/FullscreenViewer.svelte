@@ -1,7 +1,16 @@
 <script lang="ts">
-  import type { ImageEntry, ImageMetadata } from '../../shared/types'
+  import type {
+    ImageEntry,
+    ImageMetadata,
+    MetadataWriteResult,
+    Vocabulary
+  } from '../../shared/types'
   import { tick } from 'svelte'
   import Heart from './Heart.svelte'
+  import TextField from './editing/TextField.svelte'
+  import TagEditor from './editing/TagEditor.svelte'
+  import MultiSelect from './editing/MultiSelect.svelte'
+  import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
@@ -14,7 +23,8 @@
     favorites,
     onclose,
     onfavoritetoggle,
-    onfavoriteread
+    onfavoriteread,
+    onidentitychange
   }: {
     images: ImageEntry[]
     index: number
@@ -22,6 +32,7 @@
     onclose: () => void
     onfavoritetoggle: (id: string) => void
     onfavoriteread: (id: string, favorite: boolean) => void
+    onidentitychange: (oldId: string, result: MetadataWriteResult) => void
   } = $props()
 
   const IDLE_DELAY_MS = 700
@@ -38,6 +49,12 @@
   let loaded = $state(false)
   let failed = $state(false)
   let panelOpen = $state(false)
+  // Chaque fermeture du panneau jette les brouillons en cours : les champs
+  // sont remontés via la clé d'édition, sans écrire ni rouvrir de dialogue.
+  let editEpoch = $state(0)
+  // Le renommage dérivé peut échouer après une écriture réussie : on le dit
+  // sans laisser croire que les métadonnées n'ont pas été enregistrées.
+  let renameNotice = $state<string | null>(null)
   // Les métadonnées sont lues à la demande, à l'ouverture du panneau : ni le
   // scan ni le premier rendu ne paient exiftool pour toute la collection.
   // L'identifiant est conservé avec la donnée : une réponse périmée ne peut pas
@@ -47,6 +64,14 @@
   let metadataRequest = 0
   // Compteur de battement : chaque bascule relance l'animation d'opacité.
   let beat = $state(0)
+  // Valeurs déjà présentes dans la collection, pour l'autocomplétion.
+  let vocabulary = $state<Vocabulary>({
+    artists: [],
+    types: [],
+    movements: [],
+    tags: []
+  })
+  let vocabularyLoaded = false
   // Une lecture de métadonnées commencée avant une bascule porte un favori
   // périmé : on la laisse renseigner les champs, pas écraser le cœur.
   const toggles = new Map<string, number>()
@@ -65,15 +90,6 @@
   const favorite = $derived(image !== undefined && favorites.has(image.id))
   const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
   const displayTitle = $derived(imageMetadata?.title || image?.name || '')
-  // Pendant la lecture, le titre ne doit pas passer pour le repli définitif du
-  // nom de fichier.
-  const headingText = $derived(
-    metadataStatus === 'loading' && !imageMetadata ? '…' : displayTitle
-  )
-
-  function fieldValue(value: string): string {
-    return metadataStatus === 'loading' ? '…' : value || '—'
-  }
 
   function resetView(): void {
     scale = 1
@@ -158,6 +174,7 @@
       }
       metadata = { id, data: result }
       metadataStatus = 'loaded'
+      renameNotice = null
       // Le fichier gagne sur le cache de démarrage : le cœur visible se
       // rafraîchit dès que l'étiquette réelle est connue. Sauf si une bascule
       // a eu lieu entre-temps : sa réponse serait périmée.
@@ -175,6 +192,10 @@
 
   function closePanel(): void {
     panelOpen = false
+    // Fermer le panneau abandonne les brouillons : la clé des champs inclut
+    // cet epoch, donc les composants sont remontés à la prochaine ouverture.
+    editEpoch += 1
+    renameNotice = null
     wake()
     // Le panneau disparaît : le clavier revient à l'œuvre.
     viewerEl?.focus()
@@ -194,16 +215,106 @@
     wake()
   }
 
+  async function loadVocabulary(force = false): Promise<void> {
+    if (vocabularyLoaded && !force) {
+      return
+    }
+    try {
+      vocabulary = await window.api.getVocabulary()
+      vocabularyLoaded = true
+    } catch (error) {
+      console.error('Autocomplétion indisponible', error)
+    }
+  }
+
+  // L'écriture ne met à jour l'état local qu'après succès : en cas d'échec, le
+  // champ garde sa saisie et affiche son bouton de réessai.
+  async function commitField(
+    field: 'title' | 'artist' | 'year',
+    value: string
+  ): Promise<void> {
+    const id = image?.id
+    if (!id || !imageMetadata) {
+      return
+    }
+    const result = await window.api.writeMetadata(id, { [field]: value })
+    if (image?.id === id && imageMetadata) {
+      metadata = { id: result.id, data: { ...imageMetadata, [field]: value } }
+    }
+    if (result.renameError) {
+      renameNotice = result.renameError
+    } else {
+      renameNotice = null
+    }
+    if (result.id !== id) {
+      onidentitychange(id, result)
+    }
+    void loadVocabulary(true)
+  }
+
+  async function commitTags(tags: string[]): Promise<void> {
+    const id = image?.id
+    if (!id || !imageMetadata) {
+      return
+    }
+    // L'état Svelte est un proxy : il faut une copie simple pour le clone
+    // structuré d'Electron.
+    const next = [...tags]
+    const result = await window.api.writeMetadata(id, { tags: next })
+    if (image?.id === id && imageMetadata) {
+      metadata = { id: result.id, data: { ...imageMetadata, tags: next } }
+    }
+    if (result.renameError) {
+      renameNotice = result.renameError
+    } else {
+      renameNotice = null
+    }
+    if (result.id !== id) {
+      onidentitychange(id, result)
+    }
+    void loadVocabulary(true)
+  }
+
+  async function commitList(
+    field: 'types' | 'movements',
+    values: string[]
+  ): Promise<void> {
+    const id = image?.id
+    if (!id || !imageMetadata) {
+      return
+    }
+    // Même précaution que pour les tags : l'état Svelte est un proxy.
+    const next = [...values]
+    const result = await window.api.writeMetadata(id, { [field]: next })
+    if (image?.id === id && imageMetadata) {
+      metadata = { id: result.id, data: { ...imageMetadata, [field]: next } }
+    }
+    if (result.renameError) {
+      renameNotice = result.renameError
+    } else {
+      renameNotice = null
+    }
+    if (result.id !== id) {
+      onidentitychange(id, result)
+    }
+    void loadVocabulary(true)
+  }
+
+  const typeOptions = $derived(mergeOptions(TYPE_OPTIONS, vocabulary.types))
+  const movementOptions = $derived(
+    mergeOptions(MOVEMENT_OPTIONS, vocabulary.movements)
+  )
+
   // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
   // `transitionend` les corrige une fois la largeur posée. Le focus entre
   // dans le contenu défilant pour qu'un texte long se parcoure au clavier.
   async function toggleInfo(): Promise<void> {
-    panelOpen = !panelOpen
-    wake()
-    if (!panelOpen) {
-      viewerEl?.focus()
+    if (panelOpen) {
+      closePanel()
       return
     }
+    panelOpen = true
+    wake()
     await tick()
     panelInnerEl?.focus()
   }
@@ -284,6 +395,18 @@
     }
   })
 
+  // Complète les métadonnées absentes dès qu'une œuvre est ouverte, sans
+  // attendre le panneau. Panneau ouvert, la lecture s'en charge déjà.
+  $effect(() => {
+    const id = image?.id
+    if (!id || panelOpen) {
+      return
+    }
+    void window.api.backfillMetadata(id).catch((error) => {
+      console.error(`Métadonnées non complétées : ${id}`, error)
+    })
+  })
+
   $effect(() => {
     const id = image?.id
     if (!panelOpen || !id) {
@@ -300,12 +423,28 @@
   })
 
   $effect(() => {
+    if (panelOpen) {
+      void loadVocabulary()
+    }
+  })
+
+  $effect(() => {
     // La grille reste montée sous la visionneuse ; on gèle son défilement pour
     // la retrouver intacte à la sortie.
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     function onKeydown(event: KeyboardEvent): void {
+      // Une saisie dans le panneau ne doit jamais déclencher les raccourcis de
+      // la visionneuse : `i` se tape, `Échap` annule le champ.
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, [contenteditable="true"]')
+      ) {
+        return
+      }
+
       const intent = viewerIntent(event.key, panelOpen)
       if (!intent) {
         return
@@ -391,42 +530,67 @@
         aria-label="Informations de l'œuvre"
         tabindex="-1"
       >
-        <h2 class="title" class:fallback={!imageMetadata?.title}>
-          {headingText}
-        </h2>
-
         {#if metadataStatus === 'failed'}
           <p class="notice" role="status">Métadonnées illisibles.</p>
         {/if}
 
-        <div class="field">
-          <span class="label">Artiste</span>
-          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.artist}>
-            {fieldValue(imageMetadata?.artist ?? '')}
+        {#if renameNotice}
+          <p class="notice" role="status">
+            Métadonnées enregistrées, nom inchangé : {renameNotice}
           </p>
-        </div>
+        {/if}
 
-        <div class="field">
-          <span class="label">Genre</span>
-          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.genre}>
-            {fieldValue(imageMetadata?.genre ?? '')}
-          </p>
-        </div>
+        {#key `${image.id}:${editEpoch}`}
+          <TextField
+            variant="title"
+            value={imageMetadata?.title ?? ''}
+            placeholder={metadataStatus === 'loading' ? '…' : image.name}
+            disabled={metadataStatus !== 'loaded'}
+            oncommit={(value) => commitField('title', value)}
+          />
 
-        <div class="field">
-          <span class="label">Tags</span>
-          {#if metadataStatus === 'loading'}
-            <p class="value empty">…</p>
-          {:else if imageMetadata && imageMetadata.tags.length > 0}
-            <ul class="tags">
-              {#each imageMetadata.tags as tag (tag)}
-                <li>{tag}</li>
-              {/each}
-            </ul>
-          {:else}
-            <p class="value empty">—</p>
-          {/if}
-        </div>
+          <TextField
+            label="Artiste"
+            value={imageMetadata?.artist ?? ''}
+            placeholder={metadataStatus === 'loading' ? '…' : ''}
+            disabled={metadataStatus !== 'loaded'}
+            suggestions={vocabulary.artists}
+            listId="artist-options"
+            oncommit={(value) => commitField('artist', value)}
+          />
+
+          <MultiSelect
+            label="Type"
+            values={imageMetadata?.types ?? []}
+            options={typeOptions}
+            disabled={metadataStatus !== 'loaded'}
+            onchange={(values) => commitList('types', values)}
+          />
+
+          <MultiSelect
+            label="Mouvement"
+            values={imageMetadata?.movements ?? []}
+            options={movementOptions}
+            disabled={metadataStatus !== 'loaded'}
+            onchange={(values) => commitList('movements', values)}
+          />
+
+          <TextField
+            label="Année de création"
+            value={imageMetadata?.year ?? ''}
+            placeholder={metadataStatus === 'loading' ? '…' : '1888'}
+            disabled={metadataStatus !== 'loaded'}
+            oncommit={(value) => commitField('year', value)}
+          />
+
+          <TagEditor
+            tags={imageMetadata?.tags ?? []}
+            disabled={metadataStatus !== 'loaded'}
+            suggestions={vocabulary.tags}
+            listId="tag-options"
+            onchange={commitTags}
+          />
+        {/key}
 
         <div class="field">
           <span class="label">Coup de cœur</span>
@@ -610,19 +774,6 @@
     transition-delay: 80ms;
   }
 
-  .title {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 23px;
-    font-weight: 400;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-
-  .title.fallback {
-    color: var(--muted);
-  }
-
   .field {
     display: flex;
     flex-direction: column;
@@ -701,22 +852,6 @@
     30% {
       opacity: 0.65;
     }
-  }
-
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .tags li {
-    padding: 2px 9px;
-    font-size: 12px;
-    border: 1px solid rgb(58 54 48 / 18%);
-    border-radius: 999px;
   }
 
   /* L'interface s'efface lentement, mais revient vite : la disparition est une

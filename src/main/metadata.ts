@@ -1,17 +1,19 @@
 import { exiftool } from 'exiftool-vendored'
-import type { GroupedTags } from 'exiftool-vendored'
-import type { ImageMetadata } from '../shared/types'
+import type { GroupedTags, WriteTags } from 'exiftool-vendored'
+import type { ImageMetadata, MetadataChanges } from '../shared/types'
 
 // Tags bruts d'exiftool, groupés par famille (`XMP:Title`, `IPTC:Keywords`).
 // On ne lit que les champs du modèle de métadonnées ; tout le reste est ignoré.
 export type TagBag = Record<string, unknown>
 
 // Famille 0 : le préfixe `XMP:` couvre tout le namespace XMP, pas seulement
-// `XMP-dc`. Les noms retenus (Title, Creator, IntellectualGenre, Subject,
-// Marked) ne sont pas ambigus dans ce modèle.
+// `XMP-dc`. Les noms retenus (Title, Creator, Type, IntellectualGenre, Date,
+// Subject, Marked) ne sont pas ambigus dans ce modèle.
 const TITLE = 'XMP:Title'
 const ARTIST = 'XMP:Creator'
-const GENRE = 'XMP:IntellectualGenre'
+const TYPE = 'XMP:Type'
+const MOVEMENT = 'XMP:IntellectualGenre'
+const DATE = 'XMP:Date'
 const SUBJECT = 'XMP:Subject'
 const KEYWORDS = 'IPTC:Keywords'
 // Booléen standard XMP, distinct de `Label` : les étiquettes couleur du
@@ -21,6 +23,27 @@ const MARKED = 'XMP:Marked'
 // `-overwrite_original` évite les fichiers `_original` dans la collection ;
 // `-P` préserve la date de modification, donc la clé du cache de miniatures.
 const WRITE_ARGS = ['-overwrite_original', '-P']
+
+// Les écritures d'une même œuvre sont sérialisées : deux champs modifiés coup
+// sur coup ne doivent pas lancer deux exiftool concurrents sur le même fichier.
+// La file est un simple cache en mémoire, vidé dès qu'elle se termine.
+const writeQueues = new Map<string, Promise<void>>()
+
+function enqueueWrite<T>(file: string, task: () => Promise<T>): Promise<T> {
+  const previous = writeQueues.get(file) ?? Promise.resolve()
+  const result = previous.then(task, task)
+  const settled = result.then(
+    () => {},
+    () => {}
+  )
+  writeQueues.set(file, settled)
+  void settled.then(() => {
+    if (writeQueues.get(file) === settled) {
+      writeQueues.delete(file)
+    }
+  })
+  return result
+}
 
 // ExifTool rend un booléen, mais certains conteneurs ou versions peuvent le
 // restituer en texte : on tolère les deux, comme pour les autres champs.
@@ -48,6 +71,36 @@ function text(value: unknown): string {
       .map((item) => item.trim())
       .filter(Boolean)
       .join(', ')
+  }
+  return ''
+}
+
+// Les listes Type et Mouvement sont stockées comme des listes, mais certains
+// outils peuvent les rendre en texte séparé par des points-virgules. On accepte
+// les deux formes et on fusionne sans doublon.
+function listFromText(value: unknown): string[] {
+  const sources = Array.isArray(value) ? value : [value]
+  const parts = sources.flatMap((source) =>
+    typeof source === 'string' ? source.split(';') : []
+  )
+  return mergeTags(parts)
+}
+
+// `XMP-dc:Date` est un champ date : exiftool peut le rendre en nombre, en
+// chaîne ou en objet structuré. L'app n'affiche que l'année, qui est la
+// précision utile pour une œuvre picturale.
+function yearText(value: unknown): string {
+  const candidate = Array.isArray(value) ? value[0] : value
+  if (typeof candidate === 'number') {
+    return Number.isInteger(candidate) ? String(candidate) : ''
+  }
+  if (typeof candidate === 'string') {
+    const match = candidate.match(/\b(\d{4})\b/)
+    return match ? match[1] : ''
+  }
+  if (candidate && typeof candidate === 'object' && 'year' in candidate) {
+    const year = (candidate as { year: unknown }).year
+    return typeof year === 'number' ? String(year) : ''
   }
   return ''
 }
@@ -84,7 +137,9 @@ export function toImageMetadata(input: TagBag | GroupedTags): ImageMetadata {
   return {
     title: text(tags[TITLE]),
     artist: text(tags[ARTIST]),
-    genre: text(tags[GENRE]),
+    types: mergeTags(tags[TYPE]),
+    movements: listFromText(tags[MOVEMENT]),
+    year: yearText(tags[DATE]),
     tags: mergeTags(tags[SUBJECT], tags[KEYWORDS]),
     favorite: flag(tags[MARKED])
   }
@@ -112,15 +167,63 @@ export async function readImageMetadata(file: string): Promise<ImageMetadata> {
 // source de vérité : on relit l'état avant d'écrire, afin d'éviter une écriture
 // inutile. Le retrait supprime la propriété au lieu d'écrire « faux », pour ne
 // pas laisser de valeur contradictoire dans les autres visionneuses.
-export async function writeFavorite(file: string, favorite: boolean): Promise<void> {
-  const current = await readImageMetadata(file)
-  if (current.favorite === favorite) {
-    return
-  }
+export function writeFavorite(file: string, favorite: boolean): Promise<void> {
+  return enqueueWrite(file, async () => {
+    const current = await readImageMetadata(file)
+    if (current.favorite === favorite) {
+      return
+    }
 
-  // `Marked` est le nom court d'exiftool pour `XMP-xmp:Marked` ; les noms
-  // préfixés ne figurent pas tous dans le type `WriteTags`.
-  await exiftool.write(file, { Marked: favorite ? true : null }, { writeArgs: WRITE_ARGS })
+    // `Marked` est le nom court d'exiftool pour `XMP-xmp:Marked` ; les noms
+    // préfixés ne figurent pas tous dans le type `WriteTags`.
+    await exiftool.write(file, { Marked: favorite ? true : null }, { writeArgs: WRITE_ARGS })
+  })
+}
+
+// Écrit uniquement les champs fournis. Les groupes sont nommés explicitement
+// pour ne pas laisser exiftool propager un champ vers EXIF, IPTC ou une
+// étiquette système : le modèle de la spec reste la seule surface touchée.
+export function writeMetadata(file: string, changes: MetadataChanges): Promise<void> {
+  return enqueueWrite(file, async () => {
+    const tags: Record<string, unknown> = {}
+
+    if (changes.title !== undefined) {
+      tags['XMP-dc:Title'] = changes.title.trim() || null
+    }
+    if (changes.artist !== undefined) {
+      tags['XMP-dc:Creator'] = changes.artist.trim() || null
+    }
+    if (changes.types !== undefined) {
+      const values = mergeTags(changes.types)
+      tags['XMP-dc:Type'] = values.length > 0 ? values : null
+    }
+    if (changes.movements !== undefined) {
+      // `IntellectualGenre` est une propriété simple : on y range la liste
+      // lisible séparée par des points-virgules, et la lecture la redécoupe.
+      // C'est le champ le plus proche du mouvement pour les autres outils.
+      const values = mergeTags(changes.movements)
+      tags['XMP-iptcCore:IntellectualGenre'] = values.length > 0 ? values.join('; ') : null
+    }
+    if (changes.year !== undefined) {
+      tags['XMP-dc:Date'] = changes.year.trim() || null
+    }
+    if (changes.tags !== undefined) {
+      const tagsValue = mergeTags(changes.tags)
+      // Les deux sources sont maintenues ensemble : le modèle de lecture les
+      // fusionne, et les outils qui ne lisent qu'IPTC ou que XMP voient la
+      // même liste.
+      tags['XMP-dc:Subject'] = tagsValue.length > 0 ? tagsValue : null
+      tags['IPTC:Keywords'] = tagsValue.length > 0 ? tagsValue : null
+    }
+
+    if (Object.keys(tags).length === 0) {
+      return
+    }
+
+    // Les noms de groupe complets sont acceptés à l'exécution mais absents du
+    // type `WriteTags` ; le cast documente cette limite du typage.
+    await exiftool.write(file, tags as unknown as WriteTags, { writeArgs: WRITE_ARGS })
+  })
 }
 
 export async function closeMetadataReader(): Promise<void> {

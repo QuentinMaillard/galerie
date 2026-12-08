@@ -38,6 +38,7 @@ Les états, dans l'ordre où ils s'enchaînent :
 | À affiner | L'idée existe ; la story n'est pas tranchée. | Le product owner |
 | Prête | Story, particularités et critère observable écrits ; le périmètre est clos, rien ne bloque le démarrage. | Le product owner |
 | En cours | L'implémentation a commencé. Une seule feature à la fois. | Qui implémente |
+| En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état, et une autre feature peut passer `En cours`. | Qui implémente y entre et en sort |
 | À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté à la main par l'utilisateur. Aucun reviewer n'est encore lancé. | Qui implémente y entre ; le product owner en sort |
 | Code review | L'utilisateur a validé l'expérience ; le reviewer audite le code, l'implémenteur corrige, la revue se signe. | Le product owner y entre ; la revue close en sort |
 | À merge | Revue signée et corrections faites ; dernière vérification humaine avant fusion. | Qui implémente y entre ; le product owner en sort |

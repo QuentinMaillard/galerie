@@ -10,11 +10,11 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 
 ## Non-obvious architectural constraints (from specs.md)
 
-- **The image file is the source of truth.** Title, artist, genre, tags and favorite are written into the image's own metadata (XMP/IPTC/EXIF). There is no authoritative database.
+- **The image file is the source of truth.** Title, artist, types, movements, year, tags and favorite are written into the image's own metadata (XMP/IPTC/EXIF). There is no authoritative database.
 - **The index is a cache only** (JSON or SQLite), always reconstructible by rescanning the folder. It additionally stores each file's first-detection date.
-- **Never move, rename, or delete image files.** The app only reads and writes metadata in place.
+- **Never move or delete image files.** A file may be renamed only as the derived filename of artist, title and year (F4.5): same folder, no overwrite, metadata written first. No other rename is allowed.
 - **Write metadata atomically via exiftool `-overwrite_original`** — never leave `_original` backup files in the source folder.
-- **Touch only the spec'd fields** (`XMP-dc:Title`, `XMP-dc:Creator`, `XMP-dc:Subject`, `IPTC:IntellectualGenre`, `IPTC:Keywords`, `XMP-xmp:Label`). Preserve all other pre-existing metadata.
+- **Touch only the spec'd fields** (`XMP-dc:Title`, `XMP-dc:Creator`, `XMP-dc:Type`, `XMP-iptcCore:IntellectualGenre`, `XMP-dc:Date`, `XMP-dc:Subject`, `IPTC:Keywords`, `XMP-xmp:Marked`). Preserve all other pre-existing metadata.
 - **Thumbnails are cached in `app.getPath('userData')`, never in the source folder.**
 - Supported formats: `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`. Recursive scan, live folder watching (chokidar).
 - "Date added" = file `birthtime`, falling back to the first-detection date recorded in the index (because `birthtime` shifts on copy/move).
@@ -36,6 +36,7 @@ statuses, in order, are exactly:
 | À affiner | L'idée existe ; la story n'est pas tranchée. | product-owner |
 | Prête | Story, particularités et critère observable écrits ; le périmètre est clos. | product-owner |
 | En cours | L'implémentation a commencé. Une seule feature à la fois. | Implémenteur |
+| En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état. Une autre feature peut alors être `En cours`. | Implémenteur y entre et en sort |
 | À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté. | Implémenteur |
 | Livrée | Le critère observable a été constaté à la main. | product-owner |
 | Refusée | Hors périmètre, ou idée écartée. On garde la trace. | product-owner |
@@ -43,6 +44,11 @@ statuses, in order, are exactly:
 - **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
   jour le kanban** (le `status` du fichier de feature), dans la même foulée que
   le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
+- `En pause` n'est pas une porte du parcours : c'est une parenthèse quand une
+  implémentation commencée doit attendre. La branche et la synthèse restent en
+  l'état ; reprendre la feature la ramène à `En cours`. Une feature en pause ne
+  compte pas comme la feature `En cours`, ce qui permet d'en avancer une autre
+  sans perdre le fil.
 - L'implémenteur annonce la transition ; le product-owner écrit le frontmatter
   et tient le tableau. Il ne passe à `Livrée` qu'après vérification manuelle du
   critère observable.
@@ -83,15 +89,16 @@ ambiguïté vaut de l'or ; une phrase qui raconte les allers-retours s'efface.
 
 ## Scope (deliberately excluded)
 
-No dark theme, no accounts, no cloud sync, no sharing, no image editing, no file rename/move, no albums/collections (tags suffice). Minimalist "paper" aesthetic. When in doubt, don't add the feature.
+No dark theme, no accounts, no cloud sync, no sharing, no image editing, no manual file rename/move (only the derived filename from metadata), no albums/collections (tags suffice). Minimalist "paper" aesthetic. When in doubt, don't add the feature.
 
 # Règles
 - Commande de lancement : npm run dev. Tests : npm test.
 - Version packagée macOS : npm run package:mac, puis npm run open:mac (ou le
   `.app` dans `release/Galerie-darwin-arm64/`). Une seule instance peut tourner :
   relancer ramène la fenêtre existante au premier plan.
-- Ne jamais modifier, renommer ou supprimer un fichier du dossier source
-  en dehors du module de métadonnées (écriture via exiftool uniquement).
+- Ne jamais déplacer ni supprimer un fichier du dossier source. Le renommage
+  n'est permis que pour refléter artiste, titre et année (F4.5), dans le même
+  dossier et sans écrasement ; les métadonnées s'écrivent via exiftool.
 - Toujours tester les écritures de métadonnées sur une copie dans /tmp,
   jamais sur le vrai dossier.
 - Une étape à la fois, ne pas anticiper les suivantes.

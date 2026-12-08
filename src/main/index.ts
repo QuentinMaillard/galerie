@@ -1,16 +1,33 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
-import { join } from 'node:path'
+import { basename, extname, join, relative } from 'node:path'
 import { existsSync } from 'node:fs'
 import { loadSettings, saveSettings } from './config'
 import { scanImages, toImageEntry } from './scanner'
-import { setRegistry, getSourcePath, isValidImageId } from './registry'
-import { closeMetadataReader, readImageMetadata, writeFavorite } from './metadata'
-import { readMetadataFor } from './metadataRequest'
+import { stableId } from './files'
+import { setRegistry, getSourcePath, isValidImageId, replaceSource } from './registry'
+import { renameToMatchMetadata } from './renameImage'
+import {
+  closeMetadataReader,
+  readImageMetadata,
+  writeFavorite,
+  writeMetadata
+} from './metadata'
+import { backfillMetadataFor } from './metadataBackfillRequest'
+import { writeMetadataFor } from './metadataWriteRequest'
 import { setFavoriteFor } from './favoriteRequest'
 import { FavoriteCache } from './favoriteCache'
+import { VocabularyCache } from './vocabularyCache'
+import { warmVocabulary } from './vocabularyWarmup'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
-import type { Settings, ChooseResult, ImageEntry, ImageMetadata } from '../shared/types'
+import type {
+  Settings,
+  ChooseResult,
+  ImageEntry,
+  ImageMetadata,
+  MetadataWriteResult,
+  Vocabulary
+} from '../shared/types'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -37,10 +54,17 @@ function defaultSourceFolder(): string {
 }
 
 let favoriteCache: FavoriteCache | null = null
+let vocabularyCache: VocabularyCache | null = null
+const vocabularyWarmups = new Map<string, Promise<void>>()
 
 function getFavoriteCache(): FavoriteCache {
   favoriteCache ??= new FavoriteCache(join(app.getPath('userData'), 'favorites.json'))
   return favoriteCache
+}
+
+function getVocabularyCache(): VocabularyCache {
+  vocabularyCache ??= new VocabularyCache(join(app.getPath('userData'), 'vocabulary.json'))
+  return vocabularyCache
 }
 
 // Le cache ne doit jamais faire échouer une écriture de métadonnées : le
@@ -54,6 +78,75 @@ function rememberFavorite(folder: string | null, id: string, favorite: boolean):
   } catch (error) {
     console.warn(`Cache des favoris non enregistré : ${id}`, error)
   }
+}
+
+// Le renommage change l'identifiant : le cache des favoris doit suivre, sinon
+// le cœur disparaîtrait au prochain démarrage. Une panne de cache ne doit pas
+// annuler le renommage déjà fait sur le disque.
+function moveFavorite(folder: string | null, oldId: string, newId: string): void {
+  if (!folder || oldId === newId) {
+    return
+  }
+  try {
+    getFavoriteCache().rename(folder, oldId, newId)
+  } catch (error) {
+    console.warn(`Cache des favoris non déplacé : ${oldId} → ${newId}`, error)
+  }
+}
+
+function rememberVocabulary(
+  folder: string | null,
+  values: {
+    artist?: string
+    types?: readonly string[]
+    movements?: readonly string[]
+    tags?: readonly string[]
+  }
+): void {
+  if (!folder) {
+    return
+  }
+  try {
+    getVocabularyCache().remember(folder, values)
+  } catch (error) {
+    // Le cache d'autocomplétion ne doit jamais faire échouer une lecture ni une
+    // écriture de métadonnées.
+    console.warn('Vocabulaire non enregistré', error)
+  }
+}
+
+async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
+  const { id: imageId, metadata, writeError } = await backfillMetadataFor(id, {
+    isValidId: isValidImageId,
+    sourcePath: getSourcePath,
+    read: readImageMetadata,
+    write: writeMetadata
+  })
+  if (writeError) {
+    console.warn(`Remplissage depuis le nom de fichier échoué : ${imageId}`, writeError)
+  }
+  // Le fichier gagne toujours sur le cache : une étiquette modifiée depuis
+  // un autre outil corrige l'entrée au passage.
+  rememberFavorite(loadSettings().sourceFolder, imageId, metadata.favorite)
+  rememberVocabulary(loadSettings().sourceFolder, metadata)
+  return metadata
+}
+
+function warmVocabularyInBackground(folder: string, entries: readonly { path: string }[]): void {
+  if (getVocabularyCache().warmed(folder) || vocabularyWarmups.has(folder)) {
+    return
+  }
+  const task = warmVocabulary(folder, entries, {
+    read: readImageMetadata,
+    cache: getVocabularyCache()
+  })
+    .catch((error) => {
+      console.warn(`Autocomplétion non construite : ${folder}`, error)
+    })
+    .finally(() => {
+      vocabularyWarmups.delete(folder)
+    })
+  vocabularyWarmups.set(folder, task)
 }
 
 function createWindow(): void {
@@ -132,6 +225,7 @@ app.whenReady().then(() => {
     const images = await scanImages(folder)
     saveSettings({ sourceFolder: folder })
     setRegistry(images)
+    warmVocabularyInBackground(folder, images)
     return { cancelled: false, folder, images: images.map(toImageEntry) }
   })
 
@@ -142,21 +236,84 @@ app.whenReady().then(() => {
     }
     const images = await scanImages(settings.sourceFolder)
     setRegistry(images)
+    warmVocabularyInBackground(settings.sourceFolder, images)
     return images.map(toImageEntry)
   })
 
   // Les métadonnées ne sont lues qu'à l'ouverture du panneau : le premier
-  // rendu ne paie pas exiftool pour toute la collection.
-  ipcMain.handle(IPC.readMetadata, async (_event, id: unknown): Promise<ImageMetadata> => {
-    const metadata = await readMetadataFor(id, {
-      isValidId: isValidImageId,
-      sourcePath: getSourcePath,
-      read: readImageMetadata
-    })
-    // Le fichier gagne toujours sur le cache : une étiquette modifiée depuis
-    // un autre outil corrige l'entrée au passage.
-    rememberFavorite(loadSettings().sourceFolder, id as string, metadata.favorite)
-    return metadata
+  // rendu ne paie pas exiftool pour toute la collection. La lecture complète
+  // les champs absents depuis le nom de fichier, une seule fois.
+  ipcMain.handle(IPC.readMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
+    return backfillAndRemember(id)
+  })
+
+  // À l'ouverture d'une œuvre, le nom de fichier peut compléter les champs
+  // absents sans attendre l'ouverture du panneau. Le fichier déjà renseigné
+  // n'est jamais réécrit.
+  ipcMain.handle(IPC.backfillMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
+    return backfillAndRemember(id)
+  })
+
+  ipcMain.handle(
+    IPC.writeMetadata,
+    async (_event, id: unknown, changes: unknown): Promise<MetadataWriteResult> => {
+      const written = await writeMetadataFor(id, changes, {
+        isValidId: isValidImageId,
+        sourcePath: getSourcePath,
+        write: writeMetadata
+      })
+      const folder = loadSettings().sourceFolder
+      const source = getSourcePath(written.id)
+      if (!source) {
+        throw new Error(`Image inconnue dans le dossier courant : ${written.id}`)
+      }
+
+      let result: MetadataWriteResult = {
+        id: written.id,
+        name: basename(source, extname(source))
+      }
+
+      // Seuls les champs qui composent le nom déclenchent un renommage. Une
+      // modification de tags ou de type ne doit pas toucher au fichier.
+      if (
+        'title' in written.changes ||
+        'artist' in written.changes ||
+        'year' in written.changes
+      ) {
+        try {
+          const metadata = await readImageMetadata(source)
+          const renamed = await renameToMatchMetadata(source, metadata)
+          if (renamed && folder) {
+            const newId = stableId(relative(folder, renamed))
+            replaceSource(written.id, newId, renamed)
+            moveFavorite(folder, written.id, newId)
+            result = { id: newId, name: basename(renamed, extname(renamed)) }
+          }
+        } catch (error) {
+          // L'écriture a réussi : on ne la présente pas comme un échec. Le
+          // renderer affiche un message distinct pour le renommage.
+          console.warn('Renommage dérivé impossible', error)
+          result = {
+            ...result,
+            renameError: error instanceof Error ? error.message : 'Renommage impossible'
+          }
+        }
+      }
+
+      rememberVocabulary(folder, written.changes)
+      return result
+    }
+  )
+
+  ipcMain.handle(IPC.getVocabulary, async (): Promise<Vocabulary> => {
+    const folder = loadSettings().sourceFolder
+    if (!folder) {
+      return { artists: [], types: [], movements: [], tags: [] }
+    }
+    // La première ouverture du panneau peut précéder la fin du préchauffage :
+    // on l'attend pour ne pas proposer une autocomplétion vide.
+    await vocabularyWarmups.get(folder)
+    return getVocabularyCache().get(folder)
   })
 
   ipcMain.handle(IPC.listFavorites, (): string[] => {

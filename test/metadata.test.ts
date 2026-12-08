@@ -3,7 +3,8 @@ import {
   mergeTags,
   toImageMetadata,
   readImageMetadata,
-  writeFavorite
+  writeFavorite,
+  writeMetadata
 } from '../src/main/metadata'
 import { exiftool } from 'exiftool-vendored'
 
@@ -18,7 +19,9 @@ describe('toImageMetadata', () => {
     const metadata = toImageMetadata({
       'XMP:Title': '  La Tempête  ',
       'XMP:Creator': 'Anders Zorn',
-      'XMP:IntellectualGenre': 'Portrait',
+      'XMP:Type': ['Peinture à l’huile', 'Gravure'],
+      'XMP:IntellectualGenre': 'Impressionnisme; Japonisme',
+      'XMP:Date': [1888],
       'XMP:Subject': ['mer', 'nuit'],
       'XMP:Marked': true
     })
@@ -26,7 +29,9 @@ describe('toImageMetadata', () => {
     expect(metadata).toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
-      genre: 'Portrait',
+      types: ['Peinture à l’huile', 'Gravure'],
+      movements: ['Impressionnisme', 'Japonisme'],
+      year: '1888',
       tags: ['mer', 'nuit'],
       favorite: true
     })
@@ -36,10 +41,18 @@ describe('toImageMetadata', () => {
     expect(toImageMetadata({})).toEqual({
       title: '',
       artist: '',
-      genre: '',
+      types: [],
+      movements: [],
+      year: '',
       tags: [],
       favorite: false
     })
+  })
+
+  it('tolère une année en nombre, en texte ou en date structurée', () => {
+    expect(toImageMetadata({ 'XMP:Date': 1888 }).year).toBe('1888')
+    expect(toImageMetadata({ 'XMP:Date': 'vers 1888' }).year).toBe('1888')
+    expect(toImageMetadata({ 'XMP:Date': { year: 1888 } }).year).toBe('1888')
   })
 
   it('rejoint les créateurs multiples en une seule ligne', () => {
@@ -131,6 +144,117 @@ describe('writeFavorite', () => {
     vi.mocked(exiftool.write).mockRejectedValue(failure)
 
     await expect(writeFavorite(file, true)).rejects.toBe(failure)
+  })
+})
+
+describe('writeMetadata', () => {
+  const file = '/tmp/oeuvre.jpg'
+
+  it('n’écrit que le champ fourni, dans son groupe XMP exact', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { title: '  La Tempête  ' })
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Title': 'La Tempête' },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('écrit artiste, types, mouvements et année dans leurs groupes respectifs', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, {
+      artist: 'Zorn',
+      types: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
+      movements: ['Impressionnisme', 'Japonisme'],
+      year: '1888'
+    })
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      {
+        'XMP-dc:Creator': 'Zorn',
+        'XMP-dc:Type': ['Peinture à l’huile', 'Gravure'],
+        'XMP-iptcCore:IntellectualGenre': 'Impressionnisme; Japonisme',
+        'XMP-dc:Date': '1888'
+      },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('écrit les tags dans XMP et IPTC, sans doublon', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { tags: ['Mer', 'nuit', 'mer', '  '] })
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Subject': ['Mer', 'nuit'], 'IPTC:Keywords': ['Mer', 'nuit'] },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('supprime les propriétés quand un champ est vidé', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, {
+      title: '',
+      artist: '   ',
+      types: [],
+      movements: [],
+      year: '  ',
+      tags: []
+    })
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      {
+        'XMP-dc:Title': null,
+        'XMP-dc:Creator': null,
+        'XMP-dc:Type': null,
+        'XMP-iptcCore:IntellectualGenre': null,
+        'XMP-dc:Date': null,
+        'XMP-dc:Subject': null,
+        'IPTC:Keywords': null
+      },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('n’écrit rien sans champ fourni', async () => {
+    await writeMetadata(file, {})
+
+    expect(exiftool.write).not.toHaveBeenCalled()
+  })
+
+  it('sérialise deux écritures sur le même fichier', async () => {
+    let resolveFirst!: (value: unknown) => void
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve
+    })
+    let calls = 0
+    vi.mocked(exiftool.write).mockImplementation(() => {
+      calls++
+      return (calls === 1 ? first : Promise.resolve({})) as never
+    })
+
+    const a = writeMetadata(file, { title: 'A' })
+    const b = writeMetadata(file, { artist: 'B' })
+    await vi.waitFor(() => expect(calls).toBe(1))
+    expect(calls).toBe(1)
+
+    resolveFirst({})
+    await Promise.all([a, b])
+    expect(calls).toBe(2)
+  })
+
+  it('propage l’échec d’écriture', async () => {
+    const failure = new Error('disque plein')
+    vi.mocked(exiftool.write).mockRejectedValue(failure)
+
+    await expect(writeMetadata(file, { title: 'A' })).rejects.toBe(failure)
   })
 })
 

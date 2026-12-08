@@ -64,6 +64,21 @@ export class FavoriteCache {
     this.save()
   }
 
+  // Un renommage change l'identifiant : le favori doit suivre le fichier, sans
+  // quoi le cœur disparaîtrait au prochain démarrage.
+  rename(folder: string, oldId: string, newId: string): void {
+    if (oldId === newId) {
+      return
+    }
+    const ids = new Set(this.content[folder] ?? [])
+    if (!ids.delete(oldId)) {
+      return
+    }
+    ids.add(newId)
+    this.content[folder] = [...ids]
+    this.save()
+  }
+
   private save(): void {
     const dir = dirname(this.file)
     mkdirSync(dir, { recursive: true })

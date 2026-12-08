@@ -39,7 +39,9 @@ beforeAll(async () => {
   const tags = {
     'XMP-dc:Title': 'La Tempête',
     'XMP-dc:Creator': 'Anders Zorn',
-    'XMP-iptcCore:IntellectualGenre': 'Portrait',
+    'XMP-dc:Type': ['Peinture à l’huile', 'Gravure'],
+    'XMP-iptcCore:IntellectualGenre': 'Portrait; Baroque',
+    'XMP-dc:Date': '1888',
     'XMP-dc:Subject': ['mer', 'nuit'],
     'IPTC:Keywords': ['mer', 'orage'],
     Marked: true
@@ -60,7 +62,9 @@ describe('readImageMetadata', () => {
     await expect(readImageMetadata(annotated)).resolves.toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
-      genre: 'Portrait',
+      types: ['Peinture à l’huile', 'Gravure'],
+      movements: ['Portrait', 'Baroque'],
+      year: '1888',
       tags: ['mer', 'nuit', 'orage'],
       favorite: true
     })

@@ -5,7 +5,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 ## 1. Principes
 
 - **Minimaliste.** Chaque fonctionnalité doit se justifier. En cas de doute, ne pas l'ajouter.
-- **Le fichier est la source de vérité. File as database.** Tags, artiste, genre et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier, y compris sur une clé USB, et tout suit. Les métadonnées choisies sont standard (XMP/IPTC/EXIF) et lisibles sur macOS, Windows et Linux ; aucune étiquette propre au système d'exploitation n'est utilisée comme source de vérité.
+- **Le fichier est la source de vérité. File as database.** Tags, artiste, type, mouvement, année et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier, y compris sur une clé USB, et tout suit. Les métadonnées choisies sont standard (XMP/IPTC/EXIF) et lisibles sur macOS, Windows et Linux ; aucune étiquette propre au système d'exploitation n'est utilisée comme source de vérité.
 - **100 % local.** Pas de compte, pas de réseau, pas de télémétrie.
 - **Ambiance papier.** Fond blanc cassé, typographie sobre, aucune ornementation.
 
@@ -23,7 +23,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 - Dossier par défaut : `Art` (chemin choisi au premier lancement, modifiable dans les réglages).
 - Scan récursif. Formats : `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`.
 - Détection automatique des fichiers ajoutés, supprimés ou modifiés pendant que l'app tourne.
-- L'app ne déplace, ne renomme et ne supprime jamais un fichier.
+- L'app ne déplace ni ne supprime jamais un fichier. Elle ne le renomme que pour refléter les métadonnées d'artiste, de titre et d'année (F4.5), dans le même dossier et sans jamais écraser.
 
 ## 4. Modèle de métadonnées (« comme un fichier audio »)
 
@@ -33,18 +33,24 @@ Chaque œuvre se comporte comme un morceau de musique.
 | --- | --- | --- |
 | Titre | Titre | `XMP-dc:Title` |
 | Artiste | Artiste | `XMP-dc:Creator` |
-| Genre | Genre | `XMP-iptcCore:IntellectualGenre` |
+| Type | (type d’œuvre) | `XMP-dc:Type` (liste) |
+| Mouvement | Mouvement | `XMP-iptcCore:IntellectualGenre` (liste séparée par `;`) |
+| Année de création | Année | `XMP-dc:Date` |
 | Tags | (étiquettes libres) | `XMP-dc:Subject` (+ `IPTC:Keywords` pour compatibilité) |
 | Favori ♥ | Favori | `XMP-xmp:Marked` = `true` |
 
 Règles :
 
 - Un tag est une chaîne libre, insensible à la casse, sans hiérarchie. Autocomplétion à partir des tags existants.
-- Un seul artiste et un seul genre par œuvre (comme l'audio). Autocomplétion également.
+- Un seul artiste par œuvre, mais plusieurs types et plusieurs mouvements. Type et Mouvement sont des listes sans doublon, insensibles à la casse.
+- Type et Mouvement proposent une base de départ (techniques picturales, grands mouvements de l'histoire de l'art) enrichie des valeurs déjà présentes dans les fichiers. Une valeur libre ajoutée depuis l'app rejoint cette base dès qu'elle est écrite dans une œuvre.
+- L'année de création est un millésime à quatre chiffres ; vide, elle est supprimée du fichier.
+- À l'ouverture d'une œuvre, si le titre, l'artiste ou l'année manquent, l'app tente de les déduire du nom de fichier `Artiste_Nom_Oeuvre_Annee` : le tiret bas `_` sépare les champs, le tiret du 6 `-` représente un espace dans le titre, l'artiste est la partie avant le dernier `_`, le titre le dernier segment avant l'année, et l'année un suffixe de quatre chiffres. Seuls les champs vides sont remplis ; un nom ambigu ou non conforme ne déclenche aucune écriture. Un titre contenant lui-même des `_` n'est pas reconnu sans ambiguïté.
 - Si le titre est vide, afficher le nom du fichier sans extension.
 - Écriture avec `-overwrite_original` ; ne jamais laisser de fichiers `_original` dans `Art`. Écriture atomique : en cas d'échec, le fichier d'origine reste intact.
 - Les métadonnées déjà présentes dans les fichiers (venant d'autres logiciels) sont lues et conservées ; l'app ne touche que les champs du tableau ci-dessus.
 - `XMP-xmp:Marked` est un booléen XMP standard, distinct de `XMP-xmp:Label` : les étiquettes couleur de macOS (Finder) ou de Windows ne sont ni lues ni modifiées. Le favori voyage donc avec le fichier, y compris après copie ou déplacement sur une clé USB, et reste lisible par tout outil XMP (exiftool, ExifToolGUI…) même si l'Explorateur Windows ne l'affiche pas dans ses colonnes.
+- Le nom de fichier est dérivé des métadonnées : `Artiste_Titre_Annee`, espaces remplacés par `-`, année omise si vide. Après une écriture réussie de l'artiste, du titre ou de l'année, le fichier est renommé dans le même dossier, sans écrasement ; une collision est signalée et le nom reste inchangé. Si le renommage échoue, les métadonnées restent écrites et le renommage peut être réessayé. Le renommage change l'identifiant technique (dérivé du chemin relatif) : l'app met à jour son registre, ses favoris et ses caches dans la foulée.
 
 ## 5. Date d'ajout
 
@@ -66,7 +72,7 @@ Règles :
 - Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
 - Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la grille.
 - `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
-- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, genre, tags, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
+- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
 - `Espace` : lance/arrête le diaporama (voir §6.4).
 - Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
 
@@ -74,7 +80,7 @@ Règles :
 
 - Vue chronologique des découvertes, la plus récente en haut, regroupée par mois et par année (« Novembre 2026 », etc.).
 - Chaque groupe affiche ses œuvres en petites vignettes ; clic = vue plein écran.
-- Les filtres actifs (tag, artiste, genre, favoris) s'appliquent aussi à la timeline.
+- Les filtres actifs (tag, artiste, type, mouvement, favoris) s'appliquent aussi à la timeline.
 
 ### 6.4 Diaporama contemplatif
 
@@ -86,15 +92,15 @@ Règles :
 
 ## 7. Tri, filtres, recherche
 
-- **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), genre, titre, aléatoire.
-- **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par genre, favoris uniquement.
-- **Recherche** : texte libre sur titre, artiste, genre, tags.
-- Liste des artistes, genres et tags accessible depuis un menu simple avec le nombre d'œuvres de chacun.
+- **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), type, mouvement, titre, aléatoire.
+- **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par type, par mouvement, favoris uniquement.
+- **Recherche** : texte libre sur titre, artiste, type, mouvement, tags.
+- Liste des artistes, types, mouvements et tags accessible depuis un menu simple avec le nombre d'œuvres de chacun.
 
 ## 8. Édition des métadonnées
 
 - Depuis le panneau `I` de la vue plein écran (édition d'une œuvre).
-- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, ou définition d'un artiste/genre pour toute la sélection.
+- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, ou définition d'un artiste/type/mouvement pour toute la sélection.
 - Toute modification est écrite immédiatement dans le fichier (pas de bouton « Enregistrer »). Indicateur discret en cas d'erreur d'écriture, avec possibilité de réessayer.
 
 ## 9. Réglages (liste exhaustive)
@@ -105,17 +111,18 @@ Règles :
 
 ## 10. Hors périmètre (volontairement)
 
-- Pas de thème sombre, pas de comptes, pas de synchronisation cloud, pas de partage, pas d'édition d'image, pas d'import depuis le web, pas de renommage ou déplacement de fichiers, pas d'albums/collections (les tags suffisent).
+- Pas de thème sombre, pas de comptes, pas de synchronisation cloud, pas de partage, pas d'édition d'image, pas d'import depuis le web, pas de renommage manuel ni de déplacement de fichiers (seul le renommage dérivé des métadonnées est permis), pas d'albums/collections (les tags suffisent).
 
 ## 11. Critères d'acceptation
 
 1. Je pointe l'app vers `Art`, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
-2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste et le genre y sont.
+2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, le type, le mouvement et l'année y sont.
 3. Je filtre par un tag et je trie par artiste : la grille se met à jour instantanément.
 4. Je mets un ♥ et je filtre « favoris » : seules ces œuvres restent, y compris dans la timeline et le diaporama.
 5. Je dépose une nouvelle image dans `Art` pendant que l'app tourne : elle apparaît en tête de la timeline sans relancer.
 6. En plein écran, aucune interface n'est visible tant que je n'appuie pas sur `I`.
 7. Le diaporama tourne sans interaction avec des fondus enchaînés et s'arrête avec `Échap`.
+8. J'ouvre `Claude_Monet_Impression-Sunrise_1872.jpg` sans métadonnées : le titre « Impression Sunrise », l'artiste et l'année sont écrits dans le fichier ; un fichier déjà renseigné n'est jamais écrasé, et un nom ambigu reste intact.
 
 ## 12. Questions ouvertes pour l'agent de code
 

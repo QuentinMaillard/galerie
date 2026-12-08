@@ -5,7 +5,9 @@ import type { ImageMetadata } from '../src/shared/types'
 const metadata: ImageMetadata = {
   title: 'La Tempête',
   artist: 'Anders Zorn',
-  genre: 'Portrait',
+  types: ['Peinture à l’huile'],
+  movements: ['Romantisme'],
+  year: '1888',
   tags: [],
   favorite: false
 }

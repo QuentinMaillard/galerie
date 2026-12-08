@@ -5,7 +5,7 @@
   import MasonryGrid from './MasonryGrid.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
   import { FavoriteWriter } from './favorites/favoriteWriter'
-  import type { ImageEntry } from '../../shared/types'
+  import type { ImageEntry, MetadataWriteResult } from '../../shared/types'
 
   let loading = $state(true)
   let sourceFolder = $state<string | null>(null)
@@ -86,6 +86,35 @@
 
   function isFavorite(id: string | undefined): boolean {
     return id !== undefined && favorites.has(id)
+  }
+
+  // Le renommage change l'identifiant dérivé du chemin : la grille, les
+  // favoris et l'éventuelle erreur affichée doivent suivre la même œuvre.
+  function renameImage(oldId: string, result: MetadataWriteResult): void {
+    const found = images.find((entry) => entry.id === oldId)
+    if (!found) {
+      return
+    }
+    images = images.map((entry) =>
+      entry.id === oldId
+        ? {
+            ...entry,
+            id: result.id,
+            name: result.name,
+            thumbUrl: `thumb://${result.id}`,
+            fullUrl: `image://${result.id}`
+          }
+        : entry
+    )
+    if (favorites.delete(oldId)) {
+      favorites.add(result.id)
+    }
+    if (persisted.delete(oldId)) {
+      persisted.add(result.id)
+    }
+    if (writeFailure?.id === oldId) {
+      writeFailure = { ...writeFailure, id: result.id }
+    }
   }
 
   function toggleFavorite(id: string): void {
@@ -231,6 +260,7 @@
       index={viewerIndex}
       onfavoritetoggle={toggleFavorite}
       onfavoriteread={syncFavoriteFromFile}
+      onidentitychange={renameImage}
       onclose={closeViewer}
     />
   {/if}
