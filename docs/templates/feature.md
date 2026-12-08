@@ -29,3 +29,17 @@ de** <bénéfice>.
 **Critère observable.** <ce que je fais, ce que je vois>
 
 **Dépend de.** <identifiant de feature, ou « Rien »>.
+
+## Synthèse de session
+
+<!-- Mémoire du dossier, lue par l'agent suivant. Réécrite à chaque compression
+(plugin dcp), jamais cumulée : dix lignes au plus, datées, dans l'ordre
+ci-dessous. L'historique vit dans git ; supprimer cette section d'une feature
+qui n'a pas encore vécu. -->
+
+**<AAAA-MM-JJ> — <thème de la session>**
+- **État.** <statut de la feature et où en est l'implémentation, en une phrase>
+- **Tranché.** <les décisions prises et leur raison, une puce par décision>
+- **Ouvert.** <les questions encore vives, ou « Rien »>
+- **Ensuite.** <l'action attendue, et de qui>
+

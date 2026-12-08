@@ -22,7 +22,7 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 ## Repo layout
 
 - `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
-- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `features/` holds one file per feature, with its stories inside; `features.base` is the Kanban board grouped by the `status` frontmatter property; `templates/` holds the feature and story templates. The feature frontmatter (`status`, `order`, `depends_on`, `spec`) is a contract read by the base: never rename its keys nor invent status values.
+- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `features/` holds one file per feature, with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »); `features.base` is the Kanban board grouped by the `status` frontmatter property; `templates/` holds the feature and story templates. The feature frontmatter (`status`, `order`, `depends_on`, `spec`) is a contract read by the base: never rename its keys nor invent status values.
 - `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
 
 ## Workflow produit (kanban)
@@ -52,6 +52,30 @@ statuses, in order, are exactly:
   absent ou mal orthographié) doit le rester.
 - Une feature refusée ne se supprime pas : elle se range dans `Refusée`. Une
   feature livrée ne se rouvre pas sans story nouvelle.
+
+## Mémoire de session (plugin dcp)
+
+Le plugin dcp compresse la conversation. La synthèse n'est pas jetable : son
+distillat se dépose dans le fichier de la feature concernée, section
+`## Synthèse de session`, pour qu'un agent — ou soi-même — reprenne le dossier
+après un `clear` sans relire le fil.
+
+- **Compresser, puis déposer, dans la même foulée.** Jamais l'un sans l'autre :
+  une compression qui n'a rien laissé dans le fichier est une perte sèche.
+- **On réécrit, on n'empile pas.** Dix lignes au plus, datées, dans l'ordre
+  `État` / `Tranché` / `Ouvert` / `Ensuite`. L'historique est dans git ; le
+  fichier dit l'état présent.
+- **Une compression, plusieurs features.** On dépose dans chaque fichier ce qui
+  le concerne ; une décision transverse se range dans `docs/roadmap.md`,
+  section « Décisions transverses », sous la même forme.
+- **Le frontmatter n'est jamais concerné.** Il reste le contrat du tableau ; la
+  section vit en fin de fichier, après les stories.
+- **Pas de section vide.** Une feature qui n'a pas vécu n'en porte pas
+  l'en-tête.
+
+Le test de la synthèse : elle doit suffire à écrire la prochaine story sans
+rouvrir la conversation. Une phrase qui donne le *pourquoi* d'un refus ou d'une
+ambiguïté vaut de l'or ; une phrase qui raconte les allers-retours s'efface.
 
 ## Scope (deliberately excluded)
 

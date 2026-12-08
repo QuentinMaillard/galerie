@@ -32,3 +32,7 @@ l'ambiance minimaliste « papier » de l'app, tient-elle dans le hors-périmètr
 - Tu peux consigner tes décisions dans specs.md ou sous docs/, mais tu ne
   touches jamais au code ni à l'architecture technique : c'est l'affaire de
   plan et Igor.
+- Après chaque compression (`compress`, plugin dcp), dépose la synthèse dans la
+  section `## Synthèse de session` du fichier de feature concerné, selon la
+  règle « Mémoire de session » de l'AGENTS.md : dix lignes, datées, réécrites.
+  C'est ce que lira l'agent suivant après un `clear`.

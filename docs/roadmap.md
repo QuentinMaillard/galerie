@@ -61,6 +61,11 @@ Le détail d'une feature ne s'écrit plus ici, mais dans son fichier. Modèles :
 `docs/templates/feature.md` (squelette et frontmatter), `docs/templates/story.md`
 (une story à insérer dans un fichier de feature).
 
+Chaque fichier de feature se referme sur une `## Synthèse de session` : le
+distillat de la dernière compression, daté, dix lignes au plus. C'est la mémoire
+du dossier. Un agent qui reprend après un `clear` n'a besoin que de ce
+paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
+
 ---
 
 ## Décisions transverses
@@ -77,6 +82,10 @@ Le détail d'une feature ne s'écrit plus ici, mais dans son fichier. Modèles :
   Tout le reste en sans-serif.
 - **Pas de gras décoratif, pas d'ombre portée, pas de couleur d'accent.** Le
   contraste, l'espace et le rythme font le travail.
+- **La mémoire est un fichier, pas un chat.** Toute compression laisse son
+  distillat dans le fichier de feature concerné, sous `## Synthèse de session` ;
+  un arbitrage transverse se range ici même. On ne compte jamais sur
+  l'historique de conversation pour retrouver une décision.
 
 ---
 
