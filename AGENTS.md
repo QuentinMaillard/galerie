@@ -2,7 +2,7 @@
 
 ## Status
 
-Pre-implementation. This repo contains no code, no `package.json`, and no build/test/lint config. The only sources of truth are `specs.md` (French) and the sample images in `oeuvres/`.
+Implementation in progress: an Electron + Svelte + TypeScript skeleton exists (`npm run dev`, `npm test` with Vitest). `specs.md` (French) remains the authoritative spec, and `oeuvres/` holds local sample images that are deliberately untracked.
 
 ## What this project is
 
@@ -22,7 +22,7 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 ## Repo layout
 
 - `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
-- `oeuvres/` — the sample image collection (likely the source `Art` folder). Treat as test data; prefer copies when testing metadata writes so the collection isn't corrupted.
+- `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
 
 ## Scope (deliberately excluded)
 
@@ -121,10 +121,41 @@ For every non-trivial task:
 
 ## 8. Git
 
+### Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/), written in French:
+
+```
+<type>(<scope>): <subject>
+```
+
+- Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `build`. Do not invent new ones.
+- `scope` is optional and names the affected module (`scanner`, `metadata`, `index`, `thumbnails`, `protocol`, `ui`). Omit it for repo-wide changes.
+- `subject`: imperative present, lowercase, no trailing period, 72 characters max. Describe the effect, not the files touched.
+- Body (optional): wrap at 72 columns and explain *why*, including non-obvious trade-offs; the diff already says *what*.
+- One logical change per commit. Never mix a refactor with a behavior change.
+- No `WIP`, `fixup!` or red commits on `main`: `npm test` must pass before committing.
+- No tool or AI attribution (no "Generated with …", no assistant `Co-authored-by`).
+- Stage files explicitly and review `git diff --staged` before committing. Never `git add -A` as a reflex.
 - Never overwrite unrelated user changes.
 - Never commit without explicit authorization.
 - Never push without explicit authorization.
-- Keep changes focused and easy to review.
+
+### Branches
+
+- `main` is the trunk and stays green.
+- Work on a short-lived branch off `main`, named `<type>/<slug>` (`feat/metadata-writer`, `fix/scanner-casing`).
+- Trivial changes (typo, comment) may go straight to `main`.
+- Rebase your branch on `main`; do not merge `main` into it.
+- Integrate with a fast-forward when the branch is a single clean commit, otherwise squash. No merge commits.
+- Delete the branch once integrated.
+- Never rewrite history on `main` or force-push it. `--force-with-lease` is only for your own unshared branch.
+
+### Never commit
+
+- Generated output: `node_modules/`, `out/`, `dist/`, logs, `.DS_Store`.
+- `oeuvres/` and any metadata written to its images: the collection is local-only. Test metadata writes on a copy in a temp directory; a modified image in the real folder means a test wrote to the real collection — investigate, do not commit.
+- Secrets or absolute local paths.
 
 ## 9. Definition of Done
 
