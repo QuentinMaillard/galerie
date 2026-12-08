@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { ImageEntry } from '../../shared/types'
   import { moveIndex } from './viewer/navigation'
-  import { clampTranslation, nextScale } from './viewer/zoom'
+  import { actionForKey } from './viewer/shortcuts'
+  import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
 
   let {
     images,
@@ -21,6 +22,7 @@
   let dragging = $state(false)
   let idle = $state(false)
   let loaded = $state(false)
+  let failed = $state(false)
 
   let stageEl: HTMLDivElement | undefined = $state()
   let viewerEl: HTMLDivElement | undefined = $state()
@@ -37,6 +39,7 @@
     offsetY = 0
     dragging = false
     loaded = false
+    failed = false
   }
 
   function move(delta: number): void {
@@ -68,14 +71,25 @@
   }
 
   function clampOffset(): void {
+    if (!stageEl) {
+      return
+    }
     const content = contentSize()
-    const clamped = clampTranslation(offsetX, offsetY, scale, content.width, content.height)
+    const clamped = clampTranslation(
+      offsetX,
+      offsetY,
+      maxOffset(content.width, stageEl.offsetWidth, scale),
+      maxOffset(content.height, stageEl.offsetHeight, scale)
+    )
     offsetX = clamped.x
     offsetY = clamped.y
   }
 
   function onWheel(event: WheelEvent): void {
     wake()
+    if (event.deltaY === 0) {
+      return
+    }
     event.preventDefault()
     scale = nextScale(scale, event.deltaY)
     clampOffset()
@@ -83,6 +97,9 @@
 
   function onPointerDown(event: PointerEvent): void {
     wake()
+    if (event.button !== 0 || !event.isPrimary) {
+      return
+    }
     if (scale === 1) {
       return
     }
@@ -141,11 +158,20 @@
   })
 
   $effect(() => {
-    // Précharge les voisines : la flèche doit être instantanée.
-    for (const neighbour of [images[current - 1], images[current + 1]]) {
-      if (neighbour) {
+    // Précharge les voisines : la flèche doit être instantanée. Les requêtes
+    // sont relâchées quand on change d'image, sinon une navigation rapide
+    // empile des décodages inutiles.
+    const preloads = [images[current - 1], images[current + 1]]
+      .filter((neighbour) => neighbour !== undefined)
+      .map((neighbour) => {
         const preload = new Image()
         preload.src = neighbour.fullUrl
+        return preload
+      })
+
+    return () => {
+      for (const preload of preloads) {
+        preload.src = ''
       }
     }
   })
@@ -157,15 +183,15 @@
     document.body.style.overflow = 'hidden'
 
     function onKeydown(event: KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        event.preventDefault()
+      const action = actionForKey(event.key)
+      if (!action) {
+        return
+      }
+      event.preventDefault()
+      if (action === 'close') {
         onclose()
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        move(-1)
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        move(1)
+      } else {
+        move(action === 'previous' ? -1 : 1)
       }
     }
 
@@ -181,7 +207,9 @@
   bind:this={viewerEl}
   class="viewer"
   class:idle
-  role="presentation"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Œuvre en plein écran"
   tabindex="-1"
   onwheel={onWheel}
   onpointerdown={onPointerDown}
@@ -203,9 +231,13 @@
         class="artwork"
         class:loaded
         src={image.fullUrl}
-        alt={image.name}
+        alt={failed ? `Œuvre illisible : ${image.name}` : image.name}
         draggable="false"
         onload={() => (loaded = true)}
+        onerror={() => {
+          failed = true
+          console.error(`Œuvre illisible : ${image.fullUrl}`)
+        }}
       />
     </div>
   {/if}

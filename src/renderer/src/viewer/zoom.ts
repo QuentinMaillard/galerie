@@ -1,13 +1,17 @@
 export const MIN_SCALE = 1
 export const MAX_SCALE = 4
 
-const WHEEL_FACTOR = 1.1
+// Progression proportionnelle au geste : un trackpad émet beaucoup
+// d'événements là où une molette en émet un seul.
+const WHEEL_SENSITIVITY = 0.0015
 
 // Molette vers le haut pour agrandir, vers le bas pour réduire, jamais au-delà
 // des bornes. La remise à l'échelle 1 fait office de réinitialisation.
 export function nextScale(scale: number, deltaY: number): number {
-  const factor = deltaY < 0 ? WHEEL_FACTOR : 1 / WHEEL_FACTOR
-  const next = scale * factor
+  if (deltaY === 0) {
+    return scale
+  }
+  const next = scale * Math.exp(-deltaY * WHEEL_SENSITIVITY)
   if (next < MIN_SCALE) {
     return MIN_SCALE
   }
@@ -17,17 +21,18 @@ export function nextScale(scale: number, deltaY: number): number {
   return next
 }
 
-// Une œuvre zoomée ne peut pas être glissée au-delà de son propre débordement :
-// on ne la perd jamais hors de la fenêtre.
+// Débordement maximal d'une œuvre zoomée par rapport à la fenêtre : on ne
+// déplace que ce qui dépasse, jamais la bande de papier qui l'entoure.
+export function maxOffset(contentSize: number, viewportSize: number, scale: number): number {
+  return Math.max(0, (contentSize * scale - viewportSize) / 2)
+}
+
 export function clampTranslation(
   x: number,
   y: number,
-  scale: number,
-  width: number,
-  height: number
+  maxX: number,
+  maxY: number
 ): { x: number; y: number } {
-  const maxX = Math.max(0, (width * (scale - 1)) / 2)
-  const maxY = Math.max(0, (height * (scale - 1)) / 2)
   return {
     x: withoutNegativeZero(Math.min(maxX, Math.max(-maxX, x))),
     y: withoutNegativeZero(Math.min(maxY, Math.max(-maxY, y)))
