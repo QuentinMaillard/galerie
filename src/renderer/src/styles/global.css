@@ -53,6 +53,12 @@ img {
   width: 100%;
   height: auto;
   background: var(--thumb-bg);
+  transition: opacity 220ms ease;
+}
+
+/* Effet d'approche minimal : l'image se pose, rien ne bouge ni ne s'ombre. */
+.item:hover img {
+  opacity: 0.9;
 }
 
 .state {
