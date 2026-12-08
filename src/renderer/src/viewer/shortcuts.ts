@@ -1,4 +1,10 @@
-export type ViewerIntent = 'close-panel' | 'close' | 'previous' | 'next' | 'toggle-info'
+export type ViewerIntent =
+  | 'close-panel'
+  | 'close'
+  | 'previous'
+  | 'next'
+  | 'toggle-info'
+  | 'toggle-favorite'
 
 // Traduction des touches en intention, isolée du DOM pour être testable.
 // Échap ferme d'abord le panneau : un seul appui ne doit jamais tout emporter.
@@ -13,6 +19,9 @@ export function viewerIntent(key: string, panelOpen: boolean): ViewerIntent | nu
     case 'i':
     case 'I':
       return 'toggle-info'
+    case 'f':
+    case 'F':
+      return 'toggle-favorite'
     default:
       return null
   }

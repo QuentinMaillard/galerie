@@ -4,8 +4,10 @@ import { existsSync } from 'node:fs'
 import { loadSettings, saveSettings } from './config'
 import { scanImages, toImageEntry } from './scanner'
 import { setRegistry, getSourcePath, isValidImageId } from './registry'
-import { closeMetadataReader, readImageMetadata } from './metadata'
+import { closeMetadataReader, readImageMetadata, writeFavorite } from './metadata'
 import { readMetadataFor } from './metadataRequest'
+import { setFavoriteFor } from './favoriteRequest'
+import { FavoriteCache } from './favoriteCache'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
 import type { Settings, ChooseResult, ImageEntry, ImageMetadata } from '../shared/types'
@@ -21,9 +23,37 @@ protocol.registerSchemesAsPrivileged([
   }
 ])
 
+// Une seule instance à la fois : relancer l'application (ou `npm run dev`)
+// ramène la fenêtre existante au premier plan au lieu d'empiler les processus.
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
+
+if (!hasSingleInstanceLock) {
+  app.quit()
+}
+
 function defaultSourceFolder(): string {
   const oeuvres = join(app.getAppPath(), 'oeuvres')
   return existsSync(oeuvres) ? oeuvres : app.getPath('home')
+}
+
+let favoriteCache: FavoriteCache | null = null
+
+function getFavoriteCache(): FavoriteCache {
+  favoriteCache ??= new FavoriteCache(join(app.getPath('userData'), 'favorites.json'))
+  return favoriteCache
+}
+
+// Le cache ne doit jamais faire échouer une écriture de métadonnées : le
+// fichier reste la vérité, et un cache perdu se reconstruit en relisant.
+function rememberFavorite(folder: string | null, id: string, favorite: boolean): void {
+  if (!folder) {
+    return
+  }
+  try {
+    getFavoriteCache().remember(folder, id, favorite)
+  } catch (error) {
+    console.warn(`Cache des favoris non enregistré : ${id}`, error)
+  }
 }
 
 function createWindow(): void {
@@ -63,7 +93,22 @@ function createWindow(): void {
   }
 }
 
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows()
+  if (!win) {
+    return
+  }
+  if (win.isMinimized()) {
+    win.restore()
+  }
+  win.focus()
+})
+
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) {
+    return
+  }
+
   registerThumbProtocol()
   registerImageProtocol()
 
@@ -102,12 +147,33 @@ app.whenReady().then(() => {
 
   // Les métadonnées ne sont lues qu'à l'ouverture du panneau : le premier
   // rendu ne paie pas exiftool pour toute la collection.
-  ipcMain.handle(IPC.readMetadata, (_event, id: unknown): Promise<ImageMetadata> =>
-    readMetadataFor(id, {
+  ipcMain.handle(IPC.readMetadata, async (_event, id: unknown): Promise<ImageMetadata> => {
+    const metadata = await readMetadataFor(id, {
       isValidId: isValidImageId,
       sourcePath: getSourcePath,
       read: readImageMetadata
     })
+    // Le fichier gagne toujours sur le cache : une étiquette modifiée depuis
+    // un autre outil corrige l'entrée au passage.
+    rememberFavorite(loadSettings().sourceFolder, id as string, metadata.favorite)
+    return metadata
+  })
+
+  ipcMain.handle(IPC.listFavorites, (): string[] => {
+    const folder = loadSettings().sourceFolder
+    return folder ? getFavoriteCache().ids(folder) : []
+  })
+
+  ipcMain.handle(
+    IPC.setFavorite,
+    async (_event, id: unknown, favorite: unknown): Promise<void> => {
+      const written = await setFavoriteFor(id, favorite, {
+        isValidId: isValidImageId,
+        sourcePath: getSourcePath,
+        write: writeFavorite
+      })
+      rememberFavorite(loadSettings().sourceFolder, written.id, written.favorite)
+    }
   )
 
   createWindow()
@@ -129,7 +195,7 @@ app.on('window-all-closed', () => {
 // de quitter, sans boucler sur l'événement relancé par app.quit().
 let metadataReaderClosed = false
 app.on('before-quit', (event) => {
-  if (metadataReaderClosed) {
+  if (!hasSingleInstanceLock || metadataReaderClosed) {
     return
   }
   event.preventDefault()

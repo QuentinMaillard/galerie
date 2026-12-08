@@ -4,8 +4,15 @@
 
   let {
     images,
-    onopen
-  }: { images: ImageEntry[]; onopen: (index: number, trigger: HTMLElement) => void } = $props()
+    favorites,
+    onopen,
+    onfavoritetoggle
+  }: {
+    images: ImageEntry[]
+    favorites: ReadonlySet<string>
+    onopen: (index: number, trigger: HTMLElement) => void
+    onfavoritetoggle: (id: string) => void
+  } = $props()
 </script>
 
 {#if images.length === 0}
@@ -13,7 +20,12 @@
 {:else}
   <div class="masonry">
     {#each images as image, index (image.id)}
-      <MasonryItem {image} onopen={(trigger) => onopen(index, trigger)} />
+      <MasonryItem
+        {image}
+        favorite={favorites.has(image.id)}
+        onopen={(trigger) => onopen(index, trigger)}
+        {onfavoritetoggle}
+      />
     {/each}
   </div>
 {/if}

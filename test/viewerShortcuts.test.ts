@@ -20,6 +20,11 @@ describe('viewerIntent', () => {
     expect(viewerIntent('I', true)).toBe('toggle-info')
   })
 
+  it('bascule le favori avec F', () => {
+    expect(viewerIntent('f', false)).toBe('toggle-favorite')
+    expect(viewerIntent('F', true)).toBe('toggle-favorite')
+  })
+
   it('ignore les autres touches', () => {
     expect(viewerIntent('ArrowUp', false)).toBeNull()
     expect(viewerIntent(' ', false)).toBeNull()

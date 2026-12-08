@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
+  import { FavoriteWriter } from './favorites/favoriteWriter'
   import type { ImageEntry } from '../../shared/types'
 
   let loading = $state(true)
@@ -10,6 +12,29 @@
   let images = $state<ImageEntry[]>([])
   let viewerIndex = $state<number | null>(null)
   let error = $state<string | null>(null)
+  // État affiché (optimiste) et dernier état connu du fichier : une bascule
+  // échouée revient à ce dernier, pas à l'inverse du clic.
+  let favorites = $state(new SvelteSet<string>())
+  let writeFailure = $state<{ id: string; favorite: boolean } | null>(null)
+  // Une mention d'échec ne doit jamais rester à vie : elle s'efface dès qu'une
+  // écriture du même fichier réussit, et au bout de huit secondes sinon.
+  let failureTimer: ReturnType<typeof setTimeout> | null = null
+  const persisted = new Set<string>()
+  // Numéro du dernier clic par œuvre : une réponse périmée ne peut ni écraser
+  // l'état courant ni afficher une erreur fantôme.
+  const intents = new Map<string, number>()
+  const pending = new Set<string>()
+  const writer = new FavoriteWriter(
+    (id, favorite) => window.api.setFavorite(id, favorite),
+    (id, favorite) => {
+      rememberPersisted(id, favorite)
+      // Une écriture réussie efface la mention d'échec qui concernait la même
+      // œuvre, même si le réessai a été déclenché autrement que par le clic.
+      if (writeFailure?.id === id) {
+        dismissFailure()
+      }
+    }
+  )
   // Élément qui a ouvert la visionneuse : la grille devient inerte, donc le
   // focus ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
   let trigger: HTMLElement | null = null
@@ -27,12 +52,120 @@
     trigger = null
   }
 
+  function rememberPersisted(id: string, favorite: boolean): void {
+    if (favorite) {
+      persisted.add(id)
+    } else {
+      persisted.delete(id)
+    }
+  }
+
+  function dismissFailure(): void {
+    if (failureTimer) {
+      clearTimeout(failureTimer)
+      failureTimer = null
+    }
+    writeFailure = null
+  }
+
+  function reportFailure(id: string, favorite: boolean): void {
+    if (failureTimer) {
+      clearTimeout(failureTimer)
+    }
+    writeFailure = { id, favorite }
+    failureTimer = setTimeout(dismissFailure, 8000)
+  }
+
+  function applyFavorite(id: string, favorite: boolean): void {
+    if (favorite) {
+      favorites.add(id)
+    } else {
+      favorites.delete(id)
+    }
+  }
+
+  function isFavorite(id: string | undefined): boolean {
+    return id !== undefined && favorites.has(id)
+  }
+
+  function toggleFavorite(id: string): void {
+    setFavorite(id, !isFavorite(id))
+  }
+
+  // Écriture optimiste, sérialisée par œuvre : le cœur change tout de suite,
+  // et seule la dernière intention fait foi en cas de clics rapides.
+  function setFavorite(id: string, favorite: boolean): void {
+    const token = (intents.get(id) ?? 0) + 1
+    intents.set(id, token)
+    pending.add(id)
+    applyFavorite(id, favorite)
+    if (writeFailure?.id === id) {
+      dismissFailure()
+    }
+
+    writer
+      .set(id, favorite)
+      .then(() => {
+        if (intents.get(id) === token) {
+          pending.delete(id)
+        }
+      })
+      .catch((cause) => {
+        console.error(`Favori non écrit : ${id}`, cause)
+        if (intents.get(id) !== token) {
+          return
+        }
+        pending.delete(id)
+        applyFavorite(id, persisted.has(id))
+        reportFailure(id, favorite)
+      })
+  }
+
+  function retryFavorite(): void {
+    const failure = writeFailure
+    if (failure) {
+      setFavorite(failure.id, failure.favorite)
+    }
+  }
+
+  // Le fichier gagne sur le cache, sauf pendant une écriture en vol : la
+  // réponse, lue avant la bascule, ne doit pas défaire le clic.
+  function syncFavoriteFromFile(id: string, favorite: boolean): void {
+    if (pending.has(id)) {
+      return
+    }
+    rememberPersisted(id, favorite)
+    applyFavorite(id, favorite)
+    // Le fichier porte désormais la valeur qui avait échoué : la mention n'a
+    // plus de raison d'attendre un réessai.
+    if (writeFailure?.id === id && writeFailure.favorite === favorite) {
+      dismissFailure()
+    }
+  }
+
+  async function loadFavorites(): Promise<void> {
+    const ids = await window.api.listFavorites()
+    favorites.clear()
+    persisted.clear()
+    for (const id of ids) {
+      favorites.add(id)
+      persisted.add(id)
+    }
+  }
+
   onMount(async () => {
     try {
       const settings = await window.api.getSettings()
       sourceFolder = settings.sourceFolder
       if (sourceFolder) {
         images = await window.api.listImages()
+        try {
+          await loadFavorites()
+        } catch (cause) {
+          // Cache indisponible : les cœurs manqueront au démarrage, mais les
+          // fichiers restent lisibles et la lecture du panneau les corrigera.
+          console.error('Favoris illisibles', cause)
+        }
       }
     } catch (cause) {
       console.error('Chargement initial impossible', cause)
@@ -54,8 +187,14 @@
         return
       }
       error = null
+      dismissFailure()
       sourceFolder = result.folder
       images = result.images
+      try {
+        await loadFavorites()
+      } catch (cause) {
+        console.error('Favoris illisibles', cause)
+      }
     } catch (cause) {
       console.error('Choix du dossier impossible', cause)
       error = 'Impossible de lire ce dossier. Vérifiez ses permissions.'
@@ -78,11 +217,35 @@
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
   <div inert={viewerIndex !== null}>
-    <MasonryGrid {images} onopen={openViewer} />
+    <MasonryGrid
+      {images}
+      {favorites}
+      onopen={openViewer}
+      onfavoritetoggle={toggleFavorite}
+    />
   </div>
   {#if viewerIndex !== null}
-    <FullscreenViewer {images} index={viewerIndex} onclose={closeViewer} />
+    <FullscreenViewer
+      {images}
+      {favorites}
+      index={viewerIndex}
+      onfavoritetoggle={toggleFavorite}
+      onfavoriteread={syncFavoriteFromFile}
+      onclose={closeViewer}
+    />
   {/if}
+{/if}
+
+{#if writeFailure}
+  <button
+    type="button"
+    class="write-failure"
+    aria-live="polite"
+    title="Réessayer l’enregistrement"
+    onclick={retryFavorite}
+  >
+    non enregistré
+  </button>
 {/if}
 
 <style>
@@ -98,5 +261,30 @@
     text-align: center;
     background: var(--thumb-bg);
     border-bottom: 1px solid rgb(58 54 48 / 12%);
+  }
+
+  /* Seule exception au silence : l'échec d'écriture, identique en grille et en
+     plein écran. Discret, cliquable pour réessayer, jamais modal. */
+  .write-failure {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    z-index: 10;
+    padding: 4px 8px;
+    color: rgb(58 54 48 / 45%);
+    font-size: 11px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transform: translateX(-50%);
+  }
+
+  .write-failure:hover {
+    color: var(--ink);
+  }
+
+  .write-failure:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
   }
 </style>

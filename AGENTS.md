@@ -68,6 +68,10 @@ après un `clear` sans relire le fil.
 - **Une compression, plusieurs features.** On dépose dans chaque fichier ce qui
   le concerne ; une décision transverse se range dans `docs/roadmap.md`,
   section « Décisions transverses », sous la même forme.
+- **Les changements techniques du dev se documentent dans la feature.** Outillage,
+  packaging, correction transverse ou verrou d'instance ajoutés pendant qu'une
+  feature est en cours se notent dans sa synthèse, sous une ligne « pendant le
+  dev de F<n> (hors story) », pour que l'écart avec la story reste lisible.
 - **Le frontmatter n'est jamais concerné.** Il reste le contrat du tableau ; la
   section vit en fin de fichier, après les stories.
 - **Pas de section vide.** Une feature qui n'a pas vécu n'en porte pas
@@ -83,6 +87,9 @@ No dark theme, no accounts, no cloud sync, no sharing, no image editing, no file
 
 # Règles
 - Commande de lancement : npm run dev. Tests : npm test.
+- Version packagée macOS : npm run package:mac, puis npm run open:mac (ou le
+  `.app` dans `release/Galerie-darwin-arm64/`). Une seule instance peut tourner :
+  relancer ramène la fenêtre existante au premier plan.
 - Ne jamais modifier, renommer ou supprimer un fichier du dossier source
   en dehors du module de métadonnées (écriture via exiftool uniquement).
 - Toujours tester les écritures de métadonnées sur une copie dans /tmp,
@@ -198,6 +205,8 @@ For every non-trivial task:
 
 - `main` is the trunk and stays green.
 - Work on a short-lived branch off `main`, named `<type>/<slug>` (`feat/metadata-writer`, `fix/scanner-casing`).
+- Dès qu'une feature passe à `En cours`, créer immédiatement sa branche et
+  s'y placer avant la première modification : ne jamais travailler sur `main`.
 - Trivial changes (typo, comment) may go straight to `main`.
 - Rebase your branch on `main`; do not merge `main` into it.
 - Integrate with a fast-forward when the branch is a single clean commit, otherwise squash. No merge commits.

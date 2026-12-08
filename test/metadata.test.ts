@@ -1,10 +1,17 @@
-import { describe, it, expect, vi } from 'vitest'
-import { mergeTags, toImageMetadata, readImageMetadata } from '../src/main/metadata'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  mergeTags,
+  toImageMetadata,
+  readImageMetadata,
+  writeFavorite
+} from '../src/main/metadata'
 import { exiftool } from 'exiftool-vendored'
 
 vi.mock('exiftool-vendored', () => ({
-  exiftool: { read: vi.fn(), end: vi.fn() }
+  exiftool: { read: vi.fn(), write: vi.fn(), end: vi.fn() }
 }))
+
+beforeEach(() => vi.clearAllMocks())
 
 describe('toImageMetadata', () => {
   it('lit les champs XMP de l’application', () => {
@@ -13,7 +20,7 @@ describe('toImageMetadata', () => {
       'XMP:Creator': 'Anders Zorn',
       'XMP:IntellectualGenre': 'Portrait',
       'XMP:Subject': ['mer', 'nuit'],
-      'XMP:Label': 'favori'
+      'XMP:Marked': true
     })
 
     expect(metadata).toEqual({
@@ -45,10 +52,13 @@ describe('toImageMetadata', () => {
     expect(metadata.tags).toEqual(['mer'])
   })
 
-  it('reconnaît le favori sans tenir compte de la casse, mais pas une autre étiquette', () => {
-    expect(toImageMetadata({ 'XMP:Label': 'FAVORI' }).favorite).toBe(true)
-    expect(toImageMetadata({ 'XMP:Label': 'rouge' }).favorite).toBe(false)
-    expect(toImageMetadata({ 'XMP:Label': 1 }).favorite).toBe(false)
+  it('reconnaît Marked en booléen ou en texte, et ignore l’étiquette couleur', () => {
+    expect(toImageMetadata({ 'XMP:Marked': true }).favorite).toBe(true)
+    expect(toImageMetadata({ 'XMP:Marked': 'TRUE' }).favorite).toBe(true)
+    expect(toImageMetadata({ 'XMP:Marked': 1 }).favorite).toBe(true)
+    expect(toImageMetadata({ 'XMP:Marked': false }).favorite).toBe(false)
+    expect(toImageMetadata({ 'XMP:Marked': 'non' }).favorite).toBe(false)
+    expect(toImageMetadata({ 'XMP:Label': 'favori' }).favorite).toBe(false)
   })
 })
 
@@ -62,6 +72,65 @@ describe('readImageMetadata', () => {
       groupNames: true,
       readArgs: []
     })
+  })
+})
+
+describe('writeFavorite', () => {
+  const file = '/tmp/oeuvre.jpg'
+
+  it('écrit Marked avec -overwrite_original et en préservant mtime', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({} as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeFavorite(file, true)
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { Marked: true },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('n’écrit rien si le favori est déjà dans l’état demandé', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({ 'XMP:Marked': true } as never)
+
+    await writeFavorite(file, true)
+
+    expect(exiftool.write).not.toHaveBeenCalled()
+  })
+
+  it('supprime Marked au retrait', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({ 'XMP:Marked': true } as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeFavorite(file, false)
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { Marked: null },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('ne touche pas à une étiquette couleur préexistante', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({ 'XMP:Label': 'rouge' } as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeFavorite(file, true)
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { Marked: true },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('propage l’échec d’écriture', async () => {
+    const failure = new Error('disque plein')
+    vi.mocked(exiftool.read).mockResolvedValue({} as never)
+    vi.mocked(exiftool.write).mockRejectedValue(failure)
+
+    await expect(writeFavorite(file, true)).rejects.toBe(failure)
   })
 })
 

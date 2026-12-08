@@ -8,15 +8,35 @@ export type TagBag = Record<string, unknown>
 
 // Famille 0 : le préfixe `XMP:` couvre tout le namespace XMP, pas seulement
 // `XMP-dc`. Les noms retenus (Title, Creator, IntellectualGenre, Subject,
-// Label) ne sont pas ambigus dans ce modèle.
+// Marked) ne sont pas ambigus dans ce modèle.
 const TITLE = 'XMP:Title'
 const ARTIST = 'XMP:Creator'
 const GENRE = 'XMP:IntellectualGenre'
 const SUBJECT = 'XMP:Subject'
 const KEYWORDS = 'IPTC:Keywords'
-const LABEL = 'XMP:Label'
+// Booléen standard XMP, distinct de `Label` : les étiquettes couleur du
+// système (Finder, Explorateur) ne sont donc ni lues ni modifiées.
+const MARKED = 'XMP:Marked'
 
-const FAVORITE_LABEL = 'favori'
+// `-overwrite_original` évite les fichiers `_original` dans la collection ;
+// `-P` préserve la date de modification, donc la clé du cache de miniatures.
+const WRITE_ARGS = ['-overwrite_original', '-P']
+
+// ExifTool rend un booléen, mais certains conteneurs ou versions peuvent le
+// restituer en texte : on tolère les deux, comme pour les autres champs.
+function flag(value: unknown): boolean {
+  if (typeof value === 'boolean') {
+    return value
+  }
+  if (typeof value === 'number') {
+    return value !== 0
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    return normalized === 'true' || normalized === '1'
+  }
+  return false
+}
 
 function text(value: unknown): string {
   if (typeof value === 'string') {
@@ -66,7 +86,7 @@ export function toImageMetadata(input: TagBag | GroupedTags): ImageMetadata {
     artist: text(tags[ARTIST]),
     genre: text(tags[GENRE]),
     tags: mergeTags(tags[SUBJECT], tags[KEYWORDS]),
-    favorite: text(tags[LABEL]).toLowerCase() === FAVORITE_LABEL
+    favorite: flag(tags[MARKED])
   }
 }
 
@@ -86,6 +106,21 @@ export async function readImageMetadata(file: string): Promise<ImageMetadata> {
   }
 
   return toImageMetadata(tags)
+}
+
+// Bascule le favori dans le booléen XMP standard `Marked`. Le fichier reste la
+// source de vérité : on relit l'état avant d'écrire, afin d'éviter une écriture
+// inutile. Le retrait supprime la propriété au lieu d'écrire « faux », pour ne
+// pas laisser de valeur contradictoire dans les autres visionneuses.
+export async function writeFavorite(file: string, favorite: boolean): Promise<void> {
+  const current = await readImageMetadata(file)
+  if (current.favorite === favorite) {
+    return
+  }
+
+  // `Marked` est le nom court d'exiftool pour `XMP-xmp:Marked` ; les noms
+  // préfixés ne figurent pas tous dans le type `WriteTags`.
+  await exiftool.write(file, { Marked: favorite ? true : null }, { writeArgs: WRITE_ARGS })
 }
 
 export async function closeMetadataReader(): Promise<void> {

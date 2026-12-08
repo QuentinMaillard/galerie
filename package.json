@@ -8,6 +8,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
+    "package:mac": "npm run build && electron-packager . Galerie --platform=darwin --out=release --overwrite --no-asar --ignore=\"^/release\" --ignore=\"^/oeuvres\" --ignore=\"^/docs\" --ignore=\"^/test\" --ignore=\"^/src\" --ignore=\"^/.git\" --ignore=\"^/.obsidian\" --ignore=\"^/AGENTS.md\" --ignore=\"^/specs.md\" --ignore=\"^/electron.vite.config.ts\" --ignore=\"^/tsconfig\" --ignore=\"^/package-lock.json\" --ignore=\"^/.gitignore\"",
+    "open:mac": "open \"release/Galerie-darwin-arm64/Galerie.app\"",
     "test": "vitest run"
   },
   "dependencies": {
@@ -15,6 +17,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^26.6.11",
     "electron": "^45.6.1",

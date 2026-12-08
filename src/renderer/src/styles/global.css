@@ -35,17 +35,21 @@ img {
 }
 
 .item {
+  position: relative;
+  break-inside: avoid;
+  margin-bottom: 28px;
+}
+
+.item .open {
   display: block;
   width: 100%;
   padding: 0;
   background: none;
   border: 0;
-  break-inside: avoid;
-  margin-bottom: 28px;
   cursor: pointer;
 }
 
-.item:focus-visible {
+.item .open:focus-visible {
   outline: 1px solid var(--ink);
   outline-offset: 4px;
 }
@@ -60,6 +64,52 @@ img {
 /* Effet d'approche minimal : l'image se pose, rien ne bouge ni ne s'ombre. */
 .item:hover img {
   opacity: 0.9;
+}
+
+/* Le cœur n'existe qu'au survol ; une œuvre favorite le garde, très pâle.
+   Zone de 28 px pour un glyphe de 14 px, sans jamais peser sur l'image. */
+.item .heart {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: rgb(58 54 48 / 40%);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition:
+    opacity 180ms ease,
+    color 180ms ease;
+}
+
+.item:hover .heart,
+.item .heart:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.item .heart.favorite {
+  color: rgb(58 54 48 / 35%);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.item .heart:hover {
+  color: var(--ink);
+}
+
+.item .heart:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
 }
 
 .state {

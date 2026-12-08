@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ImageEntry, ImageMetadata } from '../../shared/types'
   import { tick } from 'svelte'
+  import Heart from './Heart.svelte'
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
@@ -10,8 +11,18 @@
   let {
     images,
     index,
-    onclose
-  }: { images: ImageEntry[]; index: number; onclose: () => void } = $props()
+    favorites,
+    onclose,
+    onfavoritetoggle,
+    onfavoriteread
+  }: {
+    images: ImageEntry[]
+    index: number
+    favorites: ReadonlySet<string>
+    onclose: () => void
+    onfavoritetoggle: (id: string) => void
+    onfavoriteread: (id: string, favorite: boolean) => void
+  } = $props()
 
   const IDLE_DELAY_MS = 700
 
@@ -34,6 +45,11 @@
   let metadata = $state<{ id: string; data: ImageMetadata } | null>(null)
   let metadataStatus = $state<'idle' | 'loading' | 'loaded' | 'failed'>('idle')
   let metadataRequest = 0
+  // Compteur de battement : chaque bascule relance l'animation d'opacité.
+  let beat = $state(0)
+  // Une lecture de métadonnées commencée avant une bascule porte un favori
+  // périmé : on la laisse renseigner les champs, pas écraser le cœur.
+  const toggles = new Map<string, number>()
 
   let stageEl: HTMLDivElement | undefined = $state()
   let viewerEl: HTMLDivElement | undefined = $state()
@@ -44,6 +60,9 @@
   let dragOrigin = { x: 0, y: 0 }
 
   const image = $derived(images[current])
+  // Le favori suit l'œuvre affichée, pas l'œuvre d'entrée : on navigue à
+  // l'intérieur de la visionneuse sans remonter l'index à App.
+  const favorite = $derived(image !== undefined && favorites.has(image.id))
   const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
   const displayTitle = $derived(imageMetadata?.title || image?.name || '')
   // Pendant la lecture, le titre ne doit pas passer pour le repli définitif du
@@ -125,6 +144,7 @@
 
   async function loadMetadata(id: string): Promise<void> {
     const request = ++metadataRequest
+    const togglesAtStart = toggles.get(id) ?? 0
     metadataStatus = 'loading'
     metadata = null
     try {
@@ -138,6 +158,12 @@
       }
       metadata = { id, data: result }
       metadataStatus = 'loaded'
+      // Le fichier gagne sur le cache de démarrage : le cœur visible se
+      // rafraîchit dès que l'étiquette réelle est connue. Sauf si une bascule
+      // a eu lieu entre-temps : sa réponse serait périmée.
+      if ((toggles.get(id) ?? 0) === togglesAtStart) {
+        onfavoriteread(id, result.favorite)
+      }
     } catch (error) {
       if (request !== metadataRequest) {
         return
@@ -152,6 +178,20 @@
     wake()
     // Le panneau disparaît : le clavier revient à l'œuvre.
     viewerEl?.focus()
+  }
+
+  function noteToggle(id: string): void {
+    toggles.set(id, (toggles.get(id) ?? 0) + 1)
+    onfavoritetoggle(id)
+  }
+
+  function toggleFavorite(): void {
+    if (!image) {
+      return
+    }
+    noteToggle(image.id)
+    beat++
+    wake()
   }
 
   // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
@@ -277,6 +317,8 @@
         onclose()
       } else if (intent === 'toggle-info') {
         void toggleInfo()
+      } else if (intent === 'toggle-favorite') {
+        toggleFavorite()
       } else {
         move(intent === 'previous' ? -1 : 1)
       }
@@ -313,6 +355,7 @@
       onpointermove={onPointerMove}
       onpointerup={stopDragging}
       onpointercancel={stopDragging}
+      ondblclick={toggleFavorite}
     >
       <img class="placeholder" src={image.thumbUrl} alt="" aria-hidden="true" draggable="false" />
       <img
@@ -387,9 +430,22 @@
 
         <div class="field">
           <span class="label">Coup de cœur</span>
-          <p class="value" class:empty={metadataStatus !== 'loading' && !imageMetadata?.favorite}>
-            {metadataStatus === 'loading' ? '…' : imageMetadata?.favorite ? '♥' : '—'}
-          </p>
+          {#if metadataStatus === 'loading'}
+            <p class="value empty">…</p>
+          {:else}
+            <button
+              type="button"
+              class="favorite-toggle"
+              class:favorite
+              aria-pressed={favorite}
+              aria-label={favorite
+                ? 'Retirer cette œuvre des favoris'
+                : 'Ajouter cette œuvre aux favoris'}
+              onclick={toggleFavorite}
+            >
+              <Heart size={16} filled={favorite} />
+            </button>
+          {/if}
         </div>
 
         <div class="field">
@@ -398,6 +454,14 @@
         </div>
       </div>
     </aside>
+  {/if}
+
+  {#if beat > 0}
+    {#key beat}
+      <div class="favorite-flash" onanimationend={() => (beat = 0)}>
+        <Heart size={22} filled={favorite} />
+      </div>
+    {/key}
   {/if}
 
   <div
@@ -451,6 +515,10 @@
   .viewer {
     position: fixed;
     inset: 0;
+    /* La grille reste montée dessous, avec ses cœurs en z-index local : la
+       visionneuse doit former un plan supérieur, sinon un cœur favori reste
+       peint par-dessus l'œuvre. */
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -583,6 +651,56 @@
     margin: 4px 0 0;
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .favorite-toggle {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: rgb(58 54 48 / 40%);
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color 180ms ease;
+  }
+
+  .favorite-toggle.favorite {
+    color: rgb(58 54 48 / 35%);
+  }
+
+  .favorite-toggle:hover {
+    color: var(--ink);
+  }
+
+  .favorite-toggle:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  /* Retour bref et discret de la bascule : un battement d'opacité, jamais
+     d'échelle ni de rebond. */
+  .favorite-flash {
+    position: absolute;
+    right: 24px;
+    bottom: 20px;
+    z-index: 4;
+    color: var(--ink);
+    pointer-events: none;
+    animation: favorite-beat 640ms ease both;
+  }
+
+  @keyframes favorite-beat {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    30% {
+      opacity: 0.65;
+    }
   }
 
   .tags {

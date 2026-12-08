@@ -4,8 +4,9 @@ Document de pilotage produit. Il décrit l'ordre des fonctionnalités, la valeur
 attendue de chacune et les décisions déjà prises. Il ne prescrit aucune
 architecture : les choix techniques restent du ressort de `plan` et d'Igor.
 
-Règle de progression : une feature à la fois, livrée avec ses tests, et l'on ne
-passe à la suivante qu'une fois son critère observable vérifié à la main.
+Règle de progression : une feature à la fois, du premier trait à la fusion. On
+n'ouvre la suivante qu'une fois celle-ci `Livrée` ou `Refusée`, et jamais avant
+que son critère observable ait été constaté à la main.
 
 ---
 
@@ -37,9 +38,16 @@ Les états, dans l'ordre où ils s'enchaînent :
 | À affiner | L'idée existe ; la story n'est pas tranchée. | Le product owner |
 | Prête | Story, particularités et critère observable écrits ; le périmètre est clos, rien ne bloque le démarrage. | Le product owner |
 | En cours | L'implémentation a commencé. Une seule feature à la fois. | Qui implémente |
-| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté. | Qui implémente |
-| Livrée | Le critère observable a été constaté à la main. | Le product owner |
+| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté à la main par l'utilisateur. Aucun reviewer n'est encore lancé. | Qui implémente y entre ; le product owner en sort |
+| Code review | L'utilisateur a validé l'expérience ; le reviewer audite le code, l'implémenteur corrige, la revue se signe. | Le product owner y entre ; la revue close en sort |
+| À merge | Revue signée et corrections faites ; dernière vérification humaine avant fusion. | Qui implémente y entre ; le product owner en sort |
+| Livrée | La feature est fusionnée dans `main`, la branche supprimée, le critère constaté sur le tronc. | Le product owner |
 | Refusée | Hors périmètre, ou idée écartée. On garde la trace. | Le product owner |
+
+Le *pourquoi* de chaque porte, et ce qu'on y fait, sont décrits dans
+[[docs/workflow.md|le workflow produit]]. En résumé : le produit juge avant la
+technique, le reviewer n'est jamais lancé automatiquement, et rien n'est
+`Livrée` avant d'être fusionné.
 
 Tenue du tableau :
 
@@ -76,6 +84,9 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   pause, pas d'écran de chargement plein cadre. Les échecs d'écriture font
   exception : ils sont discrets mais visibles, avec réessai.
 - **Aucune modal.** Rien ne doit interrompre la contemplation.
+- **File as database.** Le fichier image est la base : les métadonnées standard
+  XMP/IPTC/EXIF suffisent à retrouver l'état après copie ou déplacement. Le
+  favori utilise `XMP-xmp:Marked`, jamais les étiquettes couleur du système.
 - **Le chargement est progressif.** La grille se remplit au fil des miniatures ;
   le rideau « Chargement… » actuel disparaît.
 - **Une seule serif**, réservée aux titres d'œuvres et aux libellés de mois.
@@ -86,6 +97,11 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   distillat dans le fichier de feature concerné, sous `## Synthèse de session` ;
   un arbitrage transverse se range ici même. On ne compte jamais sur
   l'historique de conversation pour retrouver une décision.
+- **Le produit juge avant la technique.** Le critère observable se constate à
+  `À vérifier`, par l'utilisateur ; le reviewer n'entre qu'ensuite, en
+  `Code review`. On ne dépense pas une revue sur une expérience non validée, et
+  rien n'est `Livrée` avant d'être fusionnée. Le détail des portes est dans
+  [[docs/workflow.md|le workflow produit]].
 
 ---
 

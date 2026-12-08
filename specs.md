@@ -5,7 +5,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 ## 1. Principes
 
 - **Minimaliste.** Chaque fonctionnalité doit se justifier. En cas de doute, ne pas l'ajouter.
-- **Le fichier est la source de vérité.** Tags, artiste, genre et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier et tout suit.
+- **Le fichier est la source de vérité. File as database.** Tags, artiste, genre et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier, y compris sur une clé USB, et tout suit. Les métadonnées choisies sont standard (XMP/IPTC/EXIF) et lisibles sur macOS, Windows et Linux ; aucune étiquette propre au système d'exploitation n'est utilisée comme source de vérité.
 - **100 % local.** Pas de compte, pas de réseau, pas de télémétrie.
 - **Ambiance papier.** Fond blanc cassé, typographie sobre, aucune ornementation.
 
@@ -35,7 +35,7 @@ Chaque œuvre se comporte comme un morceau de musique.
 | Artiste | Artiste | `XMP-dc:Creator` |
 | Genre | Genre | `XMP-iptcCore:IntellectualGenre` |
 | Tags | (étiquettes libres) | `XMP-dc:Subject` (+ `IPTC:Keywords` pour compatibilité) |
-| Favori ♥ | Favori | `XMP-xmp:Label` = `favori` |
+| Favori ♥ | Favori | `XMP-xmp:Marked` = `true` |
 
 Règles :
 
@@ -44,6 +44,7 @@ Règles :
 - Si le titre est vide, afficher le nom du fichier sans extension.
 - Écriture avec `-overwrite_original` ; ne jamais laisser de fichiers `_original` dans `Art`. Écriture atomique : en cas d'échec, le fichier d'origine reste intact.
 - Les métadonnées déjà présentes dans les fichiers (venant d'autres logiciels) sont lues et conservées ; l'app ne touche que les champs du tableau ci-dessus.
+- `XMP-xmp:Marked` est un booléen XMP standard, distinct de `XMP-xmp:Label` : les étiquettes couleur de macOS (Finder) ou de Windows ne sont ni lues ni modifiées. Le favori voyage donc avec le fichier, y compris après copie ou déplacement sur une clé USB, et reste lisible par tout outil XMP (exiftool, ExifToolGUI…) même si l'Explorateur Windows ne l'affiche pas dans ses colonnes.
 
 ## 5. Date d'ajout
 

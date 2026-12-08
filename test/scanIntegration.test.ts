@@ -42,7 +42,7 @@ beforeAll(async () => {
     'XMP-iptcCore:IntellectualGenre': 'Portrait',
     'XMP-dc:Subject': ['mer', 'nuit'],
     'IPTC:Keywords': ['mer', 'orage'],
-    'XMP-xmp:Label': 'favori'
+    Marked: true
   } as unknown as WriteTags
 
   for (const file of [annotated, png]) {

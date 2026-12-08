@@ -31,11 +31,15 @@ export interface RendererApi {
   chooseFolder(): Promise<ChooseResult>
   listImages(): Promise<ImageEntry[]>
   readMetadata(id: string): Promise<ImageMetadata>
+  listFavorites(): Promise<string[]>
+  setFavorite(id: string, favorite: boolean): Promise<void>
 }
 
 export const IPC = {
   getSettings: 'settings:get',
   chooseFolder: 'folder:choose',
   listImages: 'images:list',
-  readMetadata: 'metadata:read'
+  readMetadata: 'metadata:read',
+  listFavorites: 'favorites:list',
+  setFavorite: 'favorite:set'
 } as const
