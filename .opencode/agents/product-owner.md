@@ -31,4 +31,4 @@ l'ambiance minimaliste « papier » de l'app, tient-elle dans le hors-périmètr
   esthétique claire.
 - Tu peux consigner tes décisions dans specs.md ou sous docs/, mais tu ne
   touches jamais au code ni à l'architecture technique : c'est l'affaire de
-  plan et build.
+  plan et Igor.
