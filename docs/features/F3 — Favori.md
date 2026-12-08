@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Livrée
 order: 3
 depends_on:
   - F1
@@ -71,5 +71,5 @@ rendu. (Spec §11.2 et §11.4, partiellement)
 - État : implémentée avec `XMP-xmp:Marked` ; clic grille réel, `F`, panneau, redémarrage, échec/réessai et effacement de la mention vérifiés sur copies dans /tmp ; cœur de grille confiné sous la visionneuse (z-index) ; 82 tests, typechecks, svelte-check et build verts.
 - Tranché : le favori est le booléen XMP standard `Marked`, jamais `Label` ; les étiquettes couleur macOS/Windows restent intactes et le favori voyage avec le fichier (clé USB, Windows, Linux). Retrait = suppression de la propriété. Le fichier gagne sur le cache ; écritures sérialisées par œuvre, dernier clic gagne, état persisté mis à jour à chaque succès. La mention d'échec s'efface au succès ou après huit secondes.
 - Ouvert : `oeuvres/Katsushika_Hokusai_Ashikaga-Gyodozan-Bridge-of-Heaven_1830.jpg` est un WebP renommé en `.jpg` ; exiftool refuse d'y écrire. Le favori y échouera tant que le fichier n'est pas renommé (l'app ne renomme jamais). Décider si le scan doit détecter ce type d'anomalie.
-- Ensuite : constater le critère observable sur la vraie collection, puis F4.
+- Ensuite : livrée après constat manuel ; F4 prend la suite.
 - Pendant le dev de F3 (hors story) : verrou d'instance unique et packaging macOS `npm run package:mac` ajoutés pour tester sans empiler les instances Electron ; `release/` ignoré par git.
