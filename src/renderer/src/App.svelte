@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
@@ -10,6 +10,22 @@
   let images = $state<ImageEntry[]>([])
   let viewerIndex = $state<number | null>(null)
   let error = $state<string | null>(null)
+  // Élément qui a ouvert la visionneuse : la grille devient inerte, donc le
+  // focus ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
+  let trigger: HTMLElement | null = null
+
+  function openViewer(index: number, element: HTMLElement): void {
+    trigger = element
+    viewerIndex = index
+  }
+
+  async function closeViewer(): Promise<void> {
+    viewerIndex = null
+    // Le temps que `inert` soit retiré, sinon le focus est refusé.
+    await tick()
+    trigger?.focus()
+    trigger = null
+  }
 
   onMount(async () => {
     try {
@@ -20,6 +36,10 @@
       }
     } catch (cause) {
       console.error('Chargement initial impossible', cause)
+      // Sans dossier exploitable, on revient à l'accueil : c'est le seul
+      // chemin vers le sélecteur de dossier.
+      sourceFolder = null
+      images = []
       error = 'Impossible de lire le dossier des œuvres.'
     } finally {
       // Sans cela, une erreur laisserait l'écran « Chargement… » pour toujours.
@@ -58,10 +78,10 @@
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
   <div inert={viewerIndex !== null}>
-    <MasonryGrid {images} onopen={(index) => (viewerIndex = index)} />
+    <MasonryGrid {images} onopen={openViewer} />
   </div>
   {#if viewerIndex !== null}
-    <FullscreenViewer {images} index={viewerIndex} onclose={() => (viewerIndex = null)} />
+    <FullscreenViewer {images} index={viewerIndex} onclose={closeViewer} />
   {/if}
 {/if}
 

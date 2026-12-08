@@ -80,8 +80,10 @@ app.whenReady().then(() => {
     }
 
     const folder = result.filePaths[0]
-    saveSettings({ sourceFolder: folder })
+    // On ne persiste le dossier qu'une fois le scan réussi : sinon un volume
+    // absent laisserait l'application bloquée sur un dossier fautif.
     const images = await scanImages(folder)
+    saveSettings({ sourceFolder: folder })
     setRegistry(images)
     return { cancelled: false, folder, images }
   })

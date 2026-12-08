@@ -140,14 +140,9 @@
 
   $effect(() => {
     // Le focus entre dans la visionneuse : sans cela, Espace ou Entrée
-    // réactiveraient le bouton de la grille resté focalisé dessous.
-    const previous = document.activeElement
+    // réactiveraient le bouton de la grille resté focalisé dessous. La
+    // restitution à la fermeture appartient à App, seul détenteur du déclencheur.
     viewerEl?.focus()
-    return () => {
-      if (previous instanceof HTMLElement) {
-        previous.focus()
-      }
-    }
   })
 
   $effect(() => {
