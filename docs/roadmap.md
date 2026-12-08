@@ -31,7 +31,9 @@ moi.
   extrémités, la navigation s'arrête : pas de bouclage en contemplation
   manuelle.
 - `Échap` revient à la grille, à la position de défilement exacte.
-- Aucune interface : ni compteur, ni nom de fichier, ni barre de progression.
+- Aucune fioriture d'interface : ni compteur, ni nom de fichier, ni barre de
+  progression. Seules deux flèches basses et une croix, qui s'effacent quand la
+  souris s'immobilise ; la contemplation ne doit rien avoir sous les yeux.
 - Le curseur disparaît après quelques secondes d'inactivité.
 - Les images voisines sont préchargées pour que la flèche soit instantanée.
 - La navigation manuelle coupe net. Le fondu est réservé au diaporama (F9) :
