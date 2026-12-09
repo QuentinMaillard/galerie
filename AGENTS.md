@@ -22,7 +22,7 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 ## Repo layout
 
 - `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
-- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `workflow.md` holds the gates and their rationale; `tickets/` holds one file per ticket (feature, bug, refacto, management, other), with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »), delivered ones moved to `tickets/Archives/`; `tickets.base` is the Kanban board grouped by the `status` frontmatter property; `epics/` and `epics.base` hold the larger intentions; `templates/` holds the ticket, story and epic templates. The ticket frontmatter (`status`, `type`, `order`, `depends_on`, `epic`, `spec`) is a contract read by the base: never rename its keys nor invent status or type values. `depends_on` and `epic` hold Obsidian links, never bare identifiers.
+- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `workflow.md` holds the gates and their rationale; `tickets/` holds one file per ticket (feature, bug, refacto, management, other), with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »), delivered ones moved to `tickets/Archives/`; `tickets.base` is the Kanban board grouped by the `status` frontmatter property; `epics/` and `epics.base` hold the larger intentions; `templates/` holds the ticket, story and epic templates. The ticket frontmatter (`status`, `type`, `order`, `depends_on`, `epic`, `spec`, `branch`, `branch_url`) is a contract read by the base: never rename its keys nor invent status or type values. `depends_on` and `epic` hold Obsidian links, never bare identifiers.
 - `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
 
 ## Workflow produit (kanban)
@@ -65,7 +65,8 @@ statuses, in order, are exactly:
   et tient le tableau ; il ne passe à `Livrée` qu'après vérification manuelle du
   critère observable.
 - Ne jamais renommer les clés du frontmatter (`status`, `type`, `order`,
-  `depends_on`, `epic`, `spec`) ni inventer une valeur de statut ou de type : les
+  `depends_on`, `epic`, `spec`, `branch`, `branch_url`) ni inventer une valeur
+  de statut ou de type : les
   statuts sont les colonnes définies dans `groupOrder` de `docs/tickets.base`.
   La colonne vide (statut absent ou mal orthographié) doit le rester.
 - Un ticket refusé ne se supprime pas : il se range dans `Refusée`. Un ticket
@@ -231,8 +232,10 @@ For every non-trivial task:
 
 - `main` is the trunk and stays green.
 - Work on a short-lived branch off `main`, named `<type>/<slug>` (`feat/metadata-writer`, `fix/scanner-casing`).
-- Dès qu'une feature passe à `En cours`, créer immédiatement sa branche et
-  s'y placer avant la première modification : ne jamais travailler sur `main`.
+- Dès qu'une feature passe à `En cours`, créer immédiatement sa branche, y
+  inscrire son nom dans `branch` (et son URL GitHub dans `branch_url` une fois
+  poussée), puis s'y placer avant la première modification : ne jamais
+  travailler sur `main`.
 - Trivial changes (typo, comment) may go straight to `main`.
 - Rebase your branch on `main`; do not merge `main` into it.
 - Integrate with a fast-forward when the branch is a single clean commit, otherwise squash. No merge commits.

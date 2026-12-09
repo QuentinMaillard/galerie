@@ -123,18 +123,25 @@ amont doit se répercuter ici. S'il dépend de tickets non livrés, la dépendan
 se complète dans le fichier avant de commencer. Une story devenue fausse se
 corrige d'abord, quitte à redescendre en `Prête`.
 
-L'implémenteur travaille ensuite, un seul ticket à la fois. La branche est
-courte, les tests sont écrits et exécutés, la synthèse de session tient à jour.
-L'état est déplacé par l'implémenteur lui-même.
+L'implémenteur crée d'abord sa branche, courte, nommée `<type>/<slug>` d'après
+le `type` du ticket (`feat/metadata-writer`, `fix/scanner-casing`), et l'inscrit
+dans `branch` du frontmatter avant la première modification : jamais de travail
+sur `main`. Une fois la branche poussée sur GitHub, `branch_url` reçoit son lien
+`https://github.com/QuentinMaillard/galerie/tree/<branch>`.
+
+Il travaille ensuite, un seul ticket à la fois : les tests sont écrits et
+exécutés, la synthèse de session tient à jour. L'état est déplacé par
+l'implémenteur lui-même.
 
 ### En pause — *peut-on s'arrêter sans perdre le fil ?*
 
 Le ticket est commencé, mais il attend : une vérification à faire, une décision
 produit, un autre chantier plus urgent. La branche et la synthèse restent en
-l'état ; on ne laisse pas de travail à moitié écrit sans le dire. `En pause`
-libère la place d'`En cours` : un autre ticket peut avancer sans que celui-ci
-soit considéré comme abandonné. Reprendre le ticket le ramène à `En cours` ;
-aucune revue ni vérification n'est déclenchée par la pause.
+l'état, `branch` et `branch_url` aussi ; on ne laisse pas de travail à moitié
+écrit sans le dire. `En pause` libère la place d'`En cours` : un autre ticket
+peut avancer sans que celui-ci soit considéré comme abandonné. Reprendre le
+ticket le ramène à `En cours` ; aucune revue ni vérification n'est déclenchée
+par la pause.
 
 ### À vérifier — *l'expérience tient-elle sa promesse ?*
 
@@ -168,10 +175,11 @@ Deux issues seulement :
 
 ### À merge — *peut-on fusionner sans se retourner ?*
 
-La revue est signée, les corrections appliquées, les tests verts. Le ticket
-attend ici la dernière vérification humaine : relire le diff, relancer les
-tests, rejouer le critère une fois les corrections en place. C'est un temps de
-respiration délibéré, pas une file d'attente : la branche doit y rester peu.
+La revue est signée, les corrections appliquées, les tests verts. La branche est
+poussée et `branch_url` renseigné : on doit pouvoir l'ouvrir d'un clic. Le
+ticket attend ici la dernière vérification humaine : relire le diff, relancer
+les tests, rejouer le critère une fois les corrections en place. C'est un temps
+de respiration délibéré, pas une file d'attente : la branche doit y rester peu.
 
 Ce que cette porte garantit : `main` reste vert, et la fusion ne se décide ni
 sur la fatigue d'une session, ni sur la parole d'un agent. Une correction de
@@ -181,8 +189,10 @@ fusionne pas un comportement qu'on n'a pas revu.
 ### Livrée — *le ticket existe-t-il dans le tronc ?*
 
 La fusion est faite, la branche supprimée, le critère observable constaté sur
-`main` — pas sur la branche. Un ticket n'est pas livré parce qu'il est prêt à
-l'être ; il l'est quand il est dans le tronc et qu'on l'a vu.
+`main` — pas sur la branche. `branch` garde alors le nom pour la trace, mais
+`branch_url` se vide : un lien mort ne se laisse pas cliquer. Un ticket n'est
+pas livré parce qu'il est prêt à l'être ; il l'est quand il est dans le tronc
+et qu'on l'a vu.
 
 Alors, et alors seulement, son fichier quitte `docs/tickets/` pour
 `docs/tickets/Archives/`. Le tableau ne montre que le travail vivant ; l'archive
@@ -207,6 +217,9 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 - **À la fin de chaque phase, l'application se relance.** L'implémenteur ferme
   toute instance encore ouverte, puis lance `npm run dev` et constate que la
   fenêtre s'ouvre. Un démarrage qui échoue est un signal, pas un détail.
+- **La branche se lit dans le frontmatter.** `branch` est rempli à l'entrée de
+  `En cours`, `branch_url` dès que la branche est poussée ; les deux suivent un
+  éventuel renommage, et `branch_url` se vide à `Livrée`.
 - **Un seul ticket en `En cours`.** Un ticket `En pause` ne compte pas dans
   cette limite : c'est précisément sa fonction. Les états de contrôle —
   `Code review`, `À merge` — ne sont pas des files d'attente : on n'ouvre pas le
@@ -221,6 +234,7 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 
 - Ouvrir `Prête` sans la relecture du product-owner.
 - Attaquer un ticket sans que le product-owner l'ait nettoyé et reformulé.
+- Démarrer un ticket sans avoir inscrit sa branche dans `branch`.
 - Démarrer un ticket sans contrôler que ses dépendances amont n'ont pas changé.
 - Lancer le reviewer à la fin de l'implémentation, sans validation humaine.
 - Passer en `Code review` un ticket dont le critère observable n'a pas été
@@ -235,7 +249,7 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 Décisions du 2026-12-08 (portes `Code review` et `À merge`) et du 2026-12-09
 (relecture du product-owner à l'entrée de `Prête`, contrôle des dépendances à
 la création d'une story et au démarrage d'un ticket, relance de l'application à
-la fin de chaque phase, renommage des features en tickets et introduction du
-`type`). Les colonnes correspondantes vivent dans `docs/tickets.base` ; toute
-évolution de ce parcours se fait ici d'abord, puis se répercute dans `AGENTS.md`
-et `docs/roadmap.md`.
+la fin de chaque phase, renommage des features en tickets, introduction du
+`type` et de la propriété `branch` avec son lien GitHub). Les colonnes
+correspondantes vivent dans `docs/tickets.base` ; toute évolution de ce parcours
+se fait ici d'abord, puis se répercute dans `AGENTS.md` et `docs/roadmap.md`.
