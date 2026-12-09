@@ -20,6 +20,12 @@
   import type { NavigationEdge } from './viewer/edges'
   import type { Rect } from './viewer/transition'
   import { displayedRectOf } from './viewer/transition'
+  import {
+    DUR_MOVE_MS,
+    DUR_SLEEP_MS,
+    motionDuration,
+    prefersReducedMotion
+  } from './motion'
 
   let {
     images,
@@ -48,7 +54,7 @@
     onidentitychange: (oldId: string, result: MetadataWriteResult) => void
   } = $props()
 
-  const IDLE_DELAY_MS = 700
+  const IDLE_DELAY_MS = DUR_SLEEP_MS
 
   // L'index d'entrée n'est lu qu'au montage : la visionneuse est une session,
   // refermée puis remontée à chaque ouverture.
@@ -103,6 +109,9 @@
   let artworkEl: HTMLImageElement | undefined = $state()
   let panelInnerEl: HTMLElement | undefined = $state()
   let idleTimer: ReturnType<typeof setTimeout> | undefined
+  // Le `transitionend` ne suffit pas : une transition interrompue, ou supprimée
+  // par la réduction de mouvement, laisserait le zoom mal borné.
+  let panelClampTimer: ReturnType<typeof setTimeout> | undefined
   let dragStart = { x: 0, y: 0 }
   let dragOrigin = { x: 0, y: 0 }
 
@@ -194,6 +203,16 @@
     offsetY = clamped.y
   }
 
+  // La largeur du panneau change : on borne le zoom une fois la transition
+  // posée, sans dépendre du seul `transitionend`.
+  function schedulePanelClamp(): void {
+    clearTimeout(panelClampTimer)
+    panelClampTimer = setTimeout(() => {
+      panelClampTimer = undefined
+      clampOffset()
+    }, motionDuration(DUR_MOVE_MS))
+  }
+
   function onWheel(event: WheelEvent): void {
     wake()
     if (event.deltaY === 0) {
@@ -248,6 +267,7 @@
     const opener = panelOpener ?? viewerEl
     panelOpener = undefined
     opener?.focus()
+    schedulePanelClamp()
   }
 
   function noteToggle(id: string): void {
@@ -260,7 +280,9 @@
       return
     }
     noteToggle(image.id)
-    beat++
+    if (!prefersReducedMotion()) {
+      beat++
+    }
     wake()
   }
 
@@ -373,6 +395,7 @@
     if (panelOpen) {
       panelInnerEl?.focus()
     }
+    schedulePanelClamp()
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -459,6 +482,10 @@
   $effect(() => {
     wake()
     return () => clearTimeout(idleTimer)
+  })
+
+  $effect(() => {
+    return () => clearTimeout(panelClampTimer)
   })
 
   // Panneau ouvert ou image zoomée : l'aperçu disparaît et la bande ne retient
@@ -899,6 +926,7 @@
     width: auto;
     min-width: 0;
     height: 100%;
+    overflow: hidden;
     transform-origin: center center;
     touch-action: none;
     will-change: transform;
@@ -918,6 +946,7 @@
     height: 100%;
     object-fit: contain;
     opacity: 0;
+    transition: opacity var(--dur-touch) var(--ease-settle);
   }
 
   .artwork.loaded {
@@ -942,7 +971,7 @@
     overflow: hidden;
     background: var(--paper);
     outline: none;
-    transition: width 260ms ease;
+    transition: width var(--dur-move) var(--ease-settle);
   }
 
   .panel.open {
@@ -963,12 +992,12 @@
        cadre autour de tout son contenu serait du bruit. */
     outline: none;
     opacity: 0;
-    transition: opacity 180ms ease;
+    transition: opacity var(--dur-touch) var(--ease-leave);
   }
 
   .panel.open .panel-inner {
     opacity: 1;
-    transition-delay: 80ms;
+    transition: opacity var(--dur-ui) var(--ease-settle);
   }
 
   .field {
@@ -1013,7 +1042,7 @@
     border: 0;
     border-radius: 50%;
     cursor: pointer;
-    transition: color 180ms ease;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .favorite-toggle.favorite {
@@ -1038,16 +1067,27 @@
     z-index: 4;
     color: var(--ink);
     pointer-events: none;
-    animation: favorite-beat 640ms ease both;
+    animation: favorite-beat calc(var(--dur-move) * 2) both;
   }
 
   @keyframes favorite-beat {
-    0%,
+    0% {
+      opacity: 0;
+      animation-timing-function: var(--ease-settle);
+    }
+    50% {
+      opacity: 0.65;
+      animation-timing-function: var(--ease-leave);
+    }
     100% {
       opacity: 0;
     }
-    30% {
-      opacity: 0.65;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .favorite-flash {
+      animation: none;
+      opacity: 0;
     }
   }
 
@@ -1061,7 +1101,7 @@
     opacity: 1;
     visibility: visible;
     transition:
-      opacity 300ms ease,
+      opacity var(--dur-ui) var(--ease-settle),
       visibility 0s linear 0s;
   }
 
@@ -1069,8 +1109,8 @@
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity 700ms ease,
-      visibility 0s linear 700ms;
+      opacity var(--dur-sleep) var(--ease-leave),
+      visibility 0s linear var(--dur-sleep);
   }
 
   /* Un disque de papier translucide : le glyphe reste lisible sur une toile
@@ -1089,7 +1129,7 @@
     opacity: 0.82;
     pointer-events: auto;
     cursor: pointer;
-    transition: opacity 200ms ease;
+    transition: opacity var(--dur-touch) var(--ease-settle);
   }
 
   .control:hover {
@@ -1139,11 +1179,12 @@
     font-size: 12px;
     letter-spacing: 0.04em;
     pointer-events: none;
-    transition: opacity 300ms ease;
+    transition: opacity var(--dur-ui) var(--ease-settle);
   }
 
   .viewer.idle .added-period {
     opacity: 0;
+    transition: opacity var(--dur-sleep) var(--ease-leave);
   }
 
   /* Une flèche par bord, centrée verticalement. Le conteneur ne capte rien :
@@ -1162,7 +1203,7 @@
 
   .edge.next {
     right: 14px;
-    transition: right 260ms ease;
+    transition: right var(--dur-move) var(--ease-settle);
   }
 
   /* Panneau ouvert, la flèche suit le bord de la scène, pas celui de la
