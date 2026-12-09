@@ -3,7 +3,7 @@ type: feature
 order: 17
 depends_on:
 epic: "[[EPIC 0 — La galerie contemplative]]"
-spec:
+spec: §6.1
 status: À vérifier
 ---
 
@@ -51,7 +51,8 @@ virgule ni ligne vide.
 - **Tranché.** Le préchauffage écrit les champs absents depuis
   `Artiste_Titre_Année` et marque l'index (`backfilled`) ; hors convention, rien
   n'est inventé.
-- **Ouvert.** `specs.md` §6.1 prescrit encore « sans légende » et « rien
-  d'autre » au survol : la spec doit être amendée pour accueillir F17.
+- **Tranché.** `specs.md` §6.1 est amendée : la grille reste sans légende
+  permanente, mais autorise la légende au survol et au clavier.
+- **Ouvert.** Rien.
 - **Ensuite.** Constater le survol dans l'app, puis ouvrir `Code review`
   (product-owner).

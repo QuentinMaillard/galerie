@@ -62,8 +62,8 @@ Règles :
 
 ### 6.1 Grille (écran principal)
 
-- Inspiration : cosmos.so/explore. Grille **masonry** (colonnes de largeur fixe, hauteurs naturelles des images), sans légende, sans cadre, espacement généreux.
-- Au survol : léger voile et un petit cœur cliquable en coin. Rien d'autre.
+- Inspiration : cosmos.so/explore. Grille **masonry** (colonnes de largeur fixe, hauteurs naturelles des images), sans cadre, espacement généreux.
+- Au survol : léger voile, un petit cœur cliquable en coin et une légende discrète en surimpression basse (titre, artiste, année). La légende apparaît aussi au clavier. Rien d'autre.
 - Barre du haut très discrète : champ de recherche, tri, filtres, accès Timeline et Réglages.
 - Chargement progressif (virtualisation / lazy loading des miniatures) pour rester fluide avec plusieurs milliers d'images.
 
