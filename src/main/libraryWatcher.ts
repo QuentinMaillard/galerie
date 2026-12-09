@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import chokidar from 'chokidar'
 import { isSupportedImage } from './imageFormat'
 
@@ -7,6 +8,11 @@ export interface LibraryWatcherHandlers {
   // Le fichier n'existe plus. `unlink` est différé pour laisser un éventuel
   // déplacement se faire reconnaître par son empreinte.
   remove(path: string): void | Promise<void>
+  // La racine a disparu (disque débranché, volume réseau absent). La galerie
+  // ne doit pas être vidée pour autant.
+  unavailable?(): void
+  // La racine est revenue : un scan complet doit la remettre à jour.
+  available?(): void
 }
 
 export interface LibraryWatcher {
@@ -34,6 +40,40 @@ export function watchLibrary(
 
   let closed = false
   const retries = new Set<ReturnType<typeof setTimeout>>()
+
+  // Un volume débranché ne doit pas effacer la galerie : on signale l'absence
+  // et on guette le retour du dossier. Chokidar peut rester bloqué sur une
+  // racine disparue ; le redémarrage de la surveillance est décidé par le
+  // processus principal après le rescan.
+  let missing = false
+  let recovery: ReturnType<typeof setInterval> | null = null
+
+  function folderIsAvailable(): boolean {
+    try {
+      return statSync(folder).isDirectory()
+    } catch {
+      return false
+    }
+  }
+
+  function markMissing(): void {
+    if (missing || closed) {
+      return
+    }
+    missing = true
+    handlers.unavailable?.()
+    recovery = setInterval(() => {
+      if (!closed && folderIsAvailable()) {
+        missing = false
+        if (recovery) {
+          clearInterval(recovery)
+          recovery = null
+        }
+        handlers.available?.()
+      }
+    }, 2000)
+    recovery.unref()
+  }
 
   function run(task: () => void | Promise<void>, attempt = 0): void {
     if (closed) {
@@ -123,7 +163,17 @@ export function watchLibrary(
       scheduleRemove(path)
     }
   })
+  watcher.on('unlinkDir', (path) => {
+    if (path === folder) {
+      markMissing()
+    }
+  })
   watcher.on('error', (error) => {
+    // Une erreur sur un sous-dossier ne vaut pas disparition de la racine.
+    if (!folderIsAvailable()) {
+      markMissing()
+      return
+    }
     // Un dossier devenu inaccessible ne doit pas arrêter la surveillance ni
     // faire disparaître les œuvres déjà affichées.
     console.warn(`Surveillance du dossier interrompue : ${folder}`, error)
@@ -135,6 +185,10 @@ export function watchLibrary(
     }),
     async close(): Promise<void> {
       closed = true
+      if (recovery) {
+        clearInterval(recovery)
+        recovery = null
+      }
       for (const timer of retries) {
         clearTimeout(timer)
       }

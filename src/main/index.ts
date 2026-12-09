@@ -1,8 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
 import { basename, extname, join, relative } from 'node:path'
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { loadSettings, saveSettings } from './config'
+import { VaultStore } from './vaultStore'
 import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
 import type { ScannedImage } from './scanner'
 import { LibraryIndex, type IndexedFile, type StoredEntry } from './libraryIndex'
@@ -34,13 +34,17 @@ import { warmCatalog } from './catalogWarmup'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
 import type {
-  Settings,
-  ChooseResult,
+  Vault,
+  VaultSetup,
+  ChooseVaultResult,
+  OpenVaultResult,
   ImageCatalog,
   CatalogUpdate,
   ImageEntry,
   ImageMetadata,
   LibraryUpdate,
+  LibraryReload,
+  VaultAvailability,
   MetadataWriteResult,
   Vocabulary
 } from '../shared/types'
@@ -64,13 +68,19 @@ if (!hasSingleInstanceLock) {
   app.quit()
 }
 
-function defaultSourceFolder(): string {
+function defaultVaultFolder(): string {
   const oeuvres = join(app.getAppPath(), 'oeuvres')
   return existsSync(oeuvres) ? oeuvres : app.getPath('home')
 }
 
 let favoriteCache: FavoriteCache | null = null
 let vocabularyCache: VocabularyCache | null = null
+let vaultStore: VaultStore | null = null
+// Le coffre ouvert gouverne toutes les lectures et écritures. Les identifiants
+// d'œuvre sont relatifs à la racine : deux coffres peuvent porter le même id,
+// d'où la vérification du chemin à chaque demande.
+let currentVaultPath: string | null = null
+let currentVaultMissing = false
 interface RunningWarmup {
   promise: Promise<void>
   controller: AbortController
@@ -92,6 +102,53 @@ const WRITE_ECHO_MS = 2000
 function getLibraryIndex(): LibraryIndex {
   libraryIndex ??= new LibraryIndex(join(app.getPath('userData'), 'index.json'))
   return libraryIndex
+}
+
+function getVaultStore(): VaultStore {
+  vaultStore ??= new VaultStore(join(app.getPath('userData'), 'vaults.json'))
+  return vaultStore
+}
+
+// Une demande d'écriture ou de lecture porte le coffre qu'elle visait. Si
+// l'utilisateur a changé de coffre entre-temps, elle est refusée plutôt que
+// d'atteindre un fichier homonyme du nouveau coffre.
+function requireCurrentVault(path: unknown): string {
+  if (typeof path !== 'string' || path !== currentVaultPath) {
+    throw new Error('Coffre non ouvert')
+  }
+  return path
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function abortCatalogWarmup(folder: string): void {
+  const running = catalogWarmups.get(folder)
+  if (running) {
+    running.controller.abort()
+    catalogWarmups.delete(folder)
+  }
+}
+
+function broadcastVaultAvailability(update: VaultAvailability): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.vaultUnavailable, update)
+    }
+  }
+}
+
+function broadcastLibraryReload(update: LibraryReload): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.libraryReloaded, update)
+    }
+  }
 }
 
 function markWrite(path: string): void {
@@ -135,7 +192,9 @@ function toIndexedFile(image: ScannedImage): IndexedFile {
     path: image.path,
     size: image.size,
     mtimeMs: image.mtimeMs,
-    birthtimeMs: image.birthtimeMs
+    birthtimeMs: image.birthtimeMs,
+    width: image.width,
+    height: image.height
   }
 }
 
@@ -153,8 +212,8 @@ function preservedImages(folder: string, images: ScannedImage[]): ScannedImage[]
       id,
       path: entry.path,
       name: basename(entry.path, extname(entry.path)),
-      width: 0,
-      height: 0,
+      width: entry.width ?? 0,
+      height: entry.height ?? 0,
       thumbUrl: `thumb://${id}`,
       fullUrl: `image://${id}`,
       addedAt: entry.addedAt,
@@ -167,8 +226,14 @@ function preservedImages(folder: string, images: ScannedImage[]): ScannedImage[]
 }
 
 async function scanFolder(folder: string): Promise<ScannedImage[]> {
-  const { images, complete } = await scanImagesDetailed(folder)
-  const dates = getLibraryIndex().reconcile(folder, images, Date.now(), complete)
+  const index = getLibraryIndex()
+  // Un coffre déjà connu réutilise les dimensions de son index : revenir sur
+  // une collection chaude ne redécode pas chaque image avec sharp.
+  const cachedDimensions = index.dimensionsLookup(folder)
+  const { images, complete } = await scanImagesDetailed(folder, (path, stats) =>
+    cachedDimensions(path, stats.size, stats.mtimeMs)
+  )
+  const dates = index.reconcile(folder, images, Date.now(), complete)
   const scanned = images.map((image) =>
     withAddedAt(image, dates.get(image.path) ?? image.addedAt)
   )
@@ -368,6 +433,11 @@ function removeWatchedNow(folder: string, path: string): void {
   if (isRecentWrite(path)) {
     return
   }
+  // Un volume débranché ne doit pas vider la galerie : l'absence est signalée
+  // près du nom, et le retour du dossier déclenche un scan complet.
+  if (folder === currentVaultPath && currentVaultMissing) {
+    return
+  }
   const id = getLibraryIndex().removeByPath(folder, path)
   if (!id) {
     return
@@ -405,8 +475,83 @@ function startWatching(folder: string): void {
   stopWatching()
   libraryWatcher = watchLibrary(folder, {
     upsert: (path, kind) => handleWatchedUpsert(folder, path, kind),
-    remove: (path) => handleWatchedRemove(folder, path)
+    remove: (path) => handleWatchedRemove(folder, path),
+    unavailable: () => {
+      if (folder !== currentVaultPath || currentVaultMissing) {
+        return
+      }
+      currentVaultMissing = true
+      broadcastVaultAvailability({ path: folder, missing: true })
+    },
+    available: () => {
+      if (folder !== currentVaultPath) {
+        return
+      }
+      void reloadCurrentVault(folder)
+    }
   })
+}
+
+// Le dossier est revenu : un scan complet remplace la galerie et redémarre la
+// surveillance, sans jamais toucher aux fichiers.
+async function reloadCurrentVault(folder: string): Promise<void> {
+  if (folder !== currentVaultPath) {
+    return
+  }
+  try {
+    const images = await scanFolder(folder)
+    if (folder !== currentVaultPath) {
+      return
+    }
+    setRegistry(images)
+    currentVaultMissing = false
+    broadcastVaultAvailability({ path: folder, missing: false })
+    broadcastLibraryReload({ folder, images: images.map(toImageEntry) })
+    startWatching(folder)
+    warmCatalogInBackground(folder, images)
+  } catch (error) {
+    // Le volume n'est pas encore réellement disponible : on relance la veille
+    // pour qu'elle continue de guetter le retour du dossier.
+    console.warn(`Coffre toujours indisponible : ${folder}`, error)
+    if (folder === currentVaultPath) {
+      startWatching(folder)
+    }
+  }
+}
+
+async function openVaultFolder(path: string, name?: string): Promise<OpenVaultResult> {
+  const store = getVaultStore()
+  const known = store.get(path)
+
+  if (known && !(await isDirectory(path))) {
+    // Le coffre n'est pas oublié : il réapparaîtra quand le volume reviendra.
+    return { missing: true, vault: known, vaults: store.list(), images: [] }
+  }
+
+  // On scanne avant de persister un nouveau coffre : un dossier illisible ne
+  // doit pas laisser une entrée fautive dans la liste.
+  const images = await scanFolder(path)
+  const vault = known ?? store.add(path, name ?? basename(path))
+  if (known) {
+    store.touch(path)
+  }
+
+  // Le préchauffage de l'ancien coffre lirait et écrirait encore ses fichiers
+  // après la bascule : il s'arrête avec le changement de coffre.
+  if (currentVaultPath && currentVaultPath !== path) {
+    abortCatalogWarmup(currentVaultPath)
+  }
+  currentVaultPath = path
+  currentVaultMissing = false
+  setRegistry(images)
+  startWatching(path)
+  warmCatalogInBackground(path, images)
+  return {
+    missing: false,
+    vault,
+    vaults: store.list(),
+    images: images.map(toImageEntry)
+  }
 }
 
 // L'index garde les métadonnées lues, avec l'empreinte du fichier au moment de
@@ -472,8 +617,8 @@ async function refreshCatalogFingerprint(
   }
 }
 
-async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
-  const { id: imageId, metadata, writeError } = await backfillMetadataFor(id, {
+async function backfillAndRemember(folder: string, id: unknown): Promise<ImageMetadata> {
+  const { id: imageId, source, metadata, writeError } = await backfillMetadataFor(id, {
     isValidId: isValidImageId,
     sourcePath: getSourcePath,
     read: readImageMetadata,
@@ -485,24 +630,11 @@ async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
   }
   // Le fichier gagne toujours sur le cache : une étiquette modifiée depuis
   // un autre outil corrige l'entrée au passage.
-  const folder = loadSettings().sourceFolder
   rememberFavorite(folder, imageId, metadata.favorite)
   rememberVocabulary(folder, metadata)
-  if (folder) {
-    const source = getSourcePath(imageId)
-    if (source) {
-      await rememberCatalogEntry(folder, imageId, source, metadata, !writeError)
-    }
-    broadcastCatalog(folder, [{ id: imageId, metadata }])
-  }
+  await rememberCatalogEntry(folder, imageId, source, metadata, !writeError)
+  broadcastCatalog(folder, [{ id: imageId, metadata }])
   return metadata
-}
-
-function abortCatalogWarmups(): void {
-  for (const running of catalogWarmups.values()) {
-    running.controller.abort()
-  }
-  catalogWarmups.clear()
 }
 
 function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {
@@ -631,52 +763,76 @@ app.whenReady().then(() => {
   registerThumbProtocol()
   registerImageProtocol()
 
-  ipcMain.handle(IPC.getSettings, (): Settings => loadSettings())
+  ipcMain.handle(IPC.getVaults, (): VaultSetup => {
+    const store = getVaultStore()
+    return { vaults: store.list(), lastVaultPath: store.lastOpenedPath() }
+  })
 
-  ipcMain.handle(IPC.chooseFolder, async (): Promise<ChooseResult> => {
-    const settings = loadSettings()
+  ipcMain.handle(IPC.chooseVaultFolder, async (): Promise<ChooseVaultResult> => {
+    const store = getVaultStore()
     const result = await dialog.showOpenDialog({
-      title: 'Choisir votre dossier d’œuvres',
-      defaultPath: settings.sourceFolder ?? defaultSourceFolder(),
+      title: 'Ouvrir un dossier comme coffre',
+      defaultPath: currentVaultPath ?? store.lastOpenedPath() ?? defaultVaultFolder(),
       properties: ['openDirectory']
     })
 
     if (result.canceled || result.filePaths.length === 0) {
-      return { cancelled: true, folder: null, images: [] }
+      return { cancelled: true, path: null, name: '' }
     }
 
-    const folder = result.filePaths[0]
-    // On ne persiste ni ne bascule qu'une fois le scan réussi : sinon un volume
-    // absent laisserait l'application sur un dossier fautif. L'ancien warmup
-    // peut donc finir tranquillement tant que le nouveau dossier n'est pas sûr.
-    const images = await scanFolder(folder)
-    abortCatalogWarmups()
-    saveSettings({ sourceFolder: folder })
-    setRegistry(images)
-    startWatching(folder)
-    warmCatalogInBackground(folder, images)
-    return { cancelled: false, folder, images: images.map(toImageEntry) }
+    const path = result.filePaths[0]
+    return { cancelled: false, path, name: basename(path) }
   })
 
-  ipcMain.handle(IPC.listImages, async (): Promise<ImageEntry[]> => {
-    const settings = loadSettings()
-    if (!settings.sourceFolder) {
-      return []
+  ipcMain.handle(
+    IPC.openVault,
+    async (_event, path: unknown, name: unknown): Promise<OpenVaultResult> => {
+      if (typeof path !== 'string' || path.trim() === '') {
+        throw new Error('Dossier invalide')
+      }
+      if (name !== undefined && typeof name !== 'string') {
+        throw new Error('Nom de coffre invalide')
+      }
+      return openVaultFolder(path, name)
     }
-    const images = await scanFolder(settings.sourceFolder)
-    setRegistry(images)
-    startWatching(settings.sourceFolder)
-    warmCatalogInBackground(settings.sourceFolder, images)
-    return images.map(toImageEntry)
+  )
+
+  ipcMain.handle(IPC.renameVault, (_event, path: unknown, name: unknown): Vault[] => {
+    if (typeof path !== 'string' || typeof name !== 'string') {
+      throw new Error('Coffre invalide')
+    }
+    getVaultStore().rename(path, name)
+    return getVaultStore().list()
+  })
+
+  ipcMain.handle(IPC.removeVault, (_event, path: unknown): Vault[] => {
+    if (typeof path !== 'string') {
+      throw new Error('Coffre invalide')
+    }
+    getVaultStore().remove(path)
+    // Un coffre retiré n'a plus de raison de préchauffer, même s'il n'était
+    // pas celui affiché.
+    abortCatalogWarmup(path)
+    // Retirer le coffre ouvert le referme ; les fichiers et les caches restent
+    // en place, seuls le lien et l'affichage disparaissent.
+    if (path === currentVaultPath) {
+      currentVaultPath = null
+      currentVaultMissing = false
+      stopWatching()
+      setRegistry([])
+    }
+    return getVaultStore().list()
+  })
+
+  ipcMain.handle(IPC.revealVault, async (_event, path: unknown): Promise<string | null> => {
+    const folder = requireCurrentVault(path)
+    return (await shell.openPath(folder)) || null
   })
 
   // Le catalogue vient du cache disque : au premier lancement il est vide, puis
   // le préchauffage le remplit par lots. La grille, elle, n'attend jamais.
-  ipcMain.handle(IPC.listMetadata, (): ImageCatalog => {
-    const folder = loadSettings().sourceFolder
-    if (!folder) {
-      return {}
-    }
+  ipcMain.handle(IPC.listMetadata, (_event, vaultPath: unknown): ImageCatalog => {
+    const folder = requireCurrentVault(vaultPath)
     return Object.fromEntries(getLibraryIndex().metadataMap(folder))
   })
 
@@ -684,30 +840,43 @@ app.whenReady().then(() => {
   // modification faite hors de l'app. Les champs absents ont déjà été dérivés
   // au préchauffage ; l'opération atomique évite d'écraser une édition
   // concurrente si ce n'est pas encore le cas.
-  ipcMain.handle(IPC.readMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
-    return backfillAndRemember(id)
-  })
+  ipcMain.handle(
+    IPC.readMetadata,
+    (_event, vaultPath: unknown, id: unknown): Promise<ImageMetadata> => {
+      const folder = requireCurrentVault(vaultPath)
+      return backfillAndRemember(folder, id)
+    }
+  )
 
   // À l'ouverture d'une œuvre, le nom de fichier peut compléter les champs
   // absents sans attendre l'ouverture du panneau. Lecture et écriture vivent
   // dans la même file : le titre déjà saisi n'est jamais écrasé.
-  ipcMain.handle(IPC.backfillMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
-    return backfillAndRemember(id)
-  })
+  ipcMain.handle(
+    IPC.backfillMetadata,
+    (_event, vaultPath: unknown, id: unknown): Promise<ImageMetadata> => {
+      const folder = requireCurrentVault(vaultPath)
+      return backfillAndRemember(folder, id)
+    }
+  )
 
   ipcMain.handle(
     IPC.writeMetadata,
-    async (_event, id: unknown, changes: unknown): Promise<MetadataWriteResult> => {
+    async (
+      _event,
+      vaultPath: unknown,
+      id: unknown,
+      changes: unknown
+    ): Promise<MetadataWriteResult> => {
+      const folder = requireCurrentVault(vaultPath)
       const written = await writeMetadataFor(id, changes, {
         isValidId: isValidImageId,
         sourcePath: getSourcePath,
         write: writeMetadata
       })
-      const folder = loadSettings().sourceFolder
-      const source = getSourcePath(written.id)
-      if (!source) {
-        throw new Error(`Image inconnue dans le dossier courant : ${written.id}`)
-      }
+      // Le chemin est celui résolu avant l'écriture. Le relire depuis le
+      // registre après l'attente pourrait désigner un fichier homonyme du
+      // coffre suivant si l'utilisateur a changé de coffre entre-temps.
+      const source = written.source
       markWrite(source)
 
       let result: MetadataWriteResult = {
@@ -727,10 +896,16 @@ app.whenReady().then(() => {
       ) {
         try {
           const renamed = await renameToMatchMetadata(source, written.metadata)
-          if (renamed && folder) {
+          if (renamed) {
             const newId = stableId(relative(folder, renamed))
             markWrite(renamed)
-            replaceSource(written.id, newId, renamed)
+            // Le registre ne décrit que le coffre ouvert. Si l'utilisateur en
+            // a changé pendant l'écriture, `written.id` y désigne une autre
+            // œuvre : l'index de l'ancien coffre est mis à jour, pas le
+            // registre du nouveau.
+            if (folder === currentVaultPath) {
+              replaceSource(written.id, newId, renamed)
+            }
             moveFavorite(folder, written.id, newId)
             getLibraryIndex().move(folder, source, renamed, newId)
             resultId = newId
@@ -753,45 +928,45 @@ app.whenReady().then(() => {
       }
 
       rememberVocabulary(folder, written.changes)
-      if (folder) {
-        await rememberCatalogEntry(folder, resultId, resultPath, written.metadata)
-        broadcastCatalog(folder, [{ id: resultId, metadata: written.metadata }])
-      }
+      await rememberCatalogEntry(folder, resultId, resultPath, written.metadata)
+      broadcastCatalog(folder, [{ id: resultId, metadata: written.metadata }])
       return result
     }
   )
 
-  ipcMain.handle(IPC.getVocabulary, async (): Promise<Vocabulary> => {
-    const folder = loadSettings().sourceFolder
-    if (!folder) {
-      return { artists: [], types: [], movements: [], tags: [] }
+  ipcMain.handle(
+    IPC.getVocabulary,
+    async (_event, vaultPath: unknown): Promise<Vocabulary> => {
+      const folder = requireCurrentVault(vaultPath)
+      // La première ouverture du panneau peut précéder la fin du préchauffage :
+      // on l'attend pour ne pas proposer une autocomplétion vide.
+      await catalogWarmups.get(folder)?.promise
+      return getVocabularyCache().get(folder)
     }
-    // La première ouverture du panneau peut précéder la fin du préchauffage :
-    // on l'attend pour ne pas proposer une autocomplétion vide.
-    await catalogWarmups.get(folder)?.promise
-    return getVocabularyCache().get(folder)
-  })
+  )
 
-  ipcMain.handle(IPC.listFavorites, (): string[] => {
-    const folder = loadSettings().sourceFolder
-    return folder ? getFavoriteCache().ids(folder) : []
+  ipcMain.handle(IPC.listFavorites, (_event, vaultPath: unknown): string[] => {
+    const folder = requireCurrentVault(vaultPath)
+    return getFavoriteCache().ids(folder)
   })
 
   ipcMain.handle(
     IPC.setFavorite,
-    async (_event, id: unknown, favorite: unknown): Promise<void> => {
+    async (
+      _event,
+      vaultPath: unknown,
+      id: unknown,
+      favorite: unknown
+    ): Promise<void> => {
+      const folder = requireCurrentVault(vaultPath)
       const written = await setFavoriteFor(id, favorite, {
         isValidId: isValidImageId,
         sourcePath: getSourcePath,
         write: writeFavorite
       })
-      const folder = loadSettings().sourceFolder
       rememberFavorite(folder, written.id, written.favorite)
-      const source = getSourcePath(written.id)
-      if (folder && source) {
-        markWrite(source)
-        await refreshCatalogFingerprint(folder, written.id, source, written.favorite)
-      }
+      markWrite(written.source)
+      await refreshCatalogFingerprint(folder, written.id, written.source, written.favorite)
     }
   )
 

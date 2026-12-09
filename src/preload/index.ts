@@ -2,25 +2,35 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
 import type {
   CatalogUpdate,
+  LibraryReload,
   LibraryUpdate,
   MetadataChanges,
   RendererApi,
+  VaultAvailability,
   Vocabulary
 } from '../shared/types'
 
 const api: RendererApi = {
-  getSettings: () => ipcRenderer.invoke(IPC.getSettings),
-  chooseFolder: () => ipcRenderer.invoke(IPC.chooseFolder),
-  listImages: () => ipcRenderer.invoke(IPC.listImages),
-  listMetadata: () => ipcRenderer.invoke(IPC.listMetadata),
-  readMetadata: (id: string) => ipcRenderer.invoke(IPC.readMetadata, id),
-  backfillMetadata: (id: string) => ipcRenderer.invoke(IPC.backfillMetadata, id),
-  writeMetadata: (id: string, changes: MetadataChanges) =>
-    ipcRenderer.invoke(IPC.writeMetadata, id, changes),
-  getVocabulary: (): Promise<Vocabulary> => ipcRenderer.invoke(IPC.getVocabulary),
-  listFavorites: () => ipcRenderer.invoke(IPC.listFavorites),
-  setFavorite: (id: string, favorite: boolean) =>
-    ipcRenderer.invoke(IPC.setFavorite, id, favorite),
+  getVaults: () => ipcRenderer.invoke(IPC.getVaults),
+  chooseVaultFolder: () => ipcRenderer.invoke(IPC.chooseVaultFolder),
+  openVault: (path: string, name?: string) =>
+    ipcRenderer.invoke(IPC.openVault, path, name),
+  renameVault: (path: string, name: string) =>
+    ipcRenderer.invoke(IPC.renameVault, path, name),
+  removeVault: (path: string) => ipcRenderer.invoke(IPC.removeVault, path),
+  revealVault: (path: string) => ipcRenderer.invoke(IPC.revealVault, path),
+  listMetadata: (vaultPath: string) => ipcRenderer.invoke(IPC.listMetadata, vaultPath),
+  readMetadata: (vaultPath: string, id: string) =>
+    ipcRenderer.invoke(IPC.readMetadata, vaultPath, id),
+  backfillMetadata: (vaultPath: string, id: string) =>
+    ipcRenderer.invoke(IPC.backfillMetadata, vaultPath, id),
+  writeMetadata: (vaultPath: string, id: string, changes: MetadataChanges) =>
+    ipcRenderer.invoke(IPC.writeMetadata, vaultPath, id, changes),
+  getVocabulary: (vaultPath: string): Promise<Vocabulary> =>
+    ipcRenderer.invoke(IPC.getVocabulary, vaultPath),
+  listFavorites: (vaultPath: string) => ipcRenderer.invoke(IPC.listFavorites, vaultPath),
+  setFavorite: (vaultPath: string, id: string, favorite: boolean) =>
+    ipcRenderer.invoke(IPC.setFavorite, vaultPath, id, favorite),
   onCatalogUpdated: (listener: (update: CatalogUpdate) => void) => {
     const handler = (_event: unknown, update: CatalogUpdate): void => listener(update)
     ipcRenderer.on(IPC.catalogUpdated, handler)
@@ -33,6 +43,20 @@ const api: RendererApi = {
     ipcRenderer.on(IPC.libraryUpdated, handler)
     return () => {
       ipcRenderer.removeListener(IPC.libraryUpdated, handler)
+    }
+  },
+  onVaultUnavailable: (listener: (update: VaultAvailability) => void) => {
+    const handler = (_event: unknown, update: VaultAvailability): void => listener(update)
+    ipcRenderer.on(IPC.vaultUnavailable, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.vaultUnavailable, handler)
+    }
+  },
+  onLibraryReloaded: (listener: (update: LibraryReload) => void) => {
+    const handler = (_event: unknown, update: LibraryReload): void => listener(update)
+    ipcRenderer.on(IPC.libraryReloaded, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.libraryReloaded, handler)
     }
   }
 }

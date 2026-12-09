@@ -14,9 +14,10 @@ que son critère observable ait été constaté à la main.
 
 La coquille et le cœur sont en place : dossier source, scan, index, grille,
 visionneuse, panneau, favori, édition des champs, tri/filtres/recherche,
-animations et navigation. Quatre tickets — F8 (surveillance du dossier), F9
-(diaporama), F10 (sélection multiple) et F15 (deux champs de plus) — attendent
-la revue groupée de `feat/features-pretes` ; F11 (Réglages) reste à affiner.
+animations et navigation. F8 (surveillance du dossier), F9 (diaporama), F10
+(sélection multiple) et F15 (deux champs de plus) sont livrées ; F11 (Réglages)
+reste à affiner. F18 (Coffres) passe `Prête` après reformulation, découplé des
+modes ; F23 (Dossiers comme lieux) est `Prête` également.
 L'ordre de livraison suit la valeur ressentie, pas la commodité technique.
 
 ---
@@ -167,6 +168,18 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   tirage propre. Le passage est un fondu de 1,5 s, seule exception assumée à la
   grammaire des animations, consignée dans `docs/grammaire-animations.md`.
   Aucun bouton de lancement : le geste est la porte.
+
+- **Coffres découplés des modes (2026-12-09).** Un coffre est un dossier existant
+  et nommé ; on n'en ouvre qu'un, on en change sans redémarrer, et retirer un
+  coffre n'oublie que le raccourci. Le mode est une propriété future du coffre,
+  mais F18 ne livre que « Galerie » et n'affiche aucun sélecteur : elle n'attend
+  plus EPIC 1. `specs.md` §3, §6.1, §9 et §11 parlent désormais de coffres ;
+  F11 règle le coffre ouvert, pas un « dossier source » global.
+- **Les dossiers sont des lieux (2026-12-09).** Un sous-dossier ne devient ni un
+  album ni un tag : il se lit comme un filtre de lieu (le dossier et ses
+  descendants), et peut suggérer un artiste ou un mouvement dans le panneau
+  d'informations, jamais l'écrire seul. Aucune métadonnée n'est dérivée de
+  l'arborescence ; renommer un dossier suit au rescan. F23 porte la règle.
 
 ---
 

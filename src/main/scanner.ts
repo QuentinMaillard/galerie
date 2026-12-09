@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises'
+import type { Stats } from 'node:fs'
 import { basename, extname, relative } from 'node:path'
 import sharp from 'sharp'
 import { discoverImageFilesDetailed, stableId } from './files'
@@ -17,6 +18,13 @@ export type ScannedImage = ImageEntry & {
   birthtimeMs: number
 }
 
+// L'index peut fournir les dimensions d'un fichier inchangé. `undefined`
+// signifie qu'il faut les relire.
+export type CachedDimensions = (
+  file: string,
+  stats: Stats
+) => { width: number; height: number } | undefined
+
 async function readDimensions(file: string): Promise<{ width: number; height: number }> {
   try {
     const meta = await sharp(file).metadata()
@@ -31,7 +39,11 @@ async function readDimensions(file: string): Promise<{ width: number; height: nu
   return { width: 0, height: 0 }
 }
 
-export async function scanFile(root: string, file: string): Promise<ScannedImage | null> {
+export async function scanFile(
+  root: string,
+  file: string,
+  cachedDimensions?: CachedDimensions
+): Promise<ScannedImage | null> {
   // Fichier disparu entre le parcours et la lecture : on l'ignore, mais on le
   // dit plutôt que de faire comme s'il n'avait jamais existé.
   let stats
@@ -42,7 +54,8 @@ export async function scanFile(root: string, file: string): Promise<ScannedImage
     return null
   }
 
-  const { width, height } = await readDimensions(file)
+  const { width, height } =
+    cachedDimensions?.(file, stats) ?? (await readDimensions(file))
   const id = stableId(relative(root, file))
 
   return {
@@ -67,13 +80,18 @@ export interface ImageScan {
   complete: boolean
 }
 
-export async function scanImagesDetailed(root: string): Promise<ImageScan> {
+export async function scanImagesDetailed(
+  root: string,
+  cachedDimensions?: CachedDimensions
+): Promise<ImageScan> {
   const { files, complete } = await discoverImageFilesDetailed(root)
   const entries: ScannedImage[] = []
 
   for (let start = 0; start < files.length; start += SCAN_CONCURRENCY) {
     const batch = files.slice(start, start + SCAN_CONCURRENCY)
-    const scanned = await Promise.all(batch.map((file) => scanFile(root, file)))
+    const scanned = await Promise.all(
+      batch.map((file) => scanFile(root, file, cachedDimensions))
+    )
     for (const entry of scanned) {
       if (entry) {
         entries.push(entry)
@@ -84,8 +102,11 @@ export async function scanImagesDetailed(root: string): Promise<ImageScan> {
   return { images: entries, complete }
 }
 
-export async function scanImages(root: string): Promise<ScannedImage[]> {
-  return (await scanImagesDetailed(root)).images
+export async function scanImages(
+  root: string,
+  cachedDimensions?: CachedDimensions
+): Promise<ScannedImage[]> {
+  return (await scanImagesDetailed(root, cachedDimensions)).images
 }
 
 // Le chemin reste dans le processus principal : le renderer n'en a plus besoin

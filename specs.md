@@ -18,9 +18,11 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 - Surveillance du dossier : `chokidar`.
 - Index local : simple fichier JSON ou SQLite, uniquement comme **cache** (reconstructible en rescannant le dossier), plus la date de première détection (voir §5).
 
-## 3. Dossier source
+## 3. Coffres et dossier source
 
-- Dossier par défaut : `Art` (chemin choisi au premier lancement, modifiable dans les réglages).
+- **Coffres.** Un coffre est un dossier existant, choisi par l'utilisateur et nommé ; l'app en connaît plusieurs et n'en ouvre qu'un à la fois. On change de coffre sans redémarrer, depuis la barre du haut ; retirer un coffre n'oublie que le lien, jamais les fichiers. Chaque coffre garde son index, ses miniatures et ses réglages ; filtres, tri et recherche repartent à zéro au changement. L'app ne crée jamais de dossier.
+- Dossier du coffre : choisi à la création du coffre, jamais modifié d'autorité par l'app.
+- **Sous-dossiers.** Le scan est récursif ; les sous-dossiers ne forment ni albums ni collections. Ils se lisent comme un filtre de lieu (le dossier et ses descendants) et peuvent suggérer un artiste ou un mouvement dans le panneau d'informations, jamais l'écrire seuls. Les dossiers cachés (nom commençant par un point) sont ignorés.
 - Scan récursif. Formats : `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`.
 - Détection automatique des fichiers ajoutés, supprimés ou modifiés pendant que l'app tourne.
 - L'app ne déplace ni ne supprime jamais un fichier. Elle ne le renomme que pour refléter les métadonnées d'artiste, de titre et d'année (F4.5), dans le même dossier et sans jamais écraser.
@@ -69,7 +71,7 @@ Règles :
 
 - Inspiration : cosmos.so/explore. Grille **masonry** (colonnes de largeur fixe, hauteurs naturelles des images), sans cadre, espacement généreux.
 - Au survol : léger voile, un petit cœur cliquable en coin et une légende discrète en surimpression basse (titre, artiste, année). La légende apparaît aussi au clavier. Rien d'autre.
-- Barre du haut très discrète : champ de recherche, tri, filtres, accès Timeline et Réglages.
+- Barre du haut très discrète : nom du coffre ouvert au centre, dans une fonte d'affichage éditable au clic, champ de recherche, tri, filtres, accès Timeline, icône des coffres près de l'ouverture du dossier dans le Finder et Réglages.
 - Chargement progressif (virtualisation / lazy loading des miniatures) pour rester fluide avec plusieurs milliers d'images.
 
 ### 6.2 Vue plein écran (contemplation)
@@ -77,7 +79,7 @@ Règles :
 - Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
 - Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la vue d'où l'on vient (grille ou timeline).
 - `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
-- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, vu en vrai, commentaire, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
+- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, vu en vrai, commentaire, favori, date d'ajout, chemin relatif du dossier). Masqué par défaut, il se ferme avec `I` ou `Échap`. Le chemin relatif est cliquable et révèle l'œuvre dans le gestionnaire de fichiers.
 - `Espace` : lance le diaporama, puis le quitte (voir §6.4). Il est réservé au diaporama dans la visionneuse, même quand une commande a le focus ; `Entrée` active la commande.
 - Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
 
@@ -99,9 +101,9 @@ Règles :
 ## 7. Tri, filtres, recherche
 
 - **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), type, mouvement, titre, aléatoire.
-- **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par type, par mouvement, favoris uniquement.
+- **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par type, par mouvement, par dossier (le dossier et ses descendants), favoris uniquement.
 - **Recherche** : texte libre sur titre, artiste, type, mouvement, tags.
-- Liste des artistes, types, mouvements et tags accessible depuis un menu simple avec le nombre d'œuvres de chacun.
+- Liste des artistes, types, mouvements, tags et dossiers accessible depuis un menu simple avec le nombre d'œuvres de chacun.
 
 ## 8. Édition des métadonnées
 
@@ -111,9 +113,9 @@ Règles :
 
 ## 9. Réglages (liste exhaustive)
 
-- Dossier source.
+- **Coffres.** La liste, l'ajout, le renommage et le retrait des coffres se font depuis la barre du haut, pas depuis les réglages ; ceux qui suivent s'appliquent au coffre ouvert. Retirer un coffre ne touche à aucun fichier.
 - Durée par défaut du diaporama. L'ordre aléatoire se choisit par le tri « aléatoire », pas par un second réglage.
-- Bouton « Reconstruire le cache ».
+- Bouton « Reconstruire le cache » (du coffre ouvert).
 
 ## 10. Hors périmètre (volontairement)
 
@@ -121,7 +123,7 @@ Règles :
 
 ## 11. Critères d'acceptation
 
-1. Je pointe l'app vers `Art`, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
+1. Je pointe l'app vers un dossier d'images, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
 2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, le type, le mouvement, l'année, la mention « vu en vrai » et le commentaire y sont.
 3. Je filtre par un tag et je trie par artiste : la grille se met à jour instantanément.
 4. Je mets un ♥ et je filtre « favoris » : seules ces œuvres restent, y compris dans la timeline et le diaporama.
@@ -129,9 +131,12 @@ Règles :
 6. En plein écran, aucune interface n'est visible tant que je n'appuie pas sur `I`.
 7. Le diaporama tourne sans interaction avec des fondus enchaînés et s'arrête avec `Échap`.
 8. J'ouvre `Claude_Monet_Impression-Sunrise_1872.jpg` sans métadonnées : le titre « Impression Sunrise », l'artiste et l'année sont écrits dans le fichier ; un fichier déjà renseigné n'est jamais écrasé, et un nom ambigu reste intact.
+9. J'ouvre deux dossiers comme coffres et je passe de l'un à l'autre sans redémarrer ; je relance l'app, elle rouvre le dernier coffre ; aucun fichier n'a été déplacé.
+10. Je filtre par un sous-dossier : seules ses œuvres et celles de ses descendants restent, dans la grille, la timeline et le diaporama ; je renomme le dossier sur le disque, le filtre suit au rescan, sans qu'aucune métadonnée n'ait été réécrite.
 
 ## 12. Questions ouvertes pour l'agent de code
 
 - Choix précis du framework renderer (Svelte recommandé pour la légèreté).
 - Stratégie d'identification stable d'un fichier (chemin vs hash) pour la date de première détection.
 - Comportement si un fichier est en lecture seule ou sur un volume réseau.
+- Organisation du cache par coffre : identifiant stable d'un coffre et emplacement hors du dossier source (liste des coffres, index, miniatures).

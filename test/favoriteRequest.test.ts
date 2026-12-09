@@ -42,6 +42,7 @@ describe('setFavoriteFor', () => {
 
     await expect(setFavoriteFor(knownId, true, spies)).resolves.toEqual({
       id: knownId,
+      source: '/tmp/oeuvre.jpg',
       favorite: true
     })
     expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', true)

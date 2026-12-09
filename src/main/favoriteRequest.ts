@@ -7,6 +7,9 @@ export interface FavoriteRequestDeps extends ImageRequestDeps {
 
 export interface FavoriteWrite {
   id: string
+  // Chemin résolu avant l'écriture : il reste la cible, même si le coffre
+  // change pendant l'opération.
+  source: string
   favorite: boolean
 }
 
@@ -25,5 +28,5 @@ export async function setFavoriteFor(
     throw new Error(INVALID_FAVORITE)
   }
   await deps.write(image.source, favorite)
-  return { id: image.id, favorite }
+  return { id: image.id, source: image.source, favorite }
 }

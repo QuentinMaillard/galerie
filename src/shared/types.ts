@@ -1,5 +1,38 @@
-export interface Settings {
-  sourceFolder: string | null
+// Le dossier est l'identité d'un coffre ; le nom n'est qu'une étiquette.
+export interface Vault {
+  path: string
+  name: string
+}
+
+export interface VaultSetup {
+  vaults: Vault[]
+  // Dernier coffre ouvert, même s'il est introuvable au lancement.
+  lastVaultPath: string | null
+}
+
+export interface ChooseVaultResult {
+  cancelled: boolean
+  path: string | null
+  // Nom proposé, déjà prérempli dans le formulaire de création.
+  name: string
+}
+
+export interface OpenVaultResult {
+  vault: Vault
+  vaults: Vault[]
+  images: ImageEntry[]
+  // Vrai quand le dossier du coffre a disparu : aucune galerie n'est ouverte.
+  missing: boolean
+}
+
+export interface VaultAvailability {
+  path: string
+  missing: boolean
+}
+
+export interface LibraryReload {
+  folder: string
+  images: ImageEntry[]
 }
 
 export interface ImageMetadata {
@@ -44,12 +77,6 @@ export interface ImageEntry {
   addedAt: number
 }
 
-export interface ChooseResult {
-  cancelled: boolean
-  folder: string | null
-  images: ImageEntry[]
-}
-
 // Catalogue des métadonnées de toute la collection, clé = identifiant d'œuvre.
 // C'est un cache : le fichier reste la source de vérité.
 export type ImageCatalog = Record<string, ImageMetadata>
@@ -84,27 +111,43 @@ export interface MetadataWriteResult {
 }
 
 export interface RendererApi {
-  getSettings(): Promise<Settings>
-  chooseFolder(): Promise<ChooseResult>
-  listImages(): Promise<ImageEntry[]>
-  listMetadata(): Promise<ImageCatalog>
-  readMetadata(id: string): Promise<ImageMetadata>
-  backfillMetadata(id: string): Promise<ImageMetadata>
-  writeMetadata(id: string, changes: MetadataChanges): Promise<MetadataWriteResult>
-  getVocabulary(): Promise<Vocabulary>
-  listFavorites(): Promise<string[]>
-  setFavorite(id: string, favorite: boolean): Promise<void>
+  getVaults(): Promise<VaultSetup>
+  chooseVaultFolder(): Promise<ChooseVaultResult>
+  openVault(path: string, name?: string): Promise<OpenVaultResult>
+  renameVault(path: string, name: string): Promise<Vault[]>
+  removeVault(path: string): Promise<Vault[]>
+  // Résout avec le message d'erreur du système, ou null si le dossier s'est
+  // ouvert. Le renderer ne peut pas ouvrir le Finder lui-même.
+  revealVault(path: string): Promise<string | null>
+  listMetadata(vaultPath: string): Promise<ImageCatalog>
+  readMetadata(vaultPath: string, id: string): Promise<ImageMetadata>
+  backfillMetadata(vaultPath: string, id: string): Promise<ImageMetadata>
+  writeMetadata(
+    vaultPath: string,
+    id: string,
+    changes: MetadataChanges
+  ): Promise<MetadataWriteResult>
+  getVocabulary(vaultPath: string): Promise<Vocabulary>
+  listFavorites(vaultPath: string): Promise<string[]>
+  setFavorite(vaultPath: string, id: string, favorite: boolean): Promise<void>
   onCatalogUpdated(listener: (update: CatalogUpdate) => void): () => void
   onLibraryUpdated(listener: (update: LibraryUpdate) => void): () => void
+  onVaultUnavailable(listener: (update: VaultAvailability) => void): () => void
+  onLibraryReloaded(listener: (update: LibraryReload) => void): () => void
 }
 
 export const IPC = {
-  getSettings: 'settings:get',
-  chooseFolder: 'folder:choose',
-  listImages: 'images:list',
+  getVaults: 'vaults:get',
+  chooseVaultFolder: 'vault:choose',
+  openVault: 'vault:open',
+  renameVault: 'vault:rename',
+  removeVault: 'vault:remove',
+  revealVault: 'vault:reveal',
   listMetadata: 'metadata:list',
   catalogUpdated: 'catalog:updated',
   libraryUpdated: 'library:updated',
+  libraryReloaded: 'library:reloaded',
+  vaultUnavailable: 'vault:unavailable',
   readMetadata: 'metadata:read',
   backfillMetadata: 'metadata:backfill',
   writeMetadata: 'metadata:write',

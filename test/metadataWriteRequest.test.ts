@@ -116,6 +116,7 @@ describe('writeMetadataFor', () => {
     )
 
     expect(written.id).toBe(knownId)
+    expect(written.source).toBe('/tmp/oeuvre.jpg')
     expect(written.metadata).toEqual({
       title: '',
       artist: '',

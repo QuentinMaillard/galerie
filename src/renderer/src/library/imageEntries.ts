@@ -1,4 +1,4 @@
-import type { ImageEntry } from '../../shared/types'
+import type { ImageEntry } from '../../../shared/types'
 
 // Une lecture de dimensions peut échouer sur un fichier momentanément
 // verrouillé : elle ne doit pas effacer un ratio déjà connu.

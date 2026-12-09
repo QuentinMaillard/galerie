@@ -8,6 +8,9 @@ export interface MetadataWriteDeps extends ImageRequestDeps {
 
 export interface MetadataWrite {
   id: string
+  // Chemin résolu avant l'écriture : il reste l'unique cible, même si le
+  // coffre change pendant que l'écriture est en vol.
+  source: string
   changes: MetadataChanges
   // État relu après écriture : le fichier reste la source de vérité.
   metadata: ImageMetadata
@@ -85,5 +88,5 @@ export async function writeMetadataFor(
   }
 
   const metadata = await deps.write(image.source, fields)
-  return { id: image.id, changes: fields, metadata }
+  return { id: image.id, source: image.source, changes: fields, metadata }
 }

@@ -65,6 +65,7 @@
     aria-label={favorite
       ? `Retirer ${image.name} des favoris`
       : `Ajouter ${image.name} aux favoris`}
+    title={favorite ? `Retirer ${image.name} des favoris` : `Ajouter ${image.name} aux favoris`}
     onclick={() => onfavoritetoggle(image.id)}
   >
     <Heart size={14} filled={favorite} />

@@ -514,4 +514,36 @@ describe('LibraryIndex', () => {
     expect(dates.get('/art/a.jpg')).toBe(123)
     expect(index.metadataMap(folder).size).toBe(0)
   })
+
+  it('rend les dimensions d’un fichier inchangé et les oublie s’il change', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { width: 800, height: 600 })])
+    const dimensions = index.dimensionsLookup(folder)
+
+    expect(dimensions('/art/a.jpg', 1000, 1_800_000_000_000)).toEqual({
+      width: 800,
+      height: 600
+    })
+    expect(dimensions('/art/a.jpg', 1001, 1_800_000_000_000)).toBeUndefined()
+    expect(dimensions('/art/b.jpg', 1000, 1_800_000_000_000)).toBeUndefined()
+
+    // Les dimensions traversent un rechargement : un coffre rouvert après
+    // redémarrage évite aussi le décodage.
+    expect(
+      new LibraryIndex(file).dimensionsLookup(folder)(
+        '/art/a.jpg',
+        1000,
+        1_800_000_000_000
+      )
+    ).toEqual({ width: 800, height: 600 })
+  })
+
+  it('ne réutilise pas des dimensions nulles laissées par une lecture en échec', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { width: 0, height: 0 })])
+
+    expect(
+      index.dimensionsLookup(folder)('/art/a.jpg', 1000, 1_800_000_000_000)
+    ).toBeUndefined()
+  })
 })

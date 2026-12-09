@@ -38,7 +38,9 @@ mouvement, **afin de** compléter le fichier sans recherche manuelle.
   sans fenêtre ni assistant ; ignorer une proposition ne laisse aucune trace
   dans le fichier.
 - Hors périmètre : notation automatique, déduplication, création de tags sans
-  validation, envoi d'images en lot sans confirmation.
+  validation, envoi d'images en lot sans confirmation, et les suggestions
+  déterministes issues des noms de dossiers, qui appartiennent à
+  [[F23 — Les dossiers sont des lieux]].
 
 **Critère observable.** Sans clé API, aucune requête ne part. Avec une clé, sur
 une œuvre sans artiste, l'app propose un nom ; je l'accepte : le champ et le nom

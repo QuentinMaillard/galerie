@@ -47,6 +47,7 @@
   } from './motion'
 
   let {
+    vaultPath,
     images,
     index,
     favorites,
@@ -60,6 +61,7 @@
     onidentitychange,
     oncurrentchange
   }: {
+    vaultPath: string
     images: ImageEntry[]
     index: number
     favorites: ReadonlySet<string>
@@ -524,7 +526,7 @@
     metadata = null
     try {
       const result = await loadCurrentMetadata(
-        window.api.readMetadata,
+        (imageId) => window.api.readMetadata(vaultPath, imageId),
         id,
         () => request !== metadataRequest
       )
@@ -590,7 +592,7 @@
       return
     }
     try {
-      vocabulary = await window.api.getVocabulary()
+      vocabulary = await window.api.getVocabulary(vaultPath)
       vocabularyLoaded = true
     } catch (error) {
       console.error('Autocomplétion indisponible', error)
@@ -601,7 +603,7 @@
   // champ garde sa saisie et affiche son bouton de réessai. Tous les champs
   // passent par ici, pour qu'aucun n'oublie renommage ni vocabulaire.
   async function applyWrite(id: string, changes: MetadataChanges): Promise<void> {
-    const result = await window.api.writeMetadata(id, changes)
+    const result = await window.api.writeMetadata(vaultPath, id, changes)
     if (image?.id === id && imageMetadata) {
       metadata = { id: result.id, data: result.metadata }
     }
@@ -867,7 +869,7 @@
     if (!id || panelOpen || catalog.has(id)) {
       return
     }
-    void window.api.backfillMetadata(id).catch((error) => {
+    void window.api.backfillMetadata(vaultPath, id).catch((error) => {
       console.error(`Métadonnées non complétées : ${id}`, error)
     })
   })
@@ -1194,6 +1196,9 @@
               aria-label={favorite
                 ? 'Retirer cette œuvre des favoris'
                 : 'Ajouter cette œuvre aux favoris'}
+              title={favorite
+                ? 'Retirer cette œuvre des favoris'
+                : 'Ajouter cette œuvre aux favoris'}
               onclick={toggleFavorite}
             >
               <Heart size={16} filled={favorite} />
@@ -1232,6 +1237,7 @@
       class="control close"
       type="button"
       aria-label="Quitter le plein écran"
+      title="Quitter le plein écran"
       onpointerenter={holdInterface}
       onpointerleave={releaseInterface}
       onclick={requestClose}
@@ -1246,6 +1252,7 @@
       class="control info-toggle"
       type="button"
       aria-label={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
+      title={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
       aria-expanded={panelOpen}
       aria-controls="viewer-info-panel"
       onpointerenter={holdInterface}
@@ -1263,6 +1270,7 @@
           class="control"
           type="button"
           aria-label="Œuvre précédente"
+          title="Œuvre précédente"
           onpointerenter={holdInterface}
           onpointerleave={releaseInterface}
           onclick={() => move(-1)}
@@ -1287,6 +1295,7 @@
           class="control"
           type="button"
           aria-label="Œuvre suivante"
+          title="Œuvre suivante"
           onpointerenter={holdInterface}
           onpointerleave={releaseInterface}
           onclick={() => move(1)}

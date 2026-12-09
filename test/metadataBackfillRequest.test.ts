@@ -51,6 +51,7 @@ describe('backfillMetadataFor', () => {
 
     await expect(backfillMetadataFor(knownId, spies)).resolves.toMatchObject({
       id: knownId,
+      source: '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg',
       metadata: {
         title: 'Impression Sunrise',
         artist: 'Claude Monet',

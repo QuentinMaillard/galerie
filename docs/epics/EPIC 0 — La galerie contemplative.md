@@ -17,11 +17,12 @@ plus tard ce qu'on avait découvert.
 - L'œuvre décrite : favori, édition des champs, convention de nom de fichier,
   étiquettes du système.
 - L'œuvre retrouvée : index des dates, timeline, surveillance du dossier.
-- La collection tenue : tri, filtres, recherche, réglages, raccourcis clavier.
+- La collection tenue : tri, filtres (dont le filtre par dossier), recherche,
+  réglages, raccourcis clavier.
 
 Ce que l'epic exclut : les modes multiples (EPIC 1), l'extension web (EPIC 2),
-et tout ce qui vient après F12 — enrichissement automatique, animations, champs
-nouveaux. Ils ajoutent un écran ou une couche avant l'œuvre.
+et tout ce qui ajoute un écran ou une couche avant l'œuvre — enrichissement
+automatique, animations, champs nouveaux.
 
 L'epic est abouti quand une collection peut être lue, décrite, parcourue et
 retrouvée sans quitter la galerie, et qu'aucun de ces gestes ne demande de

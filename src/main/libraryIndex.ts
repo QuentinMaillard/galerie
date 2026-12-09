@@ -9,6 +9,10 @@ export interface IndexedFile {
   size: number
   mtimeMs: number
   birthtimeMs: number
+  // Dimensions lues au dernier scan. Elles évitent de redécoder l'image
+  // lorsqu'on revient sur un coffre chaud.
+  width?: number
+  height?: number
 }
 
 export interface StoredEntry {
@@ -18,6 +22,9 @@ export interface StoredEntry {
   size: number
   mtimeMs: number
   addedAt: number
+  // Absentes des index écrits avant F18 ; le prochain scan les comble.
+  width?: number
+  height?: number
   // Absente tant que le warmup n'a pas lu l'œuvre, ou périmée après une
   // modification du fichier.
   metadata?: ImageMetadata
@@ -69,6 +76,10 @@ function isEntry(value: unknown): value is StoredEntry {
   return (
     (value.id === undefined || typeof value.id === 'string') &&
     (value.backfilled === undefined || typeof value.backfilled === 'boolean') &&
+    (value.width === undefined ||
+      (typeof value.width === 'number' && Number.isFinite(value.width))) &&
+    (value.height === undefined ||
+      (typeof value.height === 'number' && Number.isFinite(value.height))) &&
     typeof value.path === 'string' &&
     typeof value.size === 'number' &&
     typeof value.mtimeMs === 'number' &&
@@ -222,6 +233,10 @@ export class LibraryIndex {
         addedAt:
           dates.get(file.path) ?? addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
       }
+      if (file.width !== undefined && file.height !== undefined) {
+        entry.width = file.width
+        entry.height = file.height
+      }
       const metadata = preserved.get(file.path)
       if (metadata) {
         entry.metadata = metadata
@@ -254,6 +269,35 @@ export class LibraryIndex {
   // entrées restent la propriété de l'index.
   entries(folder: string): StoredEntry[] {
     return [...(this.data.folders[folder] ?? [])]
+  }
+
+  // Un scan consulte les dimensions de chaque fichier : la table est construite
+  // une fois pour le dossier, pas une fois par image.
+  dimensionsLookup(
+    folder: string
+  ): (
+    path: string,
+    size: number,
+    mtimeMs: number
+  ) => { width: number; height: number } | undefined {
+    const entries = new Map(
+      (this.data.folders[folder] ?? []).map((entry) => [entry.path, entry])
+    )
+    return (path, size, mtimeMs) => {
+      const entry = entries.get(path)
+      if (
+        !entry ||
+        entry.width === undefined ||
+        entry.height === undefined ||
+        // Une lecture en échec a laissé 0×0 : elle doit être retentée.
+        entry.width <= 0 ||
+        entry.height <= 0 ||
+        fingerprint(entry.size, entry.mtimeMs) !== fingerprint(size, mtimeMs)
+      ) {
+        return undefined
+      }
+      return { width: entry.width, height: entry.height }
+    }
   }
 
   // Clé = identifiant d'œuvre : c'est la seule identité que connaît le
@@ -346,6 +390,10 @@ export class LibraryIndex {
       existing.id = file.id
       existing.size = file.size
       existing.mtimeMs = Math.round(file.mtimeMs)
+      if (file.width !== undefined && file.height !== undefined) {
+        existing.width = file.width
+        existing.height = file.height
+      }
       existing.metadata = metadata
       if (markBackfilled) {
         existing.backfilled = true
@@ -360,6 +408,10 @@ export class LibraryIndex {
       mtimeMs: Math.round(file.mtimeMs),
       addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, Date.now()),
       metadata
+    }
+    if (file.width !== undefined && file.height !== undefined) {
+      entry.width = file.width
+      entry.height = file.height
     }
     if (markBackfilled) {
       entry.backfilled = true
@@ -383,6 +435,10 @@ export class LibraryIndex {
     entry.id = file.id
     entry.size = file.size
     entry.mtimeMs = Math.round(file.mtimeMs)
+    if (file.width !== undefined && file.height !== undefined) {
+      entry.width = file.width
+      entry.height = file.height
+    }
     if (favorite !== undefined && entry.metadata) {
       entry.metadata = { ...entry.metadata, favorite }
     }
@@ -430,6 +486,10 @@ export class LibraryIndex {
       existing.id = file.id
       existing.size = file.size
       existing.mtimeMs = Math.round(file.mtimeMs)
+      if (file.width !== undefined && file.height !== undefined) {
+        existing.width = file.width
+        existing.height = file.height
+      }
       if (metadata) {
         existing.metadata = metadata
         // Une lecture de repli ne doit pas rétrograder un backfill déjà réussi.
@@ -446,6 +506,10 @@ export class LibraryIndex {
       size: file.size,
       mtimeMs: Math.round(file.mtimeMs),
       addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
+    }
+    if (file.width !== undefined && file.height !== undefined) {
+      entry.width = file.width
+      entry.height = file.height
     }
     if (metadata) {
       entry.metadata = metadata

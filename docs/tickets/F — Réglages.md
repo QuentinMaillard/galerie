@@ -20,6 +20,8 @@ l'app doit me ressembler sans me demander de l'administrer.
 que l'app me ressemble sans me demander de l'administrer.**
 
 **Particularités.**
+- Les réglages s'appliquent au coffre ouvert ([[Feature - pouvoir créer des vaults à la obsidian qui pointent vers des dossiers particuliers|F18 — Coffres à la Obsidian]]) ;
+  la gestion des coffres vit dans la barre du haut, pas ici.
 - Diapo : durée par défaut du diaporama, ordre
   aléatoire oui/non, reconstruction du cache.
 - Pouvoir changer la taille des images dans la grille et la timeline

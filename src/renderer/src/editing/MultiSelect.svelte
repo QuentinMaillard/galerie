@@ -148,6 +148,7 @@
             class="remove"
             {disabled}
             aria-label={`Retirer ${value}`}
+            title={`Retirer ${value}`}
             onclick={() => remove(value)}
           >
             ×

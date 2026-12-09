@@ -108,6 +108,22 @@ describe('scanImages', () => {
     }
   })
 
+  it('utilise les dimensions en cache sans décoder le fichier', async () => {
+    const collection = await mkdtemp(join(tmpdir(), 'galerie-dimensions-'))
+    try {
+      await writeFile(join(collection, 'illisible.jpg'), 'pas une image')
+      const cachedDimensions = vi.fn(() => ({ width: 42, height: 24 }))
+
+      const entries = await scanImages(collection, cachedDimensions)
+
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({ width: 42, height: 24 })
+      expect(cachedDimensions).toHaveBeenCalledOnce()
+    } finally {
+      await rm(collection, { recursive: true, force: true })
+    }
+  })
+
   it('conserve la date de première détection après un déplacement entre sous-dossiers', async () => {
     const collection = await mkdtemp(join(tmpdir(), 'galerie-move-'))
     try {

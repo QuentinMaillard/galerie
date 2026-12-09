@@ -8,9 +8,11 @@
   import Heart from './Heart.svelte'
   import ViewerTransition from './ViewerTransition.svelte'
   import { prefersReducedMotion } from './motion'
+  import { screen } from './screenTransition'
   import { displayedRectOf, rectOfElement, resolveExitTarget } from './viewer/transition'
   import type { Rect } from './viewer/transition'
   import LibraryBar from './LibraryBar.svelte'
+  import VaultMenu from './VaultMenu.svelte'
   import ActiveChips from './ActiveChips.svelte'
   import { buildTimeline } from './timeline/grouping'
   import { bulkChanges } from './library/bulkEdit'
@@ -28,12 +30,29 @@
   import type {
     ImageEntry,
     ImageMetadata,
+    LibraryReload,
     LibraryUpdate,
-    MetadataWriteResult
+    MetadataWriteResult,
+    Vault,
+    VaultAvailability
   } from '../../shared/types'
 
   let loading = $state(true)
-  let sourceFolder = $state<string | null>(null)
+  let vaults = $state<Vault[]>([])
+  let vault = $state<Vault | null>(null)
+  // Chemin du coffre dont le dossier a disparu au lancement : l'accueil le
+  // signale et propose de réessayer.
+  let missingVaultPath = $state<string | null>(null)
+  // Dossier du coffre ouvert devenu inaccessible pendant la contemplation.
+  let vaultMissing = $state(false)
+  let pendingVault = $state<{ path: string; name: string } | null>(null)
+  let vaultBusy = $state(false)
+  // Le titre du coffre se corrige sur place : même geste qu'une étiquette,
+  // sans fenêtre ni détour par le panneau des coffres.
+  let renamingVaultTitle = $state(false)
+  let vaultTitleDraft = $state('')
+  let vaultTitleInput = $state<HTMLInputElement | null>(null)
+  const sourceFolder = $derived(vault?.path ?? null)
   let images = $state<ImageEntry[]>([])
   let metadata = $state(new SvelteMap<string, ImageMetadata>())
   let view = $state<'grid' | 'timeline'>('grid')
@@ -79,17 +98,25 @@
   // l'état courant ni afficher une erreur fantôme.
   const intents = new Map<string, number>()
   const pending = new Set<string>()
-  const writer = new FavoriteWriter(
-    (id, favorite) => window.api.setFavorite(id, favorite),
-    (id, favorite) => {
-      rememberPersisted(id, favorite)
-      // Une écriture réussie efface la mention d'échec qui concernait la même
-      // œuvre, même si le réessai a été déclenché autrement que par le clic.
-      if (writeFailure?.id === id) {
-        dismissFailure()
+  // Chaque coffre a son écrivain : une bascule lancée avant un changement de
+  // coffre ne peut pas atteindre un fichier homonyme du nouveau coffre.
+  function createWriter(vaultPath: string): FavoriteWriter {
+    return new FavoriteWriter(
+      (id, favorite) => window.api.setFavorite(vaultPath, id, favorite),
+      (id, favorite) => {
+        if (sourceFolder !== vaultPath) {
+          return
+        }
+        rememberPersisted(id, favorite)
+        // Une écriture réussie efface la mention d'échec qui concernait la même
+        // œuvre, même si le réessai a été déclenché autrement que par le clic.
+        if (writeFailure?.id === id) {
+          dismissFailure()
+        }
       }
-    }
-  )
+    )
+  }
+  let writer = createWriter('')
   // Élément qui a ouvert la visionneuse : la vue devient inerte, donc le focus
   // ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
   let trigger: HTMLElement | null = null
@@ -141,7 +168,7 @@
   const timeline = $derived(buildTimeline(timelineFiltered))
   const selectionActive = $derived(query.trim() !== '' || hasActiveFilters(filters))
   const emptyLabel = $derived(
-    selectionActive ? 'Aucune œuvre' : 'Aucune image trouvée dans ce dossier.'
+    selectionActive ? 'Aucune œuvre' : 'Aucune œuvre dans ce coffre'
   )
   // Les puces sont l'état actif visible ; chacune se referme d'un geste. Le
   // cœur de la barre tient déjà lieu de puce pour les favoris : pas de doublon.
@@ -259,12 +286,21 @@
       await persistFavorite(id, action.favorite)
       return
     }
-    const current = await window.api.readMetadata(id)
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      return
+    }
+    const current = await window.api.readMetadata(vaultPath, id)
     const changes = bulkChanges(current, action)
     if (!changes) {
       return
     }
-    const result = await window.api.writeMetadata(id, changes)
+    const result = await window.api.writeMetadata(vaultPath, id, changes)
+    // Une réponse de l'ancien coffre ne doit pas toucher la collection qui
+    // l'a remplacé, même si l'identifiant relatif s'y retrouve.
+    if (sourceFolder !== vaultPath) {
+      return
+    }
     if (result.renameError) {
       bulkRenameNotices = [...bulkRenameNotices, result.renameError]
     }
@@ -473,6 +509,9 @@
     selectedTags.clear()
     favoritesOnly = false
     randomRanks = null
+    // Changer de coffre ramène toujours à la grille, jamais à la timeline de
+    // l'ancien dossier.
+    view = 'grid'
     clearSelection()
     clearBulkFailure()
   }
@@ -509,7 +548,14 @@
   }
 
   async function loadMetadata(): Promise<void> {
-    const catalog = await window.api.listMetadata()
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      return
+    }
+    const catalog = await window.api.listMetadata(vaultPath)
+    if (sourceFolder !== vaultPath) {
+      return
+    }
     metadata.clear()
     for (const [id, entry] of Object.entries(catalog)) {
       metadata.set(id, entry)
@@ -548,6 +594,10 @@
   // seule la dernière intention fait foi. Le même chemin sert au clic isolé et
   // à la bascule de masse, pour que les deux se protègent mutuellement.
   async function persistFavorite(id: string, favorite: boolean): Promise<void> {
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      return
+    }
     const token = (intents.get(id) ?? 0) + 1
     intents.set(id, token)
     pending.add(id)
@@ -558,11 +608,11 @@
 
     try {
       await writer.set(id, favorite)
-      if (intents.get(id) === token) {
+      if (sourceFolder === vaultPath && intents.get(id) === token) {
         pending.delete(id)
       }
     } catch (cause) {
-      if (intents.get(id) !== token) {
+      if (sourceFolder !== vaultPath || intents.get(id) !== token) {
         return
       }
       pending.delete(id)
@@ -771,7 +821,14 @@
   }
 
   async function loadFavorites(): Promise<void> {
-    const ids = await window.api.listFavorites()
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      return
+    }
+    const ids = await window.api.listFavorites(vaultPath)
+    if (sourceFolder !== vaultPath) {
+      return
+    }
     favorites.clear()
     persisted.clear()
     for (const id of ids) {
@@ -793,35 +850,83 @@
     }
   }
 
+  async function openVaultPath(path: string, name?: string): Promise<boolean> {
+    if (vaultBusy) {
+      return false
+    }
+    vaultBusy = true
+    try {
+      const result = await window.api.openVault(path, name)
+      vaults = result.vaults
+      pendingVault = null
+
+      if (result.missing) {
+        // Au lancement, l'accueil porte la mention ; en cours d'utilisation, la
+        // galerie ouverte ne bascule pas d'autorité vers un dossier absent.
+        if (vault) {
+          error = `Dossier introuvable : ${path}`
+        } else {
+          missingVaultPath = path
+        }
+        return false
+      }
+
+      error = null
+      dismissFailure()
+      resetLibrary()
+      // Une visionneuse ouverte appartenait à l'ancien coffre : elle se ferme
+      // sans transition, la galerie entière étant remplacée.
+      transition = null
+      ++transitionToken
+      viewerIndex = null
+      viewerImages = []
+      // Les écritures en vol appartiennent au coffre précédent : leurs ids
+      // relatifs pourraient désigner une autre œuvre dans le nouveau.
+      pending.clear()
+      intents.clear()
+      persisted.clear()
+      writer = createWriter(result.vault.path)
+      vault = result.vault
+      missingVaultPath = null
+      vaultMissing = false
+      images = result.images
+      window.scrollTo({ top: 0 })
+
+      try {
+        await loadMetadata()
+      } catch (cause) {
+        // Catalogue indisponible : la grille reste utilisable, le préchauffage
+        // le remplira par événements.
+        console.error('Catalogue illisible', cause)
+      }
+      try {
+        await loadFavorites()
+        syncFavoritesFromCatalog()
+      } catch (cause) {
+        // Cache indisponible : les cœurs manqueront au démarrage, mais les
+        // fichiers restent lisibles et la lecture du panneau les corrigera.
+        console.error('Favoris illisibles', cause)
+      }
+      return true
+    } catch (cause) {
+      console.error('Ouverture du coffre impossible', cause)
+      error = 'Impossible de lire ce dossier. Vérifiez ses permissions.'
+      return false
+    } finally {
+      vaultBusy = false
+    }
+  }
+
   async function initialize(): Promise<void> {
     try {
-      const settings = await window.api.getSettings()
-      sourceFolder = settings.sourceFolder
-      if (sourceFolder) {
-        images = await window.api.listImages()
-        try {
-          await loadMetadata()
-        } catch (cause) {
-          // Catalogue indisponible : la grille reste utilisable, le préchauffage
-          // le remplira par événements.
-          console.error('Catalogue illisible', cause)
-        }
-        try {
-          await loadFavorites()
-          syncFavoritesFromCatalog()
-        } catch (cause) {
-          // Cache indisponible : les cœurs manqueront au démarrage, mais les
-          // fichiers restent lisibles et la lecture du panneau les corrigera.
-          console.error('Favoris illisibles', cause)
-        }
+      const setup = await window.api.getVaults()
+      vaults = setup.vaults
+      if (setup.lastVaultPath) {
+        await openVaultPath(setup.lastVaultPath)
       }
     } catch (cause) {
       console.error('Chargement initial impossible', cause)
-      // Sans dossier exploitable, on revient à l'accueil : c'est le seul
-      // chemin vers le sélecteur de dossier.
-      sourceFolder = null
-      images = []
-      error = 'Impossible de lire le dossier des œuvres.'
+      error = 'Impossible de lire la liste des coffres.'
     } finally {
       // Sans cela, une erreur laisserait l'écran « Chargement… » pour toujours.
       loading = false
@@ -844,76 +949,293 @@
       }
     })
     const unsubscribeLibrary = window.api.onLibraryUpdated(applyLibraryUpdate)
+    const unsubscribeAvailability = window.api.onVaultUnavailable(
+      (update: VaultAvailability) => {
+        if (update.path === sourceFolder) {
+          vaultMissing = update.missing
+        }
+      }
+    )
+    const unsubscribeReloaded = window.api.onLibraryReloaded((update: LibraryReload) => {
+      if (update.folder !== sourceFolder) {
+        return
+      }
+      images = update.images
+      vaultMissing = false
+      // Le dossier est revenu : la bannière d'absence n'a plus de raison
+      // d'occuper l'écran.
+      if (error === `Dossier introuvable : ${update.folder}`) {
+        error = null
+      }
+      void (async () => {
+        try {
+          await loadMetadata()
+          await loadFavorites()
+          syncFavoritesFromCatalog()
+        } catch (cause) {
+          console.error('Coffre rouvert, caches illisibles', cause)
+        }
+      })()
+    })
     window.addEventListener('keydown', onWindowKeydown)
     void initialize()
     return () => {
       unsubscribeCatalog()
       unsubscribeLibrary()
+      unsubscribeAvailability()
+      unsubscribeReloaded()
       window.removeEventListener('keydown', onWindowKeydown)
     }
   })
 
-  async function chooseFolder(): Promise<void> {
+  async function chooseVaultFolder(): Promise<void> {
     try {
-      const result = await window.api.chooseFolder()
-      if (result.cancelled) {
+      const result = await window.api.chooseVaultFolder()
+      if (result.cancelled || !result.path) {
         return
       }
       error = null
-      dismissFailure()
-      resetLibrary()
-      sourceFolder = result.folder
-      images = result.images
-      try {
-        await loadMetadata()
-      } catch (cause) {
-        console.error('Catalogue illisible', cause)
+      // Un dossier déjà connu s'ouvre tel quel : son étiquette existante ne
+      // doit pas être écrasée par le nom par défaut du sélecteur.
+      const known = vaults.find((candidate) => candidate.path === result.path)
+      if (known) {
+        if (known.path !== sourceFolder || vaultMissing) {
+          await openVaultPath(known.path)
+        }
+        return
       }
-      try {
-        await loadFavorites()
-        syncFavoritesFromCatalog()
-      } catch (cause) {
-        console.error('Favoris illisibles', cause)
-      }
+      pendingVault = { path: result.path, name: result.name }
     } catch (cause) {
       console.error('Choix du dossier impossible', cause)
       error = 'Impossible de lire ce dossier. Vérifiez ses permissions.'
     }
   }
+
+  async function confirmVault(name: string): Promise<void> {
+    if (pendingVault) {
+      await openVaultPath(pendingVault.path, name)
+    }
+  }
+
+  function cancelVault(): void {
+    pendingVault = null
+  }
+
+  async function selectVault(path: string): Promise<void> {
+    if (path === sourceFolder) {
+      return
+    }
+    await openVaultPath(path)
+  }
+
+  async function retryVault(path: string): Promise<void> {
+    await openVaultPath(path)
+  }
+
+  async function renameVault(path: string, name: string): Promise<void> {
+    try {
+      vaults = await window.api.renameVault(path, name)
+      if (vault?.path === path) {
+        vault = vaults.find((candidate) => candidate.path === path) ?? vault
+      }
+    } catch (cause) {
+      console.error('Renommage du coffre impossible', cause)
+      error = 'Impossible de renommer ce coffre.'
+    }
+  }
+
+  async function startVaultTitleRename(): Promise<void> {
+    if (!vault) {
+      return
+    }
+    vaultTitleDraft = vault.name
+    renamingVaultTitle = true
+    await tick()
+    vaultTitleInput?.focus()
+    vaultTitleInput?.select()
+  }
+
+  function commitVaultTitle(): void {
+    if (!renamingVaultTitle || !vault) {
+      return
+    }
+    renamingVaultTitle = false
+    void renameVault(vault.path, vaultTitleDraft)
+  }
+
+  function cancelVaultTitle(): void {
+    renamingVaultTitle = false
+  }
+
+  async function removeVault(path: string): Promise<void> {
+    const wasCurrent = sourceFolder === path
+    try {
+      vaults = await window.api.removeVault(path)
+      if (!wasCurrent) {
+        return
+      }
+      // Retirer le coffre ouvert ramène l'accueil des coffres ; les fichiers
+      // restent intacts sur le disque.
+      transition = null
+      ++transitionToken
+      viewerIndex = null
+      viewerImages = []
+      vault = null
+      missingVaultPath = null
+      vaultMissing = false
+      images = []
+      metadata.clear()
+      favorites.clear()
+      persisted.clear()
+      pending.clear()
+      intents.clear()
+      resetLibrary()
+    } catch (cause) {
+      console.error('Retrait du coffre impossible', cause)
+      error = 'Impossible de retirer ce coffre.'
+    }
+  }
+
+  async function revealVault(): Promise<void> {
+    const path = sourceFolder
+    if (!path) {
+      return
+    }
+    try {
+      const failure = await window.api.revealVault(path)
+      if (failure) {
+        console.error(`Dossier non ouvert : ${path}`, failure)
+        error = 'Impossible d’ouvrir le dossier dans le gestionnaire de fichiers.'
+      }
+    } catch (cause) {
+      console.error('Ouverture du dossier impossible', cause)
+      error = 'Impossible d’ouvrir le dossier dans le gestionnaire de fichiers.'
+    }
+  }
+
+  const revealLabel = navigator.userAgent.includes('Windows')
+    ? 'Afficher le dossier dans l’Explorateur'
+    : 'Afficher le dossier dans le Finder'
 </script>
 
-{#if loading}
-  <div class="state">Chargement…</div>
-{:else if !sourceFolder}
-  <Welcome {chooseFolder} />
-  {#if error}
-    <p class="banner" role="alert">{error}</p>
-  {/if}
-{:else}
-  {#if error}
-    <p class="banner" role="alert">{error}</p>
-  {/if}
+<div class="stage">
+  {#if loading}
+    <div class="screen" in:screen out:screen>
+      <div class="state">Chargement…</div>
+    </div>
+  {:else if !vault}
+    <div class="screen" in:screen out:screen>
+      <Welcome
+        {vaults}
+        missingPath={missingVaultPath}
+        pending={pendingVault}
+        busy={vaultBusy}
+        onopen={(path) => void selectVault(path)}
+        onchoose={() => void chooseVaultFolder()}
+        onretry={(path) => void retryVault(path)}
+        onsubmit={(name) => void confirmVault(name)}
+        oncancel={cancelVault}
+      />
+      {#if error}
+        <p class="banner" role="alert">{error}</p>
+      {/if}
+    </div>
+  {:else}
+    {#key vault.path}
+      <div class="screen" in:screen out:screen>
+        {#if error}
+          <p class="banner" role="alert">{error}</p>
+        {/if}
   <!-- La vue reste montée pour conserver le défilement, mais elle est inerte
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
   <div class="library" inert={viewerIndex !== null}>
     <nav class="topbar" aria-label="Vues">
-      <button
-        type="button"
-        class:active={view === 'grid'}
-        aria-current={view === 'grid' ? 'page' : undefined}
-        onclick={() => (view = 'grid')}
-      >
-        Galerie
-      </button>
-      <button
-        type="button"
-        class:active={view === 'timeline'}
-        aria-current={view === 'timeline' ? 'page' : undefined}
-        onclick={() => (view = 'timeline')}
-      >
-        Timeline
-      </button>
+      {#if renamingVaultTitle}
+        <form
+          class="vault-title vault-title-form"
+          onsubmit={(event) => {
+            event.preventDefault()
+            commitVaultTitle()
+          }}
+        >
+          <input
+            bind:this={vaultTitleInput}
+            bind:value={vaultTitleDraft}
+            aria-label="Nom du coffre"
+            onblur={commitVaultTitle}
+            onkeydown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                cancelVaultTitle()
+              }
+            }}
+          />
+        </form>
+      {:else}
+        <button
+          type="button"
+          class="vault-title"
+          title="Renommer le coffre"
+          aria-label={`Renommer le coffre « ${vault.name} »`}
+          onclick={() => void startVaultTitleRename()}
+        >
+          <span class="vault-name">{vault.name}</span>
+          {#if vaultMissing}
+            <span class="vault-missing">Dossier introuvable</span>
+          {/if}
+        </button>
+      {/if}
+
+      <div class="controls">
+        <button
+          type="button"
+          class:active={view === 'grid'}
+          aria-current={view === 'grid' ? 'page' : undefined}
+          onclick={() => (view = 'grid')}
+        >
+          Galerie
+        </button>
+        <button
+          type="button"
+          class:active={view === 'timeline'}
+          aria-current={view === 'timeline' ? 'page' : undefined}
+          onclick={() => (view = 'timeline')}
+        >
+          Timeline
+        </button>
+        <VaultMenu
+          {vault}
+          {vaults}
+          missing={vaultMissing}
+          pending={pendingVault}
+          busy={vaultBusy}
+          onselect={(path) => void selectVault(path)}
+          onrename={(path, name) => void renameVault(path, name)}
+          onremove={(path) => void removeVault(path)}
+          onchoose={() => void chooseVaultFolder()}
+          onsubmit={(name) => void confirmVault(name)}
+          oncancel={cancelVault}
+        />
+        <button
+          type="button"
+          class="finder"
+          title={revealLabel}
+          aria-label={revealLabel}
+          disabled={vaultMissing}
+          onclick={() => void revealVault()}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M1.5 4.5h4.2l1 1h7.8v7.5h-13z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            />
+          </svg>
+        </button>
+      </div>
     </nav>
 
     <LibraryBar
@@ -965,6 +1287,9 @@
             class:favorite={bulkAllFavorites}
             aria-pressed={bulkAllFavorites}
             aria-label={bulkAllFavorites
+              ? 'Retirer les œuvres sélectionnées des favoris'
+              : 'Ajouter les œuvres sélectionnées aux favoris'}
+            title={bulkAllFavorites
               ? 'Retirer les œuvres sélectionnées des favoris'
               : 'Ajouter les œuvres sélectionnées aux favoris'}
             disabled={bulkBusy}
@@ -1111,6 +1436,7 @@
   </div>
   {#if viewerIndex !== null}
     <FullscreenViewer
+      vaultPath={vault.path}
       images={viewerImages}
       {favorites}
       catalog={metadata}
@@ -1135,7 +1461,10 @@
       onfinished={() => finishTransition(current)}
     />
   {/if}
-{/if}
+      </div>
+    {/key}
+  {/if}
+</div>
 
 {#if writeFailure}
   <button
@@ -1150,6 +1479,18 @@
 {/if}
 
 <style>
+  /* Les écrans se superposent le temps du fondu : la scène garde la hauteur du
+     plus grand, puis se resserre quand l'ancien sort. */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .screen {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
   .library {
     /* La barre d'action flotte au-dessus du papier : sa hauteur reste réservée
        pour qu'aucune œuvre ne passe dessous quand elle apparaît. */
@@ -1278,11 +1619,88 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    display: flex;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     gap: 18px;
+    align-items: center;
     padding: 14px 32px 6px;
     background: var(--paper);
+  }
+
+  .topbar .vault-title {
+    display: flex;
+    grid-column: 2;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+    max-width: 44vw;
+    padding: 0;
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
+  }
+
+  .topbar .vault-title:hover {
+    color: var(--ink);
+  }
+
+  .topbar .vault-title:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .vault-title-form {
+    align-items: center;
+    cursor: default;
+  }
+
+  .vault-title-form input {
+    width: min(44vw, 360px);
+    min-width: 0;
+    padding: 1px 4px;
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid rgb(58 54 48 / 28%);
+  }
+
+  .vault-title-form input:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .vault-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .vault-missing {
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .controls {
+    display: flex;
+    grid-column: 3;
+    gap: 18px;
+    align-items: center;
+    justify-self: end;
   }
 
   .topbar button {
@@ -1305,6 +1723,16 @@
   .topbar button:focus-visible {
     outline: 1px solid var(--ink);
     outline-offset: 2px;
+  }
+
+  .topbar .finder {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .topbar .finder:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 
   .banner {

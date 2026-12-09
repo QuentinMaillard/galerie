@@ -107,6 +107,7 @@
             class="remove"
             {disabled}
             aria-label={`Retirer le tag ${tag}`}
+            title={`Retirer le tag ${tag}`}
             onclick={() => remove(tag)}
           >
             ×
