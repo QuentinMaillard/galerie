@@ -80,6 +80,9 @@
 
   let stageEl: HTMLDivElement | undefined = $state()
   let viewerEl: HTMLDivElement | undefined = $state()
+  let infoButtonEl: HTMLButtonElement | undefined = $state()
+  // Élément qui a ouvert le panneau : le focus y retourne à la fermeture.
+  let panelOpener: HTMLElement | undefined
   let artworkEl: HTMLImageElement | undefined = $state()
   let panelInnerEl: HTMLElement | undefined = $state()
   let idleTimer: ReturnType<typeof setTimeout> | undefined
@@ -203,8 +206,11 @@
     editEpoch += 1
     renameNotice = null
     wake()
-    // Le panneau disparaît : le clavier revient à l'œuvre.
-    viewerEl?.focus()
+    // Le focus revient à celui qui a ouvert le panneau ; au clavier, c'est la
+    // visionneuse qui le portait déjà.
+    const opener = panelOpener ?? viewerEl
+    panelOpener = undefined
+    opener?.focus()
   }
 
   function noteToggle(id: string): void {
@@ -314,15 +320,22 @@
   // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
   // `transitionend` les corrige une fois la largeur posée. Le focus entre
   // dans le contenu défilant pour qu'un texte long se parcoure au clavier.
-  async function toggleInfo(): Promise<void> {
+  // L'ouvreur est transmis explicitement : le bouton le fournit, le clavier
+  // retombe sur la visionneuse.
+  async function toggleInfo(opener?: HTMLElement): Promise<void> {
     if (panelOpen) {
       closePanel()
       return
     }
     panelOpen = true
+    panelOpener = opener ?? viewerEl
     wake()
     await tick()
-    panelInnerEl?.focus()
+    // Deux clics rapides ou un clic suivi de `I` ont pu refermer le panneau
+    // entre-temps : ne pas focaliser un contenu déjà refermé.
+    if (panelOpen) {
+      panelInnerEl?.focus()
+    }
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -519,6 +532,7 @@
     </div>
 
     <aside
+      id="viewer-info-panel"
       class="panel"
       class:open={panelOpen}
       inert={!panelOpen}
@@ -654,6 +668,20 @@
       </svg>
     </button>
 
+    <button
+      bind:this={infoButtonEl}
+      class="control info-toggle"
+      type="button"
+      aria-label={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
+      aria-expanded={panelOpen}
+      aria-controls="viewer-info-panel"
+      onclick={() => void toggleInfo(infoButtonEl)}
+    >
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <path d="M10 5.5h.01M10 9.5v5.5" />
+      </svg>
+    </button>
+
     <div class="nav">
       <button
         class="control"
@@ -769,7 +797,7 @@
     height: 100%;
     flex-direction: column;
     gap: 14px;
-    padding: 64px 28px 32px;
+    padding: 120px 28px 32px;
     overflow-y: auto;
     overflow-x: hidden;
     /* Focus programmatique à l'ouverture : le panneau est déjà visible, un
@@ -930,6 +958,15 @@
   .close {
     position: absolute;
     top: 12px;
+    right: 14px;
+  }
+
+  /* Même colonne que `.close` : 12 px du haut + 46 px de bouton + 8 px d'écart.
+     Toute retouche de l'un demande de réaligner l'autre, et le `padding-top`
+     de `.panel-inner` qui dégage la pile. */
+  .info-toggle {
+    position: absolute;
+    top: 66px;
     right: 14px;
   }
 
