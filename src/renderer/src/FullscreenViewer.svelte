@@ -59,6 +59,9 @@
   let offsetY = $state(0)
   let dragging = $state(false)
   let idle = $state(false)
+  // Tant que le pointeur repose sur une commande, l'interface reste : sans
+  // mouvement, le minuteur d'inactivité l'effacerait sous le doigt.
+  let controlHovered = $state(false)
   // Bord survolé pour l'aperçu de navigation. La bande n'existe pas comme
   // élément : sa largeur est déduite de la position du pointeur.
   let hoverEdge = $state<NavigationEdge | null>(null)
@@ -400,12 +403,23 @@
     dragging = false
   }
 
-  // Le pointeur suffit : aucune bande transparente ne capte le geste, donc le
-  // zoom, le glissement et le double-clic restent intacts au bord de l'image.
+  // Une seule source : la bande de bord. Le survol d'un bouton n'est pas un
+  // second déclencheur ; la croix et le bouton d'informations, qui vivent dans
+  // la même marge, ne doivent pas faire surgir l'aperçu.
   function updateEdgeHover(event: PointerEvent): void {
-    wake()
     if (!previewAllowed || !viewerEl) {
       hoverEdge = null
+      wake()
+      return
+    }
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest('.control') &&
+      !target.closest('.edge')
+    ) {
+      hoverEdge = null
+      wake()
       return
     }
     const bounds = viewerEl.getBoundingClientRect()
@@ -415,13 +429,28 @@
       previousImage !== undefined,
       nextImage !== undefined
     )
+    wake()
+  }
+
+  function holdInterface(): void {
+    controlHovered = true
+    wake()
+  }
+
+  function releaseInterface(): void {
+    controlHovered = false
+    wake()
   }
 
   // Curseur et commandes s'effacent ensemble : en contemplation, l'interface
-  // ne doit pas exister.
+  // ne doit pas exister. Une commande ou la bande de bord survolée suspend
+  // l'effacement.
   function wake(): void {
     idle = false
     clearTimeout(idleTimer)
+    if (controlHovered || hoverEdge !== null) {
+      return
+    }
     idleTimer = setTimeout(() => {
       idle = true
     }, IDLE_DELAY_MS)
@@ -430,6 +459,15 @@
   $effect(() => {
     wake()
     return () => clearTimeout(idleTimer)
+  })
+
+  // Panneau ouvert ou image zoomée : l'aperçu disparaît et la bande ne retient
+  // plus l'interface. Le minuteur reprend son cours.
+  $effect(() => {
+    if (!previewAllowed && hoverEdge !== null) {
+      hoverEdge = null
+      wake()
+    }
   })
 
   $effect(() => {
@@ -546,15 +584,9 @@
   })
 </script>
 
-{#snippet neighborPreview(neighbour: ImageEntry, direction: NavigationEdge)}
-  {@const arrowPath =
-    direction === 'previous' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
+{#snippet neighborPreview(neighbour: ImageEntry)}
   <span class="preview" aria-hidden="true">
     <img src={neighbour.thumbUrl} alt="" draggable="false" />
-    <svg class="preview-arrow" viewBox="0 0 24 24">
-      <path class="preview-arrow-halo" d={arrowPath} />
-      <path class="preview-arrow-line" d={arrowPath} />
-    </svg>
   </span>
 {/snippet}
 
@@ -565,13 +597,15 @@
   class:panel-open={panelOpen}
   class:transitioning
   class:exiting
-  class:preview-enabled={previewAllowed}
   role="dialog"
   aria-modal="true"
   aria-label="Œuvre en plein écran"
   tabindex="-1"
   onpointermove={updateEdgeHover}
-  onpointerleave={() => (hoverEdge = null)}
+  onpointerleave={() => {
+    hoverEdge = null
+    releaseInterface()
+  }}
 >
   {#if image}
     <div
@@ -734,6 +768,8 @@
       class="control close"
       type="button"
       aria-label="Quitter le plein écran"
+      onpointerenter={holdInterface}
+      onpointerleave={releaseInterface}
       onclick={requestClose}
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -748,6 +784,8 @@
       aria-label={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
       aria-expanded={panelOpen}
       aria-controls="viewer-info-panel"
+      onpointerenter={holdInterface}
+      onpointerleave={releaseInterface}
       onclick={() => void toggleInfo(infoButtonEl)}
     >
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
@@ -761,6 +799,8 @@
           class="control"
           type="button"
           aria-label="Œuvre précédente"
+          onpointerenter={holdInterface}
+          onpointerleave={releaseInterface}
           onclick={() => move(-1)}
         >
           <svg
@@ -772,7 +812,7 @@
           >
             <path d="M15 5l-7 7 7 7" />
           </svg>
-          {@render neighborPreview(previousImage, 'previous')}
+          {@render neighborPreview(previousImage)}
         </button>
       </div>
     {/if}
@@ -783,6 +823,8 @@
           class="control"
           type="button"
           aria-label="Œuvre suivante"
+          onpointerenter={holdInterface}
+          onpointerleave={releaseInterface}
           onclick={() => move(1)}
         >
           <svg
@@ -794,7 +836,7 @@
           >
             <path d="M9 5l7 7-7 7" />
           </svg>
-          {@render neighborPreview(nextImage, 'next')}
+          {@render neighborPreview(nextImage)}
         </button>
       </div>
     {/if}
@@ -1133,49 +1175,60 @@
     position: relative;
     overflow: visible;
     transition:
-      opacity 200ms ease,
-      background-color 120ms ease;
+      opacity var(--dur-touch) var(--ease-leave),
+      background-color var(--dur-touch) var(--ease-leave);
   }
 
   .edge .glyph {
-    transition: opacity 120ms ease;
+    transition: opacity var(--dur-touch) var(--ease-leave);
   }
 
-  .edge.previewing .control,
-  .viewer.preview-enabled .edge:hover .control {
+  .edge.previewing .control {
     background: transparent;
     opacity: 1;
+    transition:
+      opacity var(--dur-touch) var(--ease-settle),
+      background-color var(--dur-touch) var(--ease-settle);
   }
 
-  .edge.previewing .glyph,
-  .viewer.preview-enabled .edge:hover .glyph {
+  .edge.previewing .glyph {
     opacity: 0;
+    transition: opacity var(--dur-touch) var(--ease-settle);
   }
 
-  /* L'aperçu s'ouvre vers l'intérieur de l'image, jamais hors de la fenêtre. */
+  /* L'aperçu se pose vers l'intérieur depuis le bord extérieur. Aucune flèche
+     dans la vignette : le glyphe du disque est la seule. */
   .preview {
     position: absolute;
     top: 50%;
     display: block;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 120ms ease;
+    transition:
+      opacity var(--dur-touch) var(--ease-leave),
+      transform var(--dur-touch) var(--ease-leave);
   }
 
   .edge.previous .preview {
     left: 0;
-    transform: translateY(-50%);
+    transform: translateY(-50%) scale(0.98);
+    transform-origin: left center;
   }
 
   .edge.next .preview {
     right: 0;
-    transform: translateY(-50%);
+    transform: translateY(-50%) scale(0.98);
+    transform-origin: right center;
   }
 
-  .edge.previewing .preview,
-  .viewer.preview-enabled .edge:hover .preview {
+  .edge.previewing .preview {
     opacity: 1;
     pointer-events: auto;
+    transform: translateY(-50%) scale(1);
+    /* Le constat juge l'apparition trop brutale : elle double la durée d'UI. */
+    transition:
+      opacity calc(var(--dur-ui) * 2) var(--ease-settle),
+      transform calc(var(--dur-ui) * 2) var(--ease-settle);
   }
 
   .preview img {
@@ -1184,31 +1237,8 @@
     height: auto;
     max-width: min(140px, 38vw);
     max-height: min(140px, 38vh);
+    border-radius: 4px;
     outline: 1px solid rgb(58 54 48 / 12%);
     outline-offset: -1px;
-  }
-
-  /* Un trait de papier doublé d'un halo sombre : lisible sur toute toile,
-     sans ombre ni bord épais. */
-  .preview-arrow {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 18px;
-    height: 18px;
-    transform: translate(-50%, -50%);
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .preview-arrow-halo {
-    stroke: rgb(58 54 48 / 45%);
-    stroke-width: 3;
-  }
-
-  .preview-arrow-line {
-    stroke: var(--paper);
-    stroke-width: 1.25;
   }
 </style>
