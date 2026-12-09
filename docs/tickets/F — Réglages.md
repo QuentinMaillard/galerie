@@ -25,6 +25,12 @@ que l'app me ressemble sans me demander de l'administrer.**
 - Diapo : durée par défaut du diaporama, ordre
   aléatoire oui/non, reconstruction du cache.
 - Pouvoir changer la taille des images dans la grille et la timeline
+- Le user doit pouvoir décrire sa structure de dossier : on se base sur les champs existants qu'il peut associer à des niveaux de dossier
+	- Il peut demander à changer toutes les metadata de ses fichiers en fonction de ce paramètres ; on lui présente un warning d'abord et l'action doit pouvoir être reversible (seulement juste après, on annule les modifs effectuées, on garde un state de l'état précédent le temps de la session, après ce sera definitif. On devrait ainsi éviter de la complexité et du stockage)
+	- Sans réglage de ce type, on garde le comportement par défaut de suggestion (dossier parent si pas de filtre dans la vue, dossier sur lequel on a effectué le filtre si filtre actif)
+- Le user doit pouvoir préciser la façon dont est nommé ses fichiers et l'associer à des champs existants afin d'avoir les mécaniques de suggestion
+	- Je veux qu'il puisse comme dit au dessus changer toutes les metadata en fonction de ça
+	- Avant, on affichait juste dans le champs les infos selon la structure que j'ai défini pour mes propres fichiers, sans persistance. Maintenant, ce comportement par défaut n'existe pas et ne peux être activé qu'avec le réglage
 - Affiche les raccourcis claviers (pas de modifs juste affichage)
 - Une seule colonne, pas de sections pliables, pas de sous-onglets.
 - Aucune autre option. Pas de thème, pas de raccourcis personnalisables, pas de

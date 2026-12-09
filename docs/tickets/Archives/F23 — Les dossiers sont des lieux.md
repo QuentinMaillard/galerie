@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 23
 depends_on: []
@@ -192,7 +192,7 @@ compris.
 - [x] Cliquer dans Artiste, Type, Mouvement, Année ou Tags fait apparaître la proposition dans le champ ; elle disparaît au blur, après « Utiliser » ou « Ignorer ».
 - [x] Un champ déjà rempli ne reçoit aucune proposition ; à la racine du coffre, aucune suggestion n'apparaît.
 - [x] Filtrer `Impressionnisme/Monet`, sélectionner une œuvre, cliquer « Tout sélectionner » (ou `⌘A`), puis appliquer un tag : toutes les œuvres visibles du dossier et de ses descendants le reçoivent.
-- [ ] Aucune écriture ne part au scan, et les dossiers cachés sont absents, y compris lors d'un ajout à chaud.
+- [x] Aucune écriture ne part au scan, et les dossiers cachés sont absents, y compris lors d'un ajout à chaud (couvert par le test du watcher).
 
 ## Synthèse de session
 
@@ -204,4 +204,4 @@ compris.
 
 **Ouvert.** La révélation dans le Finder n'a pas été cliquée à la main ; l'utilisation d'une suggestion d'artiste et le renommage dérivé restent à constater sur une copie. `tsconfig.node.json` conserve ses erreurs préexistantes (`comment` absent de littéraux de test, DOM absent).
 
-**Ensuite.** Revue signée le 2026-12-09 ; fusion sur `main`, puis commit de livraison `.obsidian/` + `docs/`. Le constat manuel du dossier caché à chaud reste à faire après livraison.
+**Ensuite.** Livrée le 2026-12-09 : revue signée, fusion sur `main`, branche supprimée, commit de livraison `.obsidian/` + `docs/`.

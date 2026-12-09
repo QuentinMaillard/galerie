@@ -28,7 +28,7 @@ des chantiers précis plutôt qu'une refonte diffuse.
 - On n'invente ni pattern ni dépendance ; on ne touche pas à l'architecture
   sans un ticket dédié.
 - Les tests sont jugés sur ce qu'ils prouvent du comportement, pas sur leur
-  nombre.
+  nombre. On doit être prêt, après la refacto du code, à faire une refacto des tests. Les tests ne sont refacto qu'une fois après le code refactorisé, évidemment (très important)
 
 **Critère observable.** Le document existe et il est relu : il liste des lots
 assez précis pour qu'un ticket de refacto s'ouvre sans nouvelle exploration.

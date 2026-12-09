@@ -23,6 +23,19 @@
             }
           },
           {
+            "id": "5662fca778086f3b",
+            "type": "leaf",
+            "state": {
+              "type": "bases",
+              "state": {
+                "file": "docs/tickets.base",
+                "viewName": "Tableau"
+              },
+              "icon": "lucide-kanban-square",
+              "title": "tickets"
+            }
+          },
+          {
             "id": "29c92f2bd7dfcf62",
             "type": "leaf",
             "state": {
@@ -34,8 +47,24 @@
               "icon": "lucide-kanban-square",
               "title": "tickets"
             }
+          },
+          {
+            "id": "384aa8c2239a18f2",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/tickets/F — Réglages.md",
+                "mode": "source",
+                "source": false,
+                "propertiesDisplay": null
+              },
+              "icon": "lucide-file",
+              "title": "F — Réglages"
+            }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -114,7 +143,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
+                "file": "docs/tickets.base",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -133,7 +162,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
+                "file": "docs/tickets.base",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -176,7 +205,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
+                "file": "docs/tickets.base",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -203,29 +232,44 @@
       "bases:Créer une nouvelle base": false
     }
   },
-  "active": "dd40529f87e0e76c",
+  "active": "5662fca778086f3b",
   "lastOpenFiles": [
-    "docs/tickets/F12 — Pouvoir afficher les raccourcis clavier.md",
-    "docs/tickets/Archives/F12 — Pouvoir afficher les raccourcis clavier.md",
-    "out/renderer/assets/index-D-bjlR8R.css",
-    "out/renderer/assets/index-BKxFO-8K.js",
-    "electron.vite.config.ts.1796834952440-3be60b21928228.mjs",
-    "out/renderer/assets/index-B-_TsSvZ.css",
-    "out/renderer/assets/index-DDI9zsGj.js",
-    "electron.vite.config.ts.1796833411229-15e1bb33cc653.mjs",
-    "out/renderer/assets/index-B6q9vtlh.css",
-    "out/renderer/assets/index-CbyNINA6.js",
-    "electron.vite.config.ts.1796833059498-b2a8dda514136.mjs",
-    "out/renderer/assets/index-BqQM4xvF.js",
-    "docs/tickets/Trouver une version plus haute qualité de l'image.md",
-    "docs/tickets/Les layout sont des onglets avec des vues.md",
-    "docs/tickets/Feature - Création automatique des champs.md",
+    "docs/tickets/Archives/F23 — Les dossiers sont des lieux.md",
+    "test/folders.test.ts",
+    "test/folderSuggestions.test.ts",
+    "src/renderer/src/library/folders.ts",
+    "src/renderer/src/library/folderSuggestions.ts",
+    "src/renderer/src/editing/suggestion.ts",
+    "src/renderer/src/editing/SuggestionHint.svelte",
+    "out/renderer/assets/index-BovlDcq_.js",
+    "electron.vite.config.ts.1796857122028-8ae73752ff5218.mjs",
+    "out/renderer/assets/index-zf_RJBaw.js",
+    "electron.vite.config.ts.1796857058172-59a1e1c4645e28.mjs",
+    "docs/tickets/REF1 - Refacto globale.md",
+    "docs/tickets/REF2 — Champs structurés en tags.md",
     "docs/tickets/F23 — Les dossiers sont des lieux.md",
-    "docs/tickets/F18 - pouvoir créer des vaults à la obsidian qui pointent vers des dossiers particuliers.md",
     "docs/tickets/F — Réglages.md",
+    "docs/tickets/Les layout sont des onglets avec des vues.md",
+    "docs/tickets/F15 - Nouveaux champs.md",
+    "docs/tickets/Archives/F18 - pouvoir créer des vaults à la obsidian qui pointent vers des dossiers particuliers.md",
+    "docs/tickets/Trouver une version plus haute qualité de l'image.md",
+    "docs/roadmap.md",
+    "oeuvres/Test/chinese posterssss/chinese christian poster 4.jpg",
+    "oeuvres/Test/chinese posterssss/chinese christian poster 3.jpg",
+    "oeuvres/Test/chinese posterssss/chinese christian poster 2.jpg",
+    "oeuvres/Test/chinese posters/chinese christian poster 4.jpg",
+    "oeuvres/Test/chinese posters/chinese christian poster 3.jpg",
+    "oeuvres/Test/chinese posters/chinese christian poster 2.jpg",
+    "oeuvres/chinese christian poster 2.jpg",
+    "oeuvres/Caspar_David_Friedrich_Zwei-Maenner-am-Meer_1817.jpg",
+    "oeuvres/Anders_Zorn_Castles-in-the-Air_1885.jpg",
+    "oeuvres/Test/sous/chinese christian poster 2.jpg",
+    "docs/tickets/Archives/F12 — Pouvoir afficher les raccourcis clavier.md",
+    "docs/tickets/pouvoir choisir son thème apparence.md",
+    "docs/tickets/F12 — Pouvoir afficher les raccourcis clavier.md",
+    "docs/tickets/Feature - Création automatique des champs.md",
     "docs/tickets/F7 — Timeline.md",
     "docs/epics/EPIC 3 - Faire une galerie 3D pour parcourir les oeuvres.md",
-    "docs/tickets/pouvoir choisir son thème apparence.md",
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/readdirp/node_modules/picomatch/README.md",
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/anymatch/node_modules/picomatch/README.md",
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@types/luxon/README.md",
@@ -235,17 +279,6 @@
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/README.md",
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/LICENSE.md",
     "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/to-regex-range/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/sharp/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/semver/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/readdirp/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/is-number/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/normalize-path/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/README.md",
-    "oeuvres/duckkife.jpg",
-    "oeuvres/Ouhie_Sans-titre.webp",
-    "oeuvres/Kawase-Hasui_Snow-at-Zojo-ji-I.jpg",
-    "oeuvres/Kawase-Hasuiii_Snow-at-Zojo-ji-I.jpg",
-    "oeuvres/Maurits-Cornelis-Escher_Three-Worldsss_1955.jpg",
-    "node_modules/retry/equation.gif"
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/sharp/README.md"
   ]
 }
