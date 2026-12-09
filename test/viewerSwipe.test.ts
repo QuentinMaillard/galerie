@@ -92,6 +92,20 @@ describe('interpretSwipe', () => {
     expect(stillEarly.direction).toBeNull()
   })
 
+  it('ne double pas après un spike sous le seuil', () => {
+    const trigger = interpretSwipe(resetSwipeState(), 80, 0, false)
+    expect(trigger.direction).toBe('next')
+
+    const momentum = interpretSwipe(trigger.state, 20, 100, false)
+    expect(momentum.direction).toBeNull()
+
+    const weakSpike = interpretSwipe(momentum.state, 40, 160, false)
+    expect(weakSpike.direction).toBeNull()
+
+    const afterSpike = interpretSwipe(weakSpike.state, 40, 176, false)
+    expect(afterSpike.direction).toBeNull()
+  })
+
   it('ne confond pas une décroissance d’élan avec un nouveau geste', () => {
     let state = interpretSwipe(resetSwipeState(), 80, 0, false).state
 

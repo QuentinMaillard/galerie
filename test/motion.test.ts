@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  BEAT_MS,
   DUR_MOVE_MS,
   DUR_SLEEP_MS,
   DUR_TOUCH_MS,
@@ -37,6 +36,7 @@ function withoutDurationTokens(style: string): string {
   return style
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/:root\s*\{[^}]*\}/g, '')
+    .replace(/\/\/.*$/gm, '')
 }
 
 // Une durée littérale non nulle dans un style est une valeur en dur qui
@@ -44,12 +44,11 @@ function withoutDurationTokens(style: string): string {
 const LITERAL_TIME = /(?:^|[^\w-])(\d*\.?\d+)(ms|s)\b/g
 
 describe('vocabulaire temporel', () => {
-  it('expose les quatre durées et le battement', () => {
+  it('expose les quatre durées', () => {
     expect(DUR_TOUCH_MS).toBe(120)
     expect(DUR_UI_MS).toBe(200)
     expect(DUR_MOVE_MS).toBe(280)
     expect(DUR_SLEEP_MS).toBe(700)
-    expect(BEAT_MS).toBe(560)
   })
 
   it('expose les deux courbes', () => {
@@ -95,9 +94,14 @@ describe('durées littérales', () => {
         )
       )
 
+    const tsSources = filesUnder(sourceRoot)
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => [file, readFileSync(file, 'utf8')] as const)
+
     const offenders = [
       [new URL('../src/renderer/src/styles/global.css', import.meta.url).pathname, css],
-      ...svelteStyles
+      ...svelteStyles,
+      ...tsSources
     ].flatMap(([file, style]) => {
       const matches = withoutDurationTokens(style).matchAll(LITERAL_TIME)
       return [...matches]

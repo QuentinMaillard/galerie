@@ -78,6 +78,9 @@
   // Tant que le pointeur repose sur une commande, l'interface reste : sans
   // mouvement, le minuteur d'inactivité l'effacerait sous le doigt.
   let controlHovered = $state(false)
+  // Même règle pour le clavier : un contrôle focalisé ne doit pas disparaître
+  // sous le focus après le délai d'inactivité.
+  let controlFocused = $state(false)
   // Bord survolé pour l'aperçu de navigation. La bande n'existe pas comme
   // élément : sa largeur est déduite de la position du pointeur.
   let hoverEdge = $state<NavigationEdge | null>(null)
@@ -158,6 +161,8 @@
     if (!image) {
       return
     }
+    // Un battement en cours ne doit pas survivre au départ de l'œuvre.
+    beat = 0
     const fallbackRatio =
       image.width > 0 && image.height > 0 ? image.width / image.height : 0
     const rect = artworkEl ? displayedRectOf(artworkEl, fallbackRatio) : null
@@ -256,6 +261,8 @@
     metadataRequest++
     metadata = null
     metadataStatus = 'idle'
+    renameNotice = null
+    beat = 0
     current = next
     resetView()
 
@@ -326,7 +333,7 @@
 
     if (axis === 'vertical') {
       swipeState = clearSwipeAccumulation(swipeState)
-      scale = nextScale(scale, event.deltaY)
+      scale = nextScale(scale, deltaY)
       clampOffset()
       return
     }
@@ -381,7 +388,7 @@
     }
   }
 
-  function closePanel(): void {
+  async function closePanel(): Promise<void> {
     panelOpen = false
     // Fermer le panneau abandonne les brouillons : la clé des champs inclut
     // cet epoch, donc les composants sont remontés à la prochaine ouverture.
@@ -389,10 +396,13 @@
     renameNotice = null
     wake()
     // Le focus revient à celui qui a ouvert le panneau ; au clavier, c'est la
-    // visionneuse qui le portait déjà.
+    // visionneuse qui le portait déjà. Il faut attendre que la classe `.idle`
+    // soit retirée, sinon le focus est refusé sur un bouton encore masqué.
     const opener = panelOpener ?? viewerEl
     panelOpener = undefined
-    opener?.focus()
+    await tick()
+    const target = opener instanceof HTMLElement && opener.isConnected ? opener : viewerEl
+    target?.focus()
     schedulePanelClamp()
   }
 
@@ -509,7 +519,7 @@
   // retombe sur la visionneuse.
   async function toggleInfo(opener?: HTMLElement): Promise<void> {
     if (panelOpen) {
-      closePanel()
+      void closePanel()
       return
     }
     panelOpen = true
@@ -571,6 +581,16 @@
       wake()
       return
     }
+    // L'aperçu déborde de la bande : tant que le pointeur est dessus, le bord
+    // reste actif et le clic peut naviguer.
+    if (target instanceof Element) {
+      const edge = target.closest('.preview')?.closest('.edge')
+      if (edge) {
+        hoverEdge = edge.classList.contains('previous') ? 'previous' : 'next'
+        wake()
+        return
+      }
+    }
     const bounds = viewerEl.getBoundingClientRect()
     hoverEdge = edgeUnderPointer(
       event.clientX - bounds.left,
@@ -591,13 +611,23 @@
     wake()
   }
 
+  function holdFocus(): void {
+    controlFocused = true
+    wake()
+  }
+
+  function releaseFocus(): void {
+    controlFocused = false
+    wake()
+  }
+
   // Curseur et commandes s'effacent ensemble : en contemplation, l'interface
-  // ne doit pas exister. Une commande ou la bande de bord survolée suspend
-  // l'effacement.
+  // ne doit pas exister. Une commande survolée ou focalisée, ou la bande de
+  // bord survolée, suspend l'effacement.
   function wake(): void {
     idle = false
     clearTimeout(idleTimer)
-    if (controlHovered || hoverEdge !== null) {
+    if (controlHovered || controlFocused || hoverEdge !== null) {
       return
     }
     idleTimer = setTimeout(() => {
@@ -706,8 +736,10 @@
         return
       }
 
-      // Pendant la sortie, la visionneuse ne répond plus : le ghost seul vole.
-      if (exiting) {
+      wake()
+      // Pendant l'entrée ou la sortie, la visionneuse ne répond pas : le ghost
+      // vole et l'interface doit rester stable.
+      if (transitioning || exiting) {
         return
       }
 
@@ -715,15 +747,14 @@
       if (!intent) {
         return
       }
-      // Une touche maintenue ne feuillette pas toute la série : une pression,
-      // une œuvre.
-      if (event.repeat && (intent === 'previous' || intent === 'next')) {
-        event.preventDefault()
+
+      event.preventDefault()
+      // Une touche maintenue ne déclenche qu'une seule action.
+      if (event.repeat) {
         return
       }
-      event.preventDefault()
       if (intent === 'close-panel') {
-        closePanel()
+        void closePanel()
       } else if (intent === 'close') {
         requestClose()
       } else if (intent === 'toggle-info') {
@@ -824,6 +855,8 @@
       class:open={panelOpen}
       inert={!panelOpen}
       onpointermove={wake}
+      onfocusin={holdFocus}
+      onfocusout={releaseFocus}
       ontransitionend={(event) => {
         if (event.propertyName === 'width') {
           clampOffset()
@@ -938,6 +971,8 @@
   <div
     class="controls"
     role="presentation"
+    onfocusin={holdFocus}
+    onfocusout={releaseFocus}
     onpointerdown={(event) => {
       event.stopPropagation()
       wake()
@@ -1139,13 +1174,13 @@
   }
 
   .panel.open {
-    width: min(340px, 100vw);
+    width: min(340px, 60vw);
     box-shadow: inset 1px 0 0 rgb(58 54 48 / 14%);
   }
 
   .panel-inner {
     display: flex;
-    width: min(340px, 100vw);
+    width: min(340px, 60vw);
     height: 100%;
     flex-direction: column;
     gap: 14px;
@@ -1373,19 +1408,19 @@
   /* Panneau ouvert, la flèche suit le bord de la scène, pas celui de la
      fenêtre : elle reste collée à l'image. */
   .viewer.panel-open .edge.next {
-    right: calc(min(340px, 100vw) + 14px);
+    right: calc(min(340px, 60vw) + 14px);
   }
 
   .edge .control {
     position: relative;
     overflow: visible;
     transition:
-      opacity var(--dur-touch) var(--ease-leave),
-      background-color var(--dur-touch) var(--ease-leave);
+      opacity var(--dur-touch) var(--ease-settle),
+      background-color var(--dur-touch) var(--ease-settle);
   }
 
   .edge .glyph {
-    transition: opacity var(--dur-touch) var(--ease-leave);
+    transition: opacity var(--dur-touch) var(--ease-settle);
   }
 
   .edge.previewing .control {

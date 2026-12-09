@@ -6,6 +6,10 @@ import {
 } from '../src/renderer/src/viewer/pageTurn'
 
 describe('pageTurnGeometry', () => {
+  it('fixe le décalage à 24 px', () => {
+    expect(PAGE_OFFSET_PX).toBe(24)
+  })
+
   it('fait entrer la suivante par la droite et sortir l’ancienne par la gauche', () => {
     expect(pageTurnGeometry('next')).toEqual({
       incomingFromX: PAGE_OFFSET_PX,

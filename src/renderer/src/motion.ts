@@ -6,7 +6,6 @@ export const DUR_TOUCH_MS = 120
 export const DUR_UI_MS = 200
 export const DUR_MOVE_MS = 280
 export const DUR_SLEEP_MS = 700
-export const BEAT_MS = DUR_MOVE_MS * 2
 
 export const EASE_SETTLE = 'cubic-bezier(0.22, 0.61, 0.36, 1)'
 export const EASE_LEAVE = 'cubic-bezier(0.55, 0.06, 0.68, 0.19)'

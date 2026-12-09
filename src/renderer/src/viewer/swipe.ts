@@ -123,7 +123,7 @@ export function interpretSwipe(
   const accumulatedX = (silent ? 0 : state.accumulatedX) + deltaX
   if (Math.abs(accumulatedX) < SWIPE_THRESHOLD_PX) {
     return {
-      state: { accumulatedX, lastEventAt: now, lockedUntil: 0, lastAbsX: absX },
+      state: { accumulatedX, lastEventAt: now, lockedUntil: spike ? state.lockedUntil : 0, lastAbsX: absX },
       direction: null
     }
   }
