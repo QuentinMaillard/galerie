@@ -4,11 +4,26 @@
     "type": "split",
     "children": [
       {
-        "id": "13140ebd3c1cbdc6",
+        "id": "6262352090441ec0",
         "type": "tabs",
         "children": [
           {
-            "id": "0e768a2319445762",
+            "id": "dd40529f87e0e76c",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
+                "mode": "source",
+                "source": false,
+                "propertiesDisplay": null
+              },
+              "icon": "lucide-file",
+              "title": "Les layout sont des onglets avec des vues"
+            }
+          },
+          {
+            "id": "29c92f2bd7dfcf62",
             "type": "leaf",
             "state": {
               "type": "bases",
@@ -82,7 +97,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 300,
+    "collapsed": true
   },
   "right": {
     "id": "800b63d6815e1f45",
@@ -98,7 +114,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "docs/tickets.base",
+                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -117,7 +133,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "docs/tickets.base",
+                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -160,7 +176,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "docs/tickets.base",
+                "file": "docs/tickets/Les layout sont des onglets avec des vues.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -187,44 +203,46 @@
       "bases:Créer une nouvelle base": false
     }
   },
-  "active": "0e768a2319445762",
+  "active": "dd40529f87e0e76c",
   "lastOpenFiles": [
-    "docs/roadmap.md",
-    "docs/features.base",
-    "docs/templates/ticket.md",
-    "docs/tickets.base",
-    "docs/tickets/Archives/F6 — Index et date d'ajout.md",
-    "docs/tickets/Archives/F4.5 - Utiliser le nom de fichier comme metadata.md",
-    "docs/tickets/Archives/F4 — Édition des champs.md",
-    "docs/tickets/Archives/F3 — Favori.md",
-    "docs/tickets/Archives/F2 — Panneau d'informations en lecture.md",
-    "docs/tickets/Archives/F1 — Visionneuse plein écran.md",
-    "docs/tickets/Archives/F0 — Coquille de lecture.md",
-    "docs/tickets/F9 — Diaporama.md",
-    "docs/tickets/F8 — Surveillance du dossier.md",
-    "docs/tickets/F7 — Timeline.md",
-    "docs/tickets/F5 — Tri, filtres, recherche.md",
-    "docs/tickets/F16 - Ajouter un bouton sous la croix pour affhicher le pannel d'infos.md",
-    "docs/tickets/F15 - Nouveaux champs.md",
-    "docs/tickets/F14 - Animations et UI.md",
-    "docs/tickets/F13 - Création automatique des champs.md",
-    "docs/tickets/F12 — Étiquettes?.md",
     "docs/tickets/F12 — Pouvoir afficher les raccourcis clavier.md",
-    "docs/tickets/F11 — Réglages.md",
-    "docs/tickets/F10 — Sélection multiple dans la grille.md",
-    "docs/tickets/Archives",
-    "docs/tickets",
-    "docs/features/Archives/F0 — Coquille de lecture.md",
-    "docs/features/Sans titre.md",
-    "docs/features/Archives",
-    "docs/epics/EPIC 0 - Développer le MVP.md",
-    "docs/epics/EPIC 0 — La galerie contemplative.md",
-    "docs/epics/EPIC 1 - Créer des modes différents.md",
-    "docs/epics",
-    "docs/epics.base",
-    "out/renderer/assets/index-Do2dWaib.js",
-    "electron.vite.config.ts.1796773128065-78133d7e6f4508.mjs",
-    "out/renderer/assets/index-B-p7j-Fl.js",
+    "docs/tickets/Archives/F12 — Pouvoir afficher les raccourcis clavier.md",
+    "out/renderer/assets/index-D-bjlR8R.css",
+    "out/renderer/assets/index-BKxFO-8K.js",
+    "electron.vite.config.ts.1796834952440-3be60b21928228.mjs",
+    "out/renderer/assets/index-B-_TsSvZ.css",
+    "out/renderer/assets/index-DDI9zsGj.js",
+    "electron.vite.config.ts.1796833411229-15e1bb33cc653.mjs",
+    "out/renderer/assets/index-B6q9vtlh.css",
+    "out/renderer/assets/index-CbyNINA6.js",
+    "electron.vite.config.ts.1796833059498-b2a8dda514136.mjs",
+    "out/renderer/assets/index-BqQM4xvF.js",
+    "docs/tickets/Trouver une version plus haute qualité de l'image.md",
+    "docs/tickets/Les layout sont des onglets avec des vues.md",
+    "docs/tickets/Feature - Création automatique des champs.md",
+    "docs/tickets/F23 — Les dossiers sont des lieux.md",
+    "docs/tickets/F18 - pouvoir créer des vaults à la obsidian qui pointent vers des dossiers particuliers.md",
+    "docs/tickets/F — Réglages.md",
+    "docs/tickets/F7 — Timeline.md",
+    "docs/epics/EPIC 3 - Faire une galerie 3D pour parcourir les oeuvres.md",
+    "docs/tickets/pouvoir choisir son thème apparence.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/readdirp/node_modules/picomatch/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/anymatch/node_modules/picomatch/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@types/luxon/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@photostructure/tz-lookup/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-libvips-darwin-arm64/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-darwin-arm64/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/LICENSE.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/to-regex-range/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/sharp/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/semver/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/readdirp/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/is-number/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/normalize-path/README.md",
+    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/README.md",
+    "oeuvres/duckkife.jpg",
+    "oeuvres/Ouhie_Sans-titre.webp",
     "oeuvres/Kawase-Hasui_Snow-at-Zojo-ji-I.jpg",
     "oeuvres/Kawase-Hasuiii_Snow-at-Zojo-ji-I.jpg",
     "oeuvres/Maurits-Cornelis-Escher_Three-Worldsss_1955.jpg",
