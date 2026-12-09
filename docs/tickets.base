@@ -1,18 +1,25 @@
 filters:
   and:
-    - file.inFolder("docs/features")
+    - file.inFolder("docs/tickets")
 properties:
   note.status:
     displayName: Statut
+  note.type:
+    displayName: Type
   note.order:
     displayName: Ordre
   note.depends_on:
     displayName: Dépend de
+  note.epic:
+    displayName: EPIC
   note.spec:
     displayName: Spec
 views:
   - type: kanban
     name: Tableau
+    filters:
+      and:
+        - file.folder == "docs/tickets"
     groupBy:
       property: status
       direction: ASC
@@ -28,20 +35,40 @@ views:
       - Refusée
     order:
       - file.name
+      - type
       - order
       - depends_on
+      - epic
       - spec
     sort:
       - property: order
         direction: ASC
   - type: table
     name: Ordre de livraison
+    filters:
+      and:
+        - file.folder == "docs/tickets"
     order:
       - file.name
       - status
+      - type
       - order
       - depends_on
+      - epic
       - spec
+    sort:
+      - property: order
+        direction: ASC
+  - type: list
+    name: Tickets de l'EPIC
+    filters:
+      and:
+        - file.hasLink(this.file)
+    order:
+      - file.name
+      - type
+      - status
+      - order
     sort:
       - property: order
         direction: ASC

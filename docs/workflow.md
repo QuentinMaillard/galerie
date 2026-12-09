@@ -1,9 +1,13 @@
 # Workflow produit — du désir à l'œuvre livrée
 
-Ce document est la référence du parcours d'une feature. `AGENTS.md` en donne la
+Ce document est la référence du parcours d'un ticket. `AGENTS.md` en donne la
 règle opératoire ; ici, on dit *pourquoi* chaque porte existe et *ce qu'on y
-fait*. Les noms d'état sont ceux de `docs/features.base` : ce sont des contrats,
+fait*. Les noms d'état sont ceux de `docs/tickets.base` : ce sont des contrats,
 pas des humeurs.
+
+Un ticket est l'unité de travail : une feature, un bug, un refacto, une tâche de
+management. Le `type` du frontmatter dit lequel ; le parcours, lui, est le même
+pour tous.
 
 ## La ligne
 
@@ -17,8 +21,24 @@ pas des humeurs.
 n'est pas une porte non plus : c'est une parenthèse entre `En cours` et
 `À vérifier`, quand une implémentation commencée doit attendre.
 
-Une feature ne saute aucune porte. Un retour en arrière la ramène à `En cours` ;
-elle repasse ensuite par les portes qu'elle avait franchies.
+Un ticket ne saute aucune porte. Un retour en arrière le ramène à `En cours` ;
+il repasse ensuite par les portes qu'il avait franchies.
+
+## Les types
+
+Le type ne change pas le parcours, il dit seulement de quelle nature est le
+travail :
+
+- `feature` — une capacité de l'app, visible de l'amateur ;
+- `management` — outillage, documentation, décisions, tâches de tenue ;
+- `bug` — un écart entre ce qui est écrit et ce qui se passe ;
+- `refacto` — un travail sans effet observable voulu ;
+- `other` — ce qui ne rentre pas ailleurs.
+
+Un `bug` et un `refacto` n'ouvrent pas forcément une porte `À vérifier` longue :
+le critère observable d'un bug est la reproduction qui cesse, celui d'un refacto
+est l'absence de changement. Mais ils gardent le même tableau, le même
+frontmatter et la même synthèse.
 
 ## Pourquoi deux portes après l'implémentation
 
@@ -33,9 +53,25 @@ L'ancienne chaîne menait d'`En cours` à `À vérifier`, puis directement à
 3. **L'acte irréversible** — la fusion dans `main`. Il se prépare en `À merge`,
    puis se constate en `Livrée`.
 
-La raison est simple : on ne dépense pas une revue sur une feature dont
+La raison est simple : on ne dépense pas une revue sur un ticket dont
 l'expérience n'a pas encore convaincu, et on ne fusionne pas sur la foi d'une
 seule revue. Chaque porte a son propriétaire et sa question.
+
+## Les épics
+
+Un epic est une intention large — un mode de l'app, une extension — qui
+regroupe plusieurs tickets sans se confondre avec eux. Il vit dans
+`docs/epics/`, avec son propre tableau (`docs/epics.base`) et quatre colonnes
+seulement : `À affiner`, `Prête`, `En cours`, `Livrée`. Un epic n'a ni `En
+pause` ni `Code review` : on ne revoit pas une intention, on la constate
+lorsque ses tickets sont livrés.
+
+Le lien va du ticket vers l'epic, jamais l'inverse : le frontmatter du ticket
+porte `epic: "[[EPIC 1 — …]]"`, et le fichier de l'epic affiche, sous sa
+description, la liste des tickets qui le mentionnent. Un epic n'est donc pas
+un dossier de tickets : c'est une vue produit posée sur eux. Cette vue-là
+regarde aussi l'archive : un ticket livré quitte le kanban, pas le récit de son
+epic.
 
 ## Les états, un par un
 
@@ -43,50 +79,52 @@ seule revue. Chaque porte a son propriétaire et sa question.
 
 On écrit la valeur du point de vue de l'amateur, les particularités d'interface,
 le critère observable. On tranche surtout ce qui n'entre pas dans le périmètre.
-Tant que ces trois choses ne tiennent pas ensemble, la feature n'est pas prête.
+Tant que ces trois choses ne tiennent pas ensemble, le ticket n'est pas prêt.
 
-À chaque story créée, on regarde les autres features non livrées : si l'une
-d'elles conditionne celle-ci — son code, son fichier, son interface — la
-dépendance s'écrit dans `depends_on` du frontmatter et dans le « Dépend de. » de
-la story. Une dépendance qui n'est écrite nulle part se redécouvre trop tard.
+À chaque story créée, on regarde les autres tickets non livrés : si l'un d'eux
+conditionne celui-ci — son code, son fichier, son interface — la dépendance
+s'écrit dans `depends_on` du frontmatter et dans le « Dépend de. » de la story,
+toujours sous forme de lien Obsidian (`[[F4 — Édition des champs]]`). Une
+dépendance qui n'est écrite nulle part se redécouvre trop tard ; une dépendance
+écrite en identifiant nu ne se clique pas.
 
 ### Prête — *peut-on commencer sans se tromper ?*
 
-Avant d'ouvrir cette porte, le product-owner relit la feature et fait ses
+Avant d'ouvrir cette porte, le product-owner relit le ticket et fait ses
 suggestions : la valeur tient-elle, le périmètre est-il clos, le critère se
 constate-t-il à la main ? Cette relecture est un passage obligé, pas une
 formalité.
 
-Si la story ne respecte pas `docs/templates/feature.md`, il propose de la
+Si la story ne respecte pas `docs/templates/ticket.md`, il propose de la
 réécrire et pose ses questions dans le même mouvement : l'implémenteur n'a pas
 à deviner la structure attendue.
 
-La feature est prête quand la story est complète, que les dépendances sont
+Le ticket est prêt quand la story est complète, que les dépendances sont
 nommées et que le critère observable se constate à la main. Le périmètre est
 clos : ni l'implémenteur ni le reviewer n'auront à inventer une décision produit
 en cours de route. C'est le product-owner qui ouvre cette porte.
 
 ### En cours — *qu'est-ce qui se construit ?*
 
-Avant la première ligne de code, on contrôle les dépendances. Si la feature
-dépend de stories déjà livrées, le product-owner vérifie que la story est
+Avant la première ligne de code, on contrôle les dépendances. Si le ticket
+dépend de tickets déjà livrés, le product-owner vérifie que la story est
 toujours juste au regard de ce qui a été construit : une décision changée en
-amont doit se répercuter ici. Si elle dépend de features non livrées, la
-dépendance se complète dans le fichier avant de commencer. Une story devenue
-fausse se corrige d'abord, quitte à redescendre en `Prête`.
+amont doit se répercuter ici. S'il dépend de tickets non livrés, la dépendance
+se complète dans le fichier avant de commencer. Une story devenue fausse se
+corrige d'abord, quitte à redescendre en `Prête`.
 
-L'implémenteur travaille ensuite, une seule feature à la fois. La branche est
+L'implémenteur travaille ensuite, un seul ticket à la fois. La branche est
 courte, les tests sont écrits et exécutés, la synthèse de session tient à jour.
 L'état est déplacé par l'implémenteur lui-même.
 
 ### En pause — *peut-on s'arrêter sans perdre le fil ?*
 
-La feature est commencée, mais elle attend : une vérification à faire, une
-décision produit, un autre chantier plus urgent. La branche et la synthèse
-restent en l'état ; on ne laisse pas de travail à moitié écrit sans le dire.
-`En pause` libère la place d'`En cours` : une autre feature peut avancer sans
-que celle-ci soit considérée comme abandonnée. Reprendre la feature la ramène à
-`En cours` ; aucune revue ni vérification n'est déclenchée par la pause.
+Le ticket est commencé, mais il attend : une vérification à faire, une décision
+produit, un autre chantier plus urgent. La branche et la synthèse restent en
+l'état ; on ne laisse pas de travail à moitié écrit sans le dire. `En pause`
+libère la place d'`En cours` : un autre ticket peut avancer sans que celui-ci
+soit considéré comme abandonné. Reprendre le ticket le ramène à `En cours` ;
+aucune revue ni vérification n'est déclenchée par la pause.
 
 ### À vérifier — *l'expérience tient-elle sa promesse ?*
 
@@ -97,7 +135,7 @@ métadonnées. Aucun subagent n'est lancé à ce moment : le regard humain n'est
 un contrôle technique, et une revue ne remplace pas le plaisir ou la déception.
 
 - **Si le critère est constaté**, le product-owner ouvre `Code review`.
-- **S'il ne l'est pas**, la feature retourne en `En cours`. L'écart observé
+- **S'il ne l'est pas**, le ticket retourne en `En cours`. L'écart observé
   s'écrit dans les particularités de la story : une porte franchie dans le
   mauvais sens doit laisser une trace.
 
@@ -107,7 +145,7 @@ Le reviewer — et seulement à partir d'ici — audite le code : correction,
 architecture, séparation des responsabilités, lisibilité, tests, cas limites,
 performances, sécurité. Il ne discute pas l'intention produit, déjà validée.
 
-Tant que des constats sont ouverts, la feature reste en `Code review` :
+Tant que des constats sont ouverts, le ticket reste en `Code review` :
 l'implémenteur corrige, le reviewer revérifie. La revue se clôt par une
 signature explicite, consignée dans la synthèse de session.
 
@@ -120,7 +158,7 @@ Deux issues seulement :
 
 ### À merge — *peut-on fusionner sans se retourner ?*
 
-La revue est signée, les corrections appliquées, les tests verts. La feature
+La revue est signée, les corrections appliquées, les tests verts. Le ticket
 attend ici la dernière vérification humaine : relire le diff, relancer les
 tests, rejouer le critère une fois les corrections en place. C'est un temps de
 respiration délibéré, pas une file d'attente : la branche doit y rester peu.
@@ -130,13 +168,19 @@ sur la fatigue d'une session, ni sur la parole d'un agent. Une correction de
 dernière minute qui toucherait l'expérience renvoie en `En cours` : on ne
 fusionne pas un comportement qu'on n'a pas revu.
 
-### Livrée — *la feature existe-t-elle dans le tronc ?*
+### Livrée — *le ticket existe-t-il dans le tronc ?*
 
 La fusion est faite, la branche supprimée, le critère observable constaté sur
-`main` — pas sur la branche. Une feature n'est pas livrée parce qu'elle est
-prête à l'être ; elle l'est quand elle est dans le tronc et qu'on l'a vue.
+`main` — pas sur la branche. Un ticket n'est pas livré parce qu'il est prêt à
+l'être ; il l'est quand il est dans le tronc et qu'on l'a vu.
 
-### Refusée — *pourquoi ne pas la faire ?*
+Alors, et alors seulement, son fichier quitte `docs/tickets/` pour
+`docs/tickets/Archives/`. Le tableau ne montre que le travail vivant ; l'archive
+garde la trace, et les liens vers le ticket continuent de se résoudre. Un
+ticket `Refusée` ne s'archive pas : le refus doit rester sous les yeux, sinon
+il se rediscute.
+
+### Refusée — *pourquoi ne pas le faire ?*
 
 Hors périmètre, ou idée écartée. On garde le fichier pour que le refus ne se
 rediscute pas tous les trois mois. C'est le product-owner qui range.
@@ -150,25 +194,25 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 - **Le reviewer n'est jamais lancé automatiquement.** Il entre en scène quand
   l'utilisateur a validé `À vérifier` ; c'est cette validation qui ouvre
   `Code review`.
-- **Une seule feature en `En cours`.** Une feature `En pause` ne compte pas
-  dans cette limite : c'est précisément sa fonction. Les états de contrôle —
-  `Code review`, `À merge` — ne sont pas des files d'attente : on n'ouvre pas la
-  feature suivante tant que celle-ci n'est pas `Livrée` ou `Refusée`.
+- **Un seul ticket en `En cours`.** Un ticket `En pause` ne compte pas dans
+  cette limite : c'est précisément sa fonction. Les états de contrôle —
+  `Code review`, `À merge` — ne sont pas des files d'attente : on n'ouvre pas le
+  ticket suivant tant que celui-ci n'est pas `Livrée` ou `Refusée`.
 - **Aucune valeur inventée.** Les colonnes sont celles de `groupOrder` dans
-  `docs/features.base`. La colonne vide, à la fin, doit rester vide : c'est le
-  signal d'alarme du dispositif.
-- **Une feature refusée ne se supprime pas ; une feature livrée ne se rouvre
-  pas** sans story nouvelle.
+  `docs/tickets.base`, les types ceux du frontmatter. La colonne vide, à la fin,
+  doit rester vide : c'est le signal d'alarme du dispositif.
+- **Un ticket refusé ne se supprime pas ; un ticket livré ne se rouvre pas**
+  sans story nouvelle.
 
 ## Ce que le workflow interdit
 
 - Ouvrir `Prête` sans la relecture du product-owner.
-- Démarrer une feature sans contrôler que ses dépendances amont n'ont pas changé.
+- Démarrer un ticket sans contrôler que ses dépendances amont n'ont pas changé.
 - Lancer le reviewer à la fin de l'implémentation, sans validation humaine.
-- Passer en `Code review` une feature dont le critère observable n'a pas été
+- Passer en `Code review` un ticket dont le critère observable n'a pas été
   constaté.
 - Fusionner une branche dont la revue n'est pas signée.
-- Déclarer `Livrée` une feature non fusionnée.
+- Déclarer `Livrée` un ticket non fusionné.
 - Utiliser `À merge` comme un rangement : c'est une halte courte, pas un
   cimetière de branches.
 
@@ -176,7 +220,7 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 
 Décisions du 2026-12-08 (portes `Code review` et `À merge`) et du 2026-12-09
 (relecture du product-owner à l'entrée de `Prête`, contrôle des dépendances à
-la création d'une story et au démarrage d'une feature). Les colonnes
-correspondantes vivent dans `docs/features.base` ; toute évolution de ce
-parcours se fait ici d'abord, puis se répercute dans `AGENTS.md` et
-`docs/roadmap.md`.
+la création d'une story et au démarrage d'un ticket, renommage des features en
+tickets et introduction du `type`). Les colonnes correspondantes vivent dans
+`docs/tickets.base` ; toute évolution de ce parcours se fait ici d'abord, puis
+se répercute dans `AGENTS.md` et `docs/roadmap.md`.

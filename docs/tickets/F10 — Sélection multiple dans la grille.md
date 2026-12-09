@@ -1,8 +1,10 @@
 ---
 status: À affiner
+type: feature
 order: 10
 depends_on:
-  - F4
+  - "[[F4 — Édition des champs]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §6.1
 ---
 

@@ -1,9 +1,11 @@
 ---
 status: À affiner
+type: feature
 order: 9
 depends_on:
-  - F1
-  - F5
+  - "[[F1 — Visionneuse plein écran]]"
+  - "[[F5 — Tri, filtres, recherche]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §6.4, §11.7
 ---
 

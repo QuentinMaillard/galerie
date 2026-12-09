@@ -1,8 +1,10 @@
 ---
 status: Refusée
+type: feature
 order: 7
 depends_on:
-  - F6
+  - "[[F6 — Index et date d'ajout]]"
+epic:
 spec: §6.3, §11.5
 ---
 

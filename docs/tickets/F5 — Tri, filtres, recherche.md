@@ -1,10 +1,12 @@
 ---
 status: À affiner
+type: feature
 order: 6
 depends_on:
-  - F2
-  - F3
-  - F6
+  - "[[F2 — Panneau d'informations en lecture]]"
+  - "[[F3 — Favori]]"
+  - "[[F6 — Index et date d'ajout]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §7, §11.3
 ---
 

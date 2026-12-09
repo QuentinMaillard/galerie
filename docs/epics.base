@@ -1,0 +1,34 @@
+filters:
+  and:
+    - file.inFolder("docs/epics")
+properties:
+  note.status:
+    displayName: Statut
+  note.order:
+    displayName: Ordre
+views:
+  - type: kanban
+    name: Tableau
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - À affiner
+      - Prête
+      - En cours
+      - Livrée
+    order:
+      - file.name
+      - order
+    sort:
+      - property: order
+        direction: ASC
+  - type: table
+    name: Ordre
+    order:
+      - file.name
+      - status
+      - order
+    sort:
+      - property: order
+        direction: ASC

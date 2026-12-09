@@ -1,8 +1,11 @@
 ---
 order:
 depends_on:
+  - "[[F11 — Réglages]]"
+epic:
 spec:
 status: À affiner
+type: feature
 ---
 En fonction des infos existantes de l'image, remplissage des champs manquants à partir d'infos tirées du web.
 Feature basée sur l'IA.

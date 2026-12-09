@@ -1,8 +1,10 @@
 ---
 status: Livrée
+type: feature
 order: 3
 depends_on:
-  - F1
+  - "[[F1 — Visionneuse plein écran]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §11.2, §11.4
 ---
 

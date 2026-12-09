@@ -1,8 +1,10 @@
 ---
 status: Livrée
+type: feature
 order: 4
 depends_on:
-  - F2
+  - "[[F2 — Panneau d'informations en lecture]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §8, §11.2
 ---
 

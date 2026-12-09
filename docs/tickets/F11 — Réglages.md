@@ -1,8 +1,10 @@
 ---
 status: À affiner
+type: feature
 order: 11
 depends_on:
-  - F9
+  - "[[F9 — Diaporama]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §9
 ---
 

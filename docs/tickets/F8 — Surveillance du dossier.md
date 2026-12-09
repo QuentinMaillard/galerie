@@ -1,8 +1,10 @@
 ---
 status: À affiner
+type: feature
 order: 8
 depends_on:
-  - F6
+  - "[[F6 — Index et date d'ajout]]"
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §3, §11.5
 ---
 

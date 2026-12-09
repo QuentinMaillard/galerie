@@ -1,7 +1,9 @@
 ---
 status: Livrée
+type: feature
 order: 5
 depends_on: []
+epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §5, §6.3, §11.5
 ---
 

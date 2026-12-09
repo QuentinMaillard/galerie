@@ -22,47 +22,57 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 ## Repo layout
 
 - `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
-- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `features/` holds one file per feature, with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »); `features.base` is the Kanban board grouped by the `status` frontmatter property; `templates/` holds the feature and story templates. The feature frontmatter (`status`, `order`, `depends_on`, `spec`) is a contract read by the base: never rename its keys nor invent status values.
+- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `workflow.md` holds the gates and their rationale; `tickets/` holds one file per ticket (feature, bug, refacto, management, other), with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »), delivered ones moved to `tickets/Archives/`; `tickets.base` is the Kanban board grouped by the `status` frontmatter property; `epics/` and `epics.base` hold the larger intentions; `templates/` holds the ticket, story and epic templates. The ticket frontmatter (`status`, `type`, `order`, `depends_on`, `epic`, `spec`) is a contract read by the base: never rename its keys nor invent status or type values. `depends_on` and `epic` hold Obsidian links, never bare identifiers.
 - `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
 
 ## Workflow produit (kanban)
 
-The Kanban board is the source of truth for delivery state: `docs/features.base`
-reads the `status` frontmatter of each `docs/features/F<n> — <nom>.md` file. The
+The Kanban board is the source of truth for delivery state: `docs/tickets.base`
+reads the `status` frontmatter of each `docs/tickets/F<n> — <nom>.md` file. The
 statuses, in order, are exactly:
 
 | Statut | Ce qu'il affirme | Qui le décide |
 | --- | --- | --- |
 | À affiner | L'idée existe ; la story n'est pas tranchée. | product-owner |
 | Prête | Story, particularités et critère observable écrits ; le périmètre est clos. | product-owner |
-| En cours | L'implémentation a commencé. Une seule feature à la fois. | Implémenteur |
-| En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état. Une autre feature peut alors être `En cours`. | Implémenteur y entre et en sort |
-| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté. | Implémenteur |
-| Livrée | Le critère observable a été constaté à la main. | product-owner |
+| En cours | L'implémentation a commencé. Un seul ticket à la fois. | Implémenteur |
+| En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état. Un autre ticket peut alors être `En cours`. | Implémenteur y entre et en sort |
+| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté à la main par l'utilisateur. | Implémenteur y entre |
+| Code review | L'expérience est validée ; le reviewer audite le code, l'implémenteur corrige, la revue se signe. | product-owner y entre |
+| À merge | Revue signée et corrections faites ; dernière vérification humaine avant fusion. | Implémenteur y entre |
+| Livrée | Fusionné dans `main`, branche supprimée, critère constaté à la main sur le tronc. | product-owner |
 | Refusée | Hors périmètre, ou idée écartée. On garde la trace. | product-owner |
 
+`type` dit la nature du ticket, sans changer le parcours : `feature`,
+`management`, `bug`, `refacto`, `other`. Les valeurs admises sont closes.
+
 - **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
-  jour le kanban** (le `status` du fichier de feature), dans la même foulée que
+  jour le kanban** (le `status` du fichier de ticket), dans la même foulée que
   le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
 - `En pause` n'est pas une porte du parcours : c'est une parenthèse quand une
   implémentation commencée doit attendre. La branche et la synthèse restent en
-  l'état ; reprendre la feature la ramène à `En cours`. Une feature en pause ne
-  compte pas comme la feature `En cours`, ce qui permet d'en avancer une autre
+  l'état ; reprendre le ticket le ramène à `En cours`. Un ticket en pause ne
+  compte pas comme le ticket `En cours`, ce qui permet d'en avancer un autre
   sans perdre le fil.
 - L'implémenteur annonce la transition ; le product-owner écrit le frontmatter
   et tient le tableau. Il ne passe à `Livrée` qu'après vérification manuelle du
   critère observable.
-- Ne jamais renommer les clés du frontmatter (`status`, `order`, `depends_on`,
-  `spec`) ni inventer une valeur de statut : les valeurs sont les colonnes
-  définies dans `groupOrder` de `docs/features.base`. La colonne vide (statut
-  absent ou mal orthographié) doit le rester.
-- Une feature refusée ne se supprime pas : elle se range dans `Refusée`. Une
-  feature livrée ne se rouvre pas sans story nouvelle.
+- Ne jamais renommer les clés du frontmatter (`status`, `type`, `order`,
+  `depends_on`, `epic`, `spec`) ni inventer une valeur de statut ou de type : les
+  statuts sont les colonnes définies dans `groupOrder` de `docs/tickets.base`.
+  La colonne vide (statut absent ou mal orthographié) doit le rester.
+- Un ticket refusé ne se supprime pas : il se range dans `Refusée`. Un ticket
+  livré ne se rouvre pas sans story nouvelle ; son fichier rejoint
+  `docs/tickets/Archives/` et quitte le kanban.
+- Les epics vivent dans `docs/epics/`, tenus par `docs/epics.base` (colonnes
+  `À affiner`, `Prête`, `En cours`, `Livrée` seulement). Un ticket désigne son
+  epic par la propriété `epic`, jamais l'inverse ; un ticket sans epic est
+  admissible.
 
 ## Mémoire de session (plugin dcp)
 
 Le plugin dcp compresse la conversation. La synthèse n'est pas jetable : son
-distillat se dépose dans le fichier de la feature concernée, section
+distillat se dépose dans le fichier du ticket concerné, section
 `## Synthèse de session`, pour qu'un agent — ou soi-même — reprenne le dossier
 après un `clear` sans relire le fil.
 
@@ -71,16 +81,16 @@ après un `clear` sans relire le fil.
 - **On réécrit, on n'empile pas.** Dix lignes au plus, datées, dans l'ordre
   `État` / `Tranché` / `Ouvert` / `Ensuite`. L'historique est dans git ; le
   fichier dit l'état présent.
-- **Une compression, plusieurs features.** On dépose dans chaque fichier ce qui
+- **Une compression, plusieurs tickets.** On dépose dans chaque fichier ce qui
   le concerne ; une décision transverse se range dans `docs/roadmap.md`,
   section « Décisions transverses », sous la même forme.
-- **Les changements techniques du dev se documentent dans la feature.** Outillage,
-  packaging, correction transverse ou verrou d'instance ajoutés pendant qu'une
-  feature est en cours se notent dans sa synthèse, sous une ligne « pendant le
+- **Les changements techniques du dev se documentent dans le ticket.** Outillage,
+  packaging, correction transverse ou verrou d'instance ajoutés pendant qu'un
+  ticket est en cours se notent dans sa synthèse, sous une ligne « pendant le
   dev de F<n> (hors story) », pour que l'écart avec la story reste lisible.
 - **Le frontmatter n'est jamais concerné.** Il reste le contrat du tableau ; la
   section vit en fin de fichier, après les stories.
-- **Pas de section vide.** Une feature qui n'a pas vécu n'en porte pas
+- **Pas de section vide.** Un ticket qui n'a pas vécu n'en porte pas
   l'en-tête.
 
 Le test de la synthèse : elle doit suffire à écrire la prochaine story sans

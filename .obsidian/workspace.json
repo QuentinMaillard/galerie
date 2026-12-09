@@ -4,52 +4,20 @@
     "type": "split",
     "children": [
       {
-        "id": "7314c7bb44a01793",
+        "id": "13140ebd3c1cbdc6",
         "type": "tabs",
         "children": [
           {
-            "id": "e04c2c8d2490ca6d",
+            "id": "0e768a2319445762",
             "type": "leaf",
-            "pinned": true,
             "state": {
               "type": "bases",
               "state": {
-                "file": "docs/features.base",
+                "file": "docs/tickets.base",
                 "viewName": "Tableau"
               },
-              "pinned": true,
               "icon": "lucide-kanban-square",
-              "title": "features"
-            }
-          },
-          {
-            "id": "5833219385befbfb",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "docs/features/F4 — Édition des champs.md",
-                "mode": "source",
-                "source": false,
-                "propertiesDisplay": null
-              },
-              "icon": "lucide-file",
-              "title": "F4 — Édition des champs"
-            }
-          },
-          {
-            "id": "e537a4f47612e3ea",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "docs/features/F6 — Index et date d'ajout.md",
-                "mode": "source",
-                "source": false,
-                "propertiesDisplay": null
-              },
-              "icon": "lucide-file",
-              "title": "F6 — Index et date d'ajout"
+              "title": "tickets"
             }
           }
         ]
@@ -114,8 +82,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300,
-    "collapsed": true
+    "width": 300
   },
   "right": {
     "id": "800b63d6815e1f45",
@@ -131,7 +98,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "docs/features.base",
+                "file": "docs/tickets.base",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -150,7 +117,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "docs/features.base",
+                "file": "docs/tickets.base",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -193,7 +160,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "docs/features.base",
+                "file": "docs/tickets.base",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -220,47 +187,47 @@
       "bases:Créer une nouvelle base": false
     }
   },
-  "active": "e04c2c8d2490ca6d",
+  "active": "0e768a2319445762",
   "lastOpenFiles": [
-    "docs/features/F16 - Ajouter un bouton sous la croix pour affhicher le pannel d'infos.md",
+    "docs/roadmap.md",
+    "docs/features.base",
+    "docs/templates/ticket.md",
+    "docs/tickets.base",
+    "docs/tickets/Archives/F6 — Index et date d'ajout.md",
+    "docs/tickets/Archives/F4.5 - Utiliser le nom de fichier comme metadata.md",
+    "docs/tickets/Archives/F4 — Édition des champs.md",
+    "docs/tickets/Archives/F3 — Favori.md",
+    "docs/tickets/Archives/F2 — Panneau d'informations en lecture.md",
+    "docs/tickets/Archives/F1 — Visionneuse plein écran.md",
+    "docs/tickets/Archives/F0 — Coquille de lecture.md",
+    "docs/tickets/F9 — Diaporama.md",
+    "docs/tickets/F8 — Surveillance du dossier.md",
+    "docs/tickets/F7 — Timeline.md",
+    "docs/tickets/F5 — Tri, filtres, recherche.md",
+    "docs/tickets/F16 - Ajouter un bouton sous la croix pour affhicher le pannel d'infos.md",
+    "docs/tickets/F15 - Nouveaux champs.md",
+    "docs/tickets/F14 - Animations et UI.md",
+    "docs/tickets/F13 - Création automatique des champs.md",
+    "docs/tickets/F12 — Étiquettes?.md",
+    "docs/tickets/F12 — Pouvoir afficher les raccourcis clavier.md",
+    "docs/tickets/F11 — Réglages.md",
+    "docs/tickets/F10 — Sélection multiple dans la grille.md",
+    "docs/tickets/Archives",
+    "docs/tickets",
+    "docs/features/Archives/F0 — Coquille de lecture.md",
+    "docs/features/Sans titre.md",
+    "docs/features/Archives",
+    "docs/epics/EPIC 0 - Développer le MVP.md",
+    "docs/epics/EPIC 0 — La galerie contemplative.md",
+    "docs/epics/EPIC 1 - Créer des modes différents.md",
+    "docs/epics",
+    "docs/epics.base",
     "out/renderer/assets/index-Do2dWaib.js",
     "electron.vite.config.ts.1796773128065-78133d7e6f4508.mjs",
-    "docs/features/EPIC 2 - extension web.md",
     "out/renderer/assets/index-B-p7j-Fl.js",
-    "electron.vite.config.ts.1796773112992-1db24898b24f68.mjs",
-    "src/renderer/src/dateFormat.ts",
-    "f6-btime",
-    "docs/features/EPIC 1 - Créer des modes différents.md",
-    "docs/features/F15 - Nouveaux champs.md",
-    "oeuvres/Friedrich_Kunath_Storms-Never-Last.png_exiftool_tmp",
-    "out/renderer/assets/index-ySA2pDmK.css",
-    "out/renderer/assets/index-cQdw5V2E.js",
-    "electron.vite.config.ts.1796772684731-f69c0b1bb8b498.mjs",
-    "docs/features/F14 - Animations et UI.md",
     "oeuvres/Kawase-Hasui_Snow-at-Zojo-ji-I.jpg",
     "oeuvres/Kawase-Hasuiii_Snow-at-Zojo-ji-I.jpg",
     "oeuvres/Maurits-Cornelis-Escher_Three-Worldsss_1955.jpg",
-    "docs/features/F4.5 - Utiliser le nom de fichier comme metadata.md",
-    "docs/features/F6 — Index et date d'ajout.md",
-    "docs/features/F13 - Création automatique des champs.md",
-    "docs/features/F4 — Édition des champs.md",
-    "docs/features/F3 — Favori.md",
-    "docs/features/F12 — Pouvoir afficher les raccourcis clavier.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@types/luxon/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@photostructure/tz-lookup/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-libvips-darwin-arm64/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/sharp-darwin-arm64/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/@img/colour/LICENSE.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/semver/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/sharp/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/he/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/luxon/LICENSE.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/detect-libc/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored.pl/README.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored/SECURITY.md",
-    "release/Galerie-darwin-arm64/Galerie.app/Contents/Resources/app/node_modules/exiftool-vendored/README.md",
     "node_modules/retry/equation.gif"
   ]
 }

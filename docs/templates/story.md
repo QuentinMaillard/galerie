@@ -1,11 +1,15 @@
 <!--
-Modèle d'une story. À insérer dans un fichier de feature, à la suite des
+Modèle d'une story. À insérer dans un fichier de ticket, à la suite des
 précédentes : `docs/templates` est le dossier de modèles d'Obsidian, on l'appelle
 par « Insérer un modèle ».
 
 Une story est un acte, pas une couche technique : elle se raconte au guichet de
 l'utilisateur, et son critère observable se constate à la main. Si deux stories
 partagent le même critère, ce n'en est qu'une.
+
+« Dépend de. » porte un lien Obsidian vers le ticket concerné
+(`[[F4 — Édition des champs]]`), jamais un identifiant nu ; la même dépendance
+s'écrit dans `depends_on` du frontmatter.
 -->
 
 ## S1 — <l'acte, à l'infinitif>
@@ -19,4 +23,4 @@ de** <bénéfice>.
 **Critère observable.** <ce que je fais, ce que je vois — et, si possible, le
 renvoi à la section de `specs.md`>
 
-**Dépend de.** <identifiant de feature, ou « Rien »>.
+**Dépend de.** <lien vers le ticket, ou « Rien »>.
