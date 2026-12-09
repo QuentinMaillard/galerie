@@ -6,6 +6,7 @@
   import Timeline from './Timeline.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
   import ViewerTransition from './ViewerTransition.svelte'
+  import { prefersReducedMotion } from './motion'
   import { displayedRectOf, rectOfElement, resolveExitTarget } from './viewer/transition'
   import type { Rect } from './viewer/transition'
   import LibraryBar from './LibraryBar.svelte'
@@ -119,10 +120,6 @@
       onremove: () => selectedTags.delete(value)
     }))
   ])
-
-  function prefersReducedMotion(): boolean {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  }
 
   function viewportRect(): Rect {
     return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }

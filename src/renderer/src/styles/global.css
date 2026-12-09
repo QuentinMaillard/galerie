@@ -6,8 +6,19 @@
   --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --dur-touch: 120ms;
   --dur-ui: 200ms;
+  --dur-move: 280ms;
+  --dur-sleep: 700ms;
   --ease-settle: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-leave: cubic-bezier(0.55, 0.06, 0.68, 0.19);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-touch: 0ms;
+    --dur-ui: 0ms;
+    --dur-move: 0ms;
+    --dur-sleep: 0ms;
+  }
 }
 
 *,
