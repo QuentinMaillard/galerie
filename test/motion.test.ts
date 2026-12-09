@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   BEAT_MS,
@@ -19,6 +21,27 @@ const css = readFileSync(
 function token(name: string): string | undefined {
   return new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1].trim()
 }
+
+const sourceRoot = fileURLToPath(
+  new URL('../src/renderer/src', import.meta.url)
+)
+
+function filesUnder(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    return entry.isDirectory() ? filesUnder(path) : [path]
+  })
+}
+
+function withoutDurationTokens(style: string): string {
+  return style
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/:root\s*\{[^}]*\}/g, '')
+}
+
+// Une durée littérale non nulle dans un style est une valeur en dur qui
+// échappe à la grammaire. Les déclarations de jetons sont retirées plus haut.
+const LITERAL_TIME = /(?:^|[^\w-])(\d*\.?\d+)(ms|s)\b/g
 
 describe('vocabulaire temporel', () => {
   it('expose les quatre durées et le battement', () => {
@@ -59,5 +82,29 @@ describe('parité CSS / TypeScript', () => {
     for (const name of ['dur-touch', 'dur-ui', 'dur-move', 'dur-sleep']) {
       expect(new RegExp(`--${name}:\\s*0ms;`).test(media)).toBe(true)
     }
+  })
+})
+
+describe('durées littérales', () => {
+  it('n’en laisse aucune dans les styles des composants', () => {
+    const svelteStyles = filesUnder(sourceRoot)
+      .filter((file) => file.endsWith('.svelte'))
+      .flatMap((file) =>
+        [...readFileSync(file, 'utf8').matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
+          (match) => [file, match[1]] as const
+        )
+      )
+
+    const offenders = [
+      [new URL('../src/renderer/src/styles/global.css', import.meta.url).pathname, css],
+      ...svelteStyles
+    ].flatMap(([file, style]) => {
+      const matches = withoutDurationTokens(style).matchAll(LITERAL_TIME)
+      return [...matches]
+        .filter((match) => Number(match[1]) !== 0)
+        .map((match) => `${file}: ${match[0].trim()}`)
+    })
+
+    expect(offenders).toEqual([])
   })
 })
