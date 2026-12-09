@@ -18,6 +18,8 @@
   import { loadCurrentMetadata } from './viewer/metadataLoader'
   import { EDGE_BAND_PX, edgeUnderPointer } from './viewer/edges'
   import type { NavigationEdge } from './viewer/edges'
+  import { pageTurnGeometry, shouldAnimatePageTurn } from './viewer/pageTurn'
+  import type { PageDirection } from './viewer/pageTurn'
   import {
     clearSwipeAccumulation,
     interpretSwipe,
@@ -30,6 +32,7 @@
   import {
     DUR_MOVE_MS,
     DUR_SLEEP_MS,
+    EASE_SETTLE,
     motionDuration,
     prefersReducedMotion
   } from './motion'
@@ -120,6 +123,13 @@
   // par la réduction de mouvement, laisserait le zoom mal borné.
   let panelClampTimer: ReturnType<typeof setTimeout> | undefined
   let swipeState = resetSwipeState()
+  // Couche sortante du feuilletage : elle reste peinte au-dessus de la
+  // nouvelle pendant les 280 ms, puis disparaît.
+  let outgoing = $state<ImageEntry | null>(null)
+  let incomingEl: HTMLDivElement | undefined = $state()
+  let outgoingEl: HTMLDivElement | undefined = $state()
+  let pageToken = 0
+  let pageAnimations: Animation[] = []
   let dragStart = { x: 0, y: 0 }
   let dragOrigin = { x: 0, y: 0 }
 
@@ -163,11 +173,84 @@
     failed = false
   }
 
+  function cancelPageTransition(): void {
+    pageToken += 1
+    for (const animation of pageAnimations) {
+      animation.cancel()
+    }
+    pageAnimations = []
+    outgoing = null
+  }
+
+  async function playPageTransition(direction: PageDirection): Promise<void> {
+    const token = ++pageToken
+    await tick()
+    if (token !== pageToken) {
+      return
+    }
+    if (!incomingEl || !outgoingEl) {
+      outgoing = null
+      return
+    }
+
+    const geometry = pageTurnGeometry(direction)
+    const duration = motionDuration(DUR_MOVE_MS)
+    const incomingAnimation = incomingEl.animate(
+      [
+        { transform: `translateX(${geometry.incomingFromX}px)`, opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1 }
+      ],
+      { duration, easing: EASE_SETTLE, fill: 'forwards' }
+    )
+    const outgoingAnimation = outgoingEl.animate(
+      [
+        { transform: 'translateX(0)', opacity: 1 },
+        { transform: `translateX(${geometry.outgoingToX}px)`, opacity: 0 }
+      ],
+      { duration, easing: EASE_SETTLE, fill: 'forwards' }
+    )
+    pageAnimations = [incomingAnimation, outgoingAnimation]
+
+    try {
+      await Promise.all([incomingAnimation.finished, outgoingAnimation.finished])
+    } catch {
+      return
+    }
+    if (token !== pageToken) {
+      return
+    }
+    incomingAnimation.cancel()
+    outgoingAnimation.cancel()
+    pageAnimations = []
+    outgoing = null
+  }
+
+  $effect(() => {
+    return () => {
+      for (const animation of pageAnimations) {
+        animation.cancel()
+      }
+      pageAnimations = []
+    }
+  })
+
   function move(delta: number): void {
+    if (transitioning || exiting) {
+      return
+    }
     const next = moveIndex(current, delta, images.length)
     if (next === current) {
       return
     }
+
+    const previous = image
+    const animate =
+      previous !== undefined &&
+      shouldAnimatePageTurn(scale, prefersReducedMotion())
+    // Une navigation pendant le geste interrompt le précédent et repart de
+    // l'état visible, sans file d'attente.
+    cancelPageTransition()
+
     // Toute lecture en vol devient périmée dès qu'on change d'œuvre, panneau
     // ouvert ou non : sa réponse ne doit jamais s'appliquer à la suivante.
     metadataRequest++
@@ -175,6 +258,11 @@
     metadataStatus = 'idle'
     current = next
     resetView()
+
+    if (animate) {
+      outgoing = previous
+      void playPageTransition(delta > 0 ? 'next' : 'previous')
+    }
   }
 
   // Dimensions réellement occupées par l'œuvre dans la fenêtre, une fois
@@ -627,6 +715,12 @@
       if (!intent) {
         return
       }
+      // Une touche maintenue ne feuillette pas toute la série : une pression,
+      // une œuvre.
+      if (event.repeat && (intent === 'previous' || intent === 'next')) {
+        event.preventDefault()
+        return
+      }
       event.preventDefault()
       if (intent === 'close-panel') {
         closePanel()
@@ -687,20 +781,41 @@
       onpointercancel={stopDragging}
       ondblclick={toggleFavorite}
     >
-      <img class="placeholder" src={image.thumbUrl} alt="" aria-hidden="true" draggable="false" />
-      <img
-        bind:this={artworkEl}
-        class="artwork"
-        class:loaded
-        src={image.fullUrl}
-        alt={failed ? `Œuvre illisible : ${displayTitle}` : displayTitle}
-        draggable="false"
-        onload={() => (loaded = true)}
-        onerror={() => {
-          failed = true
-          console.error(`Œuvre illisible : ${image.fullUrl}`)
-        }}
-      />
+      <div
+        bind:this={incomingEl}
+        class="page incoming"
+      >
+        <img class="placeholder" src={image.thumbUrl} alt="" aria-hidden="true" draggable="false" />
+        <img
+          bind:this={artworkEl}
+          class="artwork"
+          class:loaded
+          src={image.fullUrl}
+          alt={failed ? `Œuvre illisible : ${displayTitle}` : displayTitle}
+          draggable="false"
+          onload={() => (loaded = true)}
+          onerror={() => {
+            failed = true
+            console.error(`Œuvre illisible : ${image.fullUrl}`)
+          }}
+        />
+      </div>
+
+      {#if outgoing}
+        <div
+          bind:this={outgoingEl}
+          class="page outgoing"
+          aria-hidden="true"
+        >
+          <img
+            class="placeholder"
+            src={outgoing.thumbUrl}
+            alt=""
+            draggable="false"
+          />
+          <img class="artwork loaded" src={outgoing.fullUrl} alt="" draggable="false" />
+        </div>
+      {/if}
     </div>
 
     <aside
@@ -976,6 +1091,17 @@
 
   .stage.zoomed.dragging {
     cursor: grabbing;
+  }
+
+  .page {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* La couche sortante est peinte au-dessus de la nouvelle ; elle ne capte
+     rien et disparaît à la fin du geste. */
+  .page.outgoing {
+    pointer-events: none;
   }
 
   .artwork {
