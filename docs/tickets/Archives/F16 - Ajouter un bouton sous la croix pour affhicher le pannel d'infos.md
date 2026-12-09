@@ -1,5 +1,5 @@
 ---
-status: Code review
+status: Livrée
 type: feature
 order: 16
 depends_on:
