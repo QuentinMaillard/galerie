@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 8
 branch: feat/features-pretes
@@ -67,12 +67,12 @@ livré.
 
 ## Synthèse de session
 
-**2026-12-09** — État : revue signée sans réserve bloquante ; branche
-`feat/features-pretes`, jusqu'à `1573754`, 349 tests et build verts.
+**2026-12-09** — État : livrée dans `main` (`5d6fdb2`), revue signée,
+349 tests et build verts.
 Tranché : surveillance récursive par chokidar, rafales dédupliquées, écritures de
 l'app ignorées ; ajout en tête de timeline, modification relue sans écraser un
 brouillon, suppression silencieuse, déplacement reconnu à l'empreinte.
 Tranché : une suppression n'est confirmée que sur événement constaté ou scan
 complet ; un scan partiel conserve les entrées absentes et leurs dates.
 Ouvert : rien de bloquant ; la revue n'a relevé aucune dette propre à ce ticket.
-Ensuite : fusion dans `main`, puis critère constaté sur le tronc avant `Livrée`.
+Ensuite : rien ; la branche est fusionnée et supprimée.

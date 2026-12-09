@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 10
 depends_on:
@@ -78,8 +78,8 @@ traitement de l'erreur), livré.
 
 ## Synthèse de session
 
-**2026-12-09** — État : revue signée sans réserve bloquante ; branche
-`feat/features-pretes`, jusqu'à `1573754`, 349 tests et build verts.
+**2026-12-09** — État : livrée dans `main` (`5d6fdb2`), revue signée,
+349 tests et build verts.
 Tranché : sélection au seul clic modifié ; clic simple ouvre la visionneuse ; clic
 sur le fond sans effet ; `Échap` hors champ vide la sélection.
 Tranché : barre réduite aux valeurs connues, hauteur réservée, « esc pour
@@ -87,4 +87,4 @@ désélectionner » ; quitter vide champs et erreurs ; champ vide n'écrit rien.
 Tranché : le cœur bascule le lot via `setFavorite` ; le renommage suit la sélection.
 Ouvert non bloquant : un `listFavorites()` en échec ne complète pas le cache ; un
 `listMetadata()` en échec au changement de dossier laisse les favoris périmés.
-Ensuite : fusion dans `main`, puis critère constaté sur le tronc avant `Livrée`.
+Ensuite : rien ; la branche est fusionnée et supprimée.

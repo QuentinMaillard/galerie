@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 9
 depends_on:
@@ -75,8 +75,8 @@ tout le diaporama, aucune commande ne s'affiche. (Spec §6.4, §11.7)
 
 ## Synthèse de session
 
-**2026-12-09** — État : revue signée sans réserve bloquante ; branche
-`feat/features-pretes`, jusqu'à `1573754`, 349 tests et build verts.
+**2026-12-09** — État : livrée dans `main` (`5d6fdb2`), revue signée,
+349 tests et build verts.
 Tranché : 3,5 s par défaut (5/10/20/30 lus via F11, sinon 3,5 s), fondu de 1,5 s,
 fond gris foncé, aucune interface.
 Tranché : `Espace` comme `Échap` quitte le diaporama sans fermer la visionneuse ;
@@ -84,4 +84,4 @@ un second `Échap` rend la vue d'origine ; les flèches relancent une durée ple
 Tranché : état local (`slideshow`), bouclage et durée dans `viewer/slideshow.ts`,
 préchargement des voisines, ancienne couche sous la nouvelle.
 Ouvert : rien de bloquant ; la revue n'a relevé aucune dette propre à ce ticket.
-Ensuite : fusion dans `main`, puis critère constaté sur le tronc avant `Livrée`.
+Ensuite : rien ; la branche est fusionnée et supprimée.

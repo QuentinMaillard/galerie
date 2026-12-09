@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 15
 depends_on:
@@ -88,12 +88,12 @@ immédiate), livré.
 
 ## Synthèse de session
 
-**2026-12-09** — État : revue signée sans réserve bloquante ; branche
-`feat/features-pretes`, jusqu'à `1573754`, 349 tests et build verts.
+**2026-12-09** — État : livrée dans `main` (`5d6fdb2`), revue signée,
+349 tests et build verts.
 Tranché : « Vu en vrai » = mot-clé réservé dans `XMP-dc:Subject` et
 `IPTC:Keywords`, seule source de vérité, tag ordinaire ; le commentaire vit dans
 `XMP-dc:Description`, écrit à `Entrée` ou à la perte du focus.
 Tranché, assumé : après un échec d'écriture, changer d'œuvre détruit le brouillon
 de commentaire ; le réessai ne vaut que sur l'œuvre affichée.
 Ouvert : rien de bloquant ; les réserves de favoris sont consignées en F10.
-Ensuite : fusion dans `main`, puis critère constaté sur le tronc avant `Livrée`.
+Ensuite : rien ; la branche est fusionnée et supprimée.
