@@ -18,6 +18,13 @@
   import { loadCurrentMetadata } from './viewer/metadataLoader'
   import { EDGE_BAND_PX, edgeUnderPointer } from './viewer/edges'
   import type { NavigationEdge } from './viewer/edges'
+  import {
+    clearSwipeAccumulation,
+    interpretSwipe,
+    normalizeWheelDelta,
+    resetSwipeState,
+    wheelAxis
+  } from './viewer/swipe'
   import type { Rect } from './viewer/transition'
   import { displayedRectOf } from './viewer/transition'
   import {
@@ -112,6 +119,7 @@
   // Le `transitionend` ne suffit pas : une transition interrompue, ou supprimée
   // par la réduction de mouvement, laisserait le zoom mal borné.
   let panelClampTimer: ReturnType<typeof setTimeout> | undefined
+  let swipeState = resetSwipeState()
   let dragStart = { x: 0, y: 0 }
   let dragOrigin = { x: 0, y: 0 }
 
@@ -215,12 +223,42 @@
 
   function onWheel(event: WheelEvent): void {
     wake()
-    if (event.deltaY === 0) {
+    // Pendant l'entrée ou la sortie, la visionneuse ne répond pas au geste.
+    if (transitioning || exiting) {
+      return
+    }
+
+    const deltaX = normalizeWheelDelta(event.deltaX, event.deltaMode)
+    const deltaY = normalizeWheelDelta(event.deltaY, event.deltaMode)
+    const axis = wheelAxis(deltaX, deltaY)
+    if (axis === 'none') {
       return
     }
     event.preventDefault()
-    scale = nextScale(scale, event.deltaY)
-    clampOffset()
+
+    if (axis === 'vertical') {
+      swipeState = clearSwipeAccumulation(swipeState)
+      scale = nextScale(scale, event.deltaY)
+      clampOffset()
+      return
+    }
+
+    // Un geste ambigu ne devine ni le zoom ni la navigation : il est ignoré.
+    if (axis === 'ambiguous') {
+      swipeState = clearSwipeAccumulation(swipeState)
+      return
+    }
+
+    const result = interpretSwipe(
+      swipeState,
+      deltaX,
+      performance.now(),
+      scale > 1
+    )
+    swipeState = result.state
+    if (result.direction) {
+      move(result.direction === 'next' ? 1 : -1)
+    }
   }
 
   async function loadMetadata(id: string): Promise<void> {
