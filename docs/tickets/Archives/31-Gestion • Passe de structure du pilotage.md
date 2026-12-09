@@ -1,5 +1,5 @@
 ---
-status: En cours
+status: Livrée
 top_prio: false
 depends_on: []
 epic:
@@ -99,14 +99,14 @@ numéro : c'est assumé, le code n'est pas dans ce périmètre.
 
 ## À vérifier
 
-- [ ] Chaque ticket vivant est nommé `<ID>-<Type> • <Nom>`, sans `type`, `order` ni `spec` dans le frontmatter, et porte `top_prio`.
-- [ ] Les tickets livrés et refusés sont dans `Archives/` ; le kanban ne montre que le travail vivant.
-- [ ] Les colonnes du tableau sont `Backlog`, `Next up`, `En cours`, `En pause`, `À vérifier`, `À review`, `À merge`, `Refusée`.
-- [ ] `.obsidian/` n'apparaît plus dans `git status` et reste présent sur le disque.
-- [ ] Le tableau des epics affiche les dépendances ; EPIC 4, 5 et 6 existent.
-- [ ] La roadmap ne cite plus les anciens `F<n>` et dit les décisions du 2026-12-10.
-- [ ] Demander une revue avec une case de `## À vérifier` encore vide produit un warning nommant la case, et aucune revue ne démarre.
-- [ ] Aucun fichier de code n'a été modifié par la passe.
+- [x] Chaque ticket vivant est nommé `<ID>-<Type> • <Nom>`, sans `type`, `order` ni `spec` dans le frontmatter, et porte `top_prio`.
+- [x] Les tickets livrés et refusés sont dans `Archives/` ; le kanban ne montre que le travail vivant.
+- [x] Les colonnes du tableau sont `Backlog`, `Next up`, `En cours`, `En pause`, `À vérifier`, `À review`, `À merge`, `Refusée`.
+- [x] `.obsidian/` n'apparaît plus dans `git status` et reste présent sur le disque.
+- [x] Le tableau des epics affiche les dépendances ; EPIC 4, 5 et 6 existent.
+- [x] La roadmap ne cite plus les anciens `F<n>` et dit les décisions du 2026-12-10.
+- [x] Demander une revue avec une case de `## À vérifier` encore vide produit un warning nommant la case, et aucune revue ne démarre.
+- [x] Aucun fichier de code n'a été modifié par la passe.
 
 ## Synthèse de session
 
