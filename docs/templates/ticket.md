@@ -1,37 +1,44 @@
 <!--
 Modèle d'un ticket. Un fichier par ticket, dans `docs/tickets/`.
 
+Le nom du fichier porte l'identité du ticket : `<ID>-<Type> • <Nom>`, par
+exemple `13-Feature • Réglages`. L'ID est un entier attribué une seule fois, dans
+l'ordre de création, sans trou et sans réutilisation ; il ne change jamais, même
+si l'ordre de livraison change. Un ticket livré garde son ID dans l'archive.
+
 Le frontmatter est un contrat lu par `docs/tickets.base` : ne pas renommer les
 propriétés. `status` doit valoir exactement l'un des états du tableau :
-"À affiner", "Prête", "En cours", "En pause", "À vérifier", "Code review",
+"Backlog", "Next up", "En cours", "En pause", "À vérifier", "À review",
 "À merge", "Livrée", "Refusée".
-`type` doit valoir exactement : "feature", "management", "bug", "refacto",
-"other". Une feature est une capacité de l'app ; management couvre l'outillage,
-la documentation et les décisions ; bug, refacto et other parlent d'eux-mêmes.
-`order` fixe l'ordre de livraison, sans trous ni doublons.
-`depends_on` et `epic` portent des liens Obsidian (`"[[F4 — …]]"`,
-`"[[EPIC 1 — …]]"`), jamais des identifiants nus ; laisser vide quand il n'y a
-ni dépendance ni epic.
+Le type vit dans le nom du fichier, pas dans le frontmatter : il doit valoir
+exactement, en minuscules, "feature", "doc", "gestion", "bug" ou "refacto". Une
+feature est une capacité visible de l'app ; doc couvre specs, documentation,
+workflow, modèles, skills et agents ; gestion couvre la tenue du projet
+(tickets, epics, kanban, roadmap, livraisons) ; bug et refacto parlent d'eux-mêmes.
+`top_prio` est une case à cocher : vrai pour un ticket à regarder en premier,
+faux sinon. L'ID identifie ; aucune propriété d'ordre ne double le tableau.
+`depends_on` et `epic` portent des liens Obsidian vers le nom complet du fichier
+(`"[[5-Feature • Édition des champs]]"`, `"[[EPIC 1 — Créer des modes différents]]"`),
+jamais des identifiants nus ; laisser vide quand il n'y a ni dépendance ni epic.
 `branch` nomme la branche courte ouverte à l'entrée de `En cours`
-(`<type>/<slug>`, par exemple `feat/metadata-writer`) ; laisser vide avant.
+(`<type>/<slug>`, par exemple `feat/metadata-writer`, `doc/grammaire`,
+`gestion/passe-tickets`) ; laisser vide avant.
 `branch_url` porte le lien GitHub de cette branche
 (`https://github.com/QuentinMaillard/galerie/tree/<branch>`), rempli dès
 qu'elle est poussée, vidé à `Livrée` quand la branche est supprimée.
-Une fois `Livrée`, le fichier quitte `docs/tickets/` pour
-`docs/tickets/Archives/`.
+Une fois `Livrée` ou `Refusée`, le fichier rejoint `docs/tickets/Archives/` dans
+la même foulée que la transition : l'archivage n'est pas une tâche séparée.
 -->
 ---
-status: À affiner
-type: feature
-order: 99
+status: Backlog
+top_prio: false
 depends_on: []
 epic:
-spec: ""
 branch:
 branch_url:
 ---
 
-# F<n> — <nom du ticket>
+# <ID>-<Type> • <nom du ticket>
 
 **Valeur.** <une phrase, du point de vue de l'amateur : ce qu'il gagne, non ce
 que le code fait.>

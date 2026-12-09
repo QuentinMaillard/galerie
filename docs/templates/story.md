@@ -12,8 +12,8 @@ de gestes et de constats à cocher. Le critère dit ce que la story promet ; la
 vérification dit comment le constater.
 
 « Dépend de. » porte un lien Obsidian vers le ticket concerné
-(`[[F4 — Édition des champs]]`), jamais un identifiant nu ; la même dépendance
-s'écrit dans `depends_on` du frontmatter.
+(`[[5-Feature • Édition des champs]]`), jamais un identifiant nu ; la même
+dépendance s'écrit dans `depends_on` du frontmatter.
 -->
 
 ## S1 — <l'acte, à l'infinitif>

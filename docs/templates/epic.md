@@ -4,12 +4,16 @@ Modèle d'un epic. Un fichier par epic, dans `docs/epics/`.
 Un epic est une intention large qui regroupe plusieurs tickets ; il ne se
 découpe pas en stories et ne se constate pas seul : ce sont les tickets qui se
 livrent. Ses colonnes sont celles de `docs/epics.base` :
-"À affiner", "Prête", "En cours", "Livrée".
+"Backlog", "Next up", "En cours", "Livrée".
 `order` fixe l'ordre de lecture, sans trous ni doublons.
+`depends_on` porte les epics dont celui-ci hérite, sous forme de liens Obsidian
+vers le nom complet du fichier (`"[[EPIC 0 — La galerie contemplative]]"`),
+jamais des identifiants nus. Un epic fondateur laisse la liste vide.
 -->
 ---
-status: À affiner
+status: Backlog
 order: 99
+depends_on: []
 ---
 
 # EPIC <n> — <nom de l'epic>
@@ -19,6 +23,9 @@ ce que le code fait.>
 
 **Description.** <quelques lignes ou puces : ce que l'epic recouvre, ce qu'il
 exclut, et comment on saura qu'il est abouti.>
+
+**Dépend de.** <lien vers l'epic amont, ou « Rien » ; la même liste que le
+frontmatter.>
 
 ## Tickets
 

@@ -4,16 +4,12 @@ filters:
 properties:
   note.status:
     displayName: Statut
-  note.type:
-    displayName: Type
-  note.order:
-    displayName: Ordre
+  note.top_prio:
+    displayName: Top prio
   note.depends_on:
     displayName: Dépend de
   note.epic:
     displayName: EPIC
-  note.spec:
-    displayName: Spec
   note.branch:
     displayName: Branche
   note.branch_url:
@@ -28,42 +24,40 @@ views:
       property: status
       direction: ASC
     groupOrder:
-      - À affiner
-      - Prête
+      - Backlog
+      - Next up
       - En cours
       - En pause
       - À vérifier
-      - Code review
+      - À review
       - À merge
-      - Refusée
     order:
       - file.name
-      - type
-      - order
-      - depends_on
+      - top_prio
       - epic
-      - spec
-      - branch
+      - file.ctime
     sort:
-      - property: order
+      - property: top_prio
+        direction: DESC
+      - property: file.name
         direction: ASC
   - type: table
-    name: Ordre de livraison
+    name: Tous les tickets
     filters:
       and:
         - file.folder == "docs/tickets"
     order:
       - file.name
       - status
-      - type
-      - order
+      - top_prio
       - depends_on
       - epic
-      - spec
       - branch
       - branch_url
     sort:
-      - property: order
+      - property: top_prio
+        direction: DESC
+      - property: file.name
         direction: ASC
   - type: list
     name: Tickets de l'EPIC
@@ -72,9 +66,10 @@ views:
         - file.hasLink(this.file)
     order:
       - file.name
-      - type
       - status
-      - order
+      - top_prio
     sort:
-      - property: order
+      - property: top_prio
+        direction: DESC
+      - property: file.name
         direction: ASC

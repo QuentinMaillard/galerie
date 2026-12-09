@@ -6,6 +6,8 @@ properties:
     displayName: Statut
   note.order:
     displayName: Ordre
+  note.depends_on:
+    displayName: Dépend de
 views:
   - type: kanban
     name: Tableau
@@ -13,13 +15,14 @@ views:
       property: status
       direction: ASC
     groupOrder:
-      - À affiner
-      - Prête
+      - Backlog
+      - Next up
       - En cours
       - Livrée
     order:
       - file.name
       - order
+      - depends_on
     sort:
       - property: order
         direction: ASC
@@ -29,6 +32,7 @@ views:
       - file.name
       - status
       - order
+      - depends_on
     sort:
       - property: order
         direction: ASC

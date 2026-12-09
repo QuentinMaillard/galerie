@@ -25,7 +25,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 - **Sous-dossiers.** Le scan est récursif ; les sous-dossiers ne forment ni albums ni collections. Ils se lisent comme un filtre de lieu (le dossier et ses descendants) et peuvent suggérer un artiste, un type, un mouvement, une année ou un tag dans le panneau d'informations, jamais l'écrire seuls. Une suggestion n'apparaît qu'au focus du champ concerné. Le lieu proposé est le dossier parent immédiat, ou le dossier filtré si la vue en applique un ; la valeur est le dernier segment de ce lieu, sans remonter la hiérarchie ni consulter un vocabulaire. L'année ne se lit que dans ce même lieu. À la racine du coffre, aucune suggestion : le coffre n'est pas un dossier parent nommé. Les dossiers cachés (nom commençant par un point) sont ignorés.
 - Scan récursif. Formats : `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`.
 - Détection automatique des fichiers ajoutés, supprimés ou modifiés pendant que l'app tourne.
-- L'app ne déplace ni ne supprime jamais un fichier. Elle ne le renomme que pour refléter les métadonnées d'artiste, de titre et d'année (F4.5), dans le même dossier et sans jamais écraser.
+- L'app ne déplace ni ne supprime jamais un fichier. Elle ne le renomme que pour refléter les métadonnées d'artiste, de titre et d'année (ticket 6, convention de nom de fichier), dans le même dossier et sans jamais écraser.
 
 ## 4. Modèle de métadonnées (« comme un fichier audio »)
 
