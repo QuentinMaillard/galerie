@@ -2,6 +2,13 @@
   import type { ImageEntry } from '../../shared/types'
   import type { Rect, TransitionMode } from './viewer/transition'
   import { transformBetween } from './viewer/transition'
+  import {
+    DUR_MOVE_MS,
+    DUR_UI_MS,
+    EASE_LEAVE,
+    EASE_SETTLE,
+    motionDuration
+  } from './motion'
 
   let {
     image,
@@ -17,11 +24,8 @@
     onfinished: () => void
   } = $props()
 
-  // Même geste à l'entrée et à la sortie : 220 ms, ease-out, sans rebond.
-  // Le fondu de repli est plus court, pour ne pas faire attendre le regard.
-  const MOVE_MS = 220
-  const FADE_MS = 180
-
+  // Même geste à l'entrée et à la sortie : `move` se pose, le fondu de repli
+  // s'efface plus vite. La réduction de mouvement ramène les deux à zéro.
   let ghostEl: HTMLDivElement | undefined = $state()
   let animation: Animation | null = null
   let settled = false
@@ -68,8 +72,8 @@
           ]
 
     animation = ghostEl.animate(keyframes, {
-      duration: mode === 'fade' ? FADE_MS : MOVE_MS,
-      easing: 'ease-out',
+      duration: motionDuration(mode === 'fade' ? DUR_UI_MS : DUR_MOVE_MS),
+      easing: mode === 'fade' ? EASE_LEAVE : EASE_SETTLE,
       fill: 'forwards'
     })
     animation.finished.then(
