@@ -4,6 +4,10 @@ import { compareText, normalizeText } from './normalize'
 export interface OptionCount {
   value: string
   count: number
+  // Libellé affiché quand il diffère de la valeur (arbre des dossiers).
+  label?: string
+  // Profondeur d'indentation pour une liste hiérarchique ; absente ailleurs.
+  depth?: number
 }
 
 export interface VocabularyCounts {

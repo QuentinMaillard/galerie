@@ -12,6 +12,9 @@ export type TagBag = Record<string, unknown>
 // Subject, Marked) ne sont pas ambigus dans ce modèle.
 const TITLE = 'XMP:Title'
 const ARTIST = 'XMP:Creator'
+// `dc:relation` est le champ texte standard le plus proche d'une appartenance
+// à une collection ; il voyage avec le fichier comme les autres champs DC.
+const COLLECTION = 'XMP:Relation'
 const TYPE = 'XMP:Type'
 const MOVEMENT = 'XMP:IntellectualGenre'
 const DATE = 'XMP:Date'
@@ -139,6 +142,7 @@ export function toImageMetadata(input: TagBag | GroupedTags): ImageMetadata {
   return {
     title: text(tags[TITLE]),
     artist: text(tags[ARTIST]),
+    collection: text(tags[COLLECTION]),
     types: mergeTags(tags[TYPE]),
     movements: listFromText(tags[MOVEMENT]),
     year: yearText(tags[DATE]),
@@ -199,6 +203,9 @@ async function writeChanges(
   }
   if (changes.artist !== undefined) {
     tags['XMP-dc:Creator'] = changes.artist.trim() || null
+  }
+  if (changes.collection !== undefined) {
+    tags['XMP-dc:Relation'] = changes.collection.trim() || null
   }
   if (changes.types !== undefined) {
     const values = mergeTags(changes.types)

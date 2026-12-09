@@ -5,6 +5,7 @@ import type { ImageEntry, ImageMetadata } from '../src/shared/types'
 const image: ImageEntry = {
   id: 'salle/a.jpg',
   name: 'a.jpg',
+  relativePath: 'salle/a.jpg',
   width: 100,
   height: 100,
   thumbUrl: 'thumb://salle/a.jpg',
@@ -16,6 +17,7 @@ function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
   return {
     title: '',
     artist: '',
+    collection: '',
     types: [],
     movements: [],
     year: '',

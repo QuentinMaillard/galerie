@@ -11,6 +11,7 @@ function entry(id: string): ImageEntry {
   return {
     id,
     name: `${id}.jpg`,
+    relativePath: `${id}.jpg`,
     width: 100,
     height: 100,
     thumbUrl: `thumb://${id}`,
@@ -23,6 +24,7 @@ function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
   return {
     title: '',
     artist: '',
+    collection: '',
     types: [],
     movements: [],
     year: '',
@@ -43,6 +45,7 @@ describe('hasActiveFilters', () => {
     expect(hasActiveFilters(filters({ types: ['Peinture'] }))).toBe(true)
     expect(hasActiveFilters(filters({ movements: ['Impressionnisme'] }))).toBe(true)
     expect(hasActiveFilters(filters({ tags: ['nuit'] }))).toBe(true)
+    expect(hasActiveFilters(filters({ folder: 'Impressionnisme' }))).toBe(true)
     expect(hasActiveFilters(filters({ favoritesOnly: true }))).toBe(true)
   })
 })
@@ -51,6 +54,7 @@ describe('matchesFilters', () => {
   const image = entry('starry')
   const data = metadata({
     artist: 'Vincent van Gogh',
+    collection: '',
     types: ['Peinture', 'Huile'],
     movements: ['Post-impressionnisme'],
     tags: ['ciel', 'nuit']
@@ -99,6 +103,22 @@ describe('matchesFilters', () => {
     expect(
       matchesFilters(image, data, filters({ tags: ['CIEL'] }), noFavorites)
     ).toBe(true)
+  })
+
+  it('filtre sur le dossier et ses descendants, sans métadonnées', () => {
+    const nested = { ...image, relativePath: 'Impressionnisme/Monet/starry.jpg' }
+    expect(
+      matchesFilters(nested, undefined, filters({ folder: 'Impressionnisme' }), noFavorites)
+    ).toBe(true)
+    expect(
+      matchesFilters(nested, data, filters({ folder: 'Impressionnisme/Monet' }), noFavorites)
+    ).toBe(true)
+    expect(
+      matchesFilters(nested, data, filters({ folder: 'Impressionnisme/Renoir' }), noFavorites)
+    ).toBe(false)
+    expect(
+      matchesFilters(image, undefined, filters({ folder: 'Impressionnisme' }), noFavorites)
+    ).toBe(false)
   })
 
   it('filtre sur les favoris fournis par F3, pas sur la métadonnée', () => {

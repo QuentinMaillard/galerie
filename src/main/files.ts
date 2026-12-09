@@ -30,6 +30,11 @@ export async function discoverImageFilesDetailed(root: string): Promise<ImageDis
       return
     }
     for (const entry of entries) {
+      if (entry.isDirectory() && entry.name.startsWith('.')) {
+        // Un dossier caché n'appartient pas à la collection : il n'est ni
+        // scanné ni proposé dans le filtre des lieux.
+        continue
+      }
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
         await walk(full, false)
@@ -47,6 +52,13 @@ export async function discoverImageFilesDetailed(root: string): Promise<ImageDis
 
 export async function discoverImageFiles(root: string): Promise<string[]> {
   return (await discoverImageFilesDetailed(root)).files
+}
+
+// Un chemin relatif passe-t-il par un dossier caché ? Sert au watcher, qui doit
+// appliquer la même règle que le scan initial.
+export function hasHiddenDirectory(relativePath: string): boolean {
+  const segments = relativePath.split(/[\\/]/)
+  return segments.slice(0, -1).some((segment) => segment.startsWith('.'))
 }
 
 // L'identité d'une œuvre ne dépend que de son chemin relatif à la racine : ni

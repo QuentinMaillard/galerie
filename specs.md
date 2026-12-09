@@ -22,7 +22,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 
 - **Coffres.** Un coffre est un dossier existant, choisi par l'utilisateur et nommé ; l'app en connaît plusieurs et n'en ouvre qu'un à la fois. On change de coffre sans redémarrer, depuis la barre du haut ; retirer un coffre n'oublie que le lien, jamais les fichiers. Chaque coffre garde son index, ses miniatures et ses réglages ; filtres, tri et recherche repartent à zéro au changement. L'app ne crée jamais de dossier.
 - Dossier du coffre : choisi à la création du coffre, jamais modifié d'autorité par l'app.
-- **Sous-dossiers.** Le scan est récursif ; les sous-dossiers ne forment ni albums ni collections. Ils se lisent comme un filtre de lieu (le dossier et ses descendants) et peuvent suggérer un artiste ou un mouvement dans le panneau d'informations, jamais l'écrire seuls. Les dossiers cachés (nom commençant par un point) sont ignorés.
+- **Sous-dossiers.** Le scan est récursif ; les sous-dossiers ne forment ni albums ni collections. Ils se lisent comme un filtre de lieu (le dossier et ses descendants) et peuvent suggérer un artiste, un type, un mouvement, une année ou un tag dans le panneau d'informations, jamais l'écrire seuls. Une suggestion n'apparaît qu'au focus du champ concerné. Le lieu proposé est le dossier parent immédiat, ou le dossier filtré si la vue en applique un ; la valeur est le dernier segment de ce lieu, sans remonter la hiérarchie ni consulter un vocabulaire. L'année ne se lit que dans ce même lieu. À la racine du coffre, aucune suggestion : le coffre n'est pas un dossier parent nommé. Les dossiers cachés (nom commençant par un point) sont ignorés.
 - Scan récursif. Formats : `.jpg`, `.jpeg`, `.png`, `.webp`, `.tiff`.
 - Détection automatique des fichiers ajoutés, supprimés ou modifiés pendant que l'app tourne.
 - L'app ne déplace ni ne supprime jamais un fichier. Elle ne le renomme que pour refléter les métadonnées d'artiste, de titre et d'année (F4.5), dans le même dossier et sans jamais écraser.
@@ -35,6 +35,7 @@ Chaque œuvre se comporte comme un morceau de musique.
 | --- | --- | --- |
 | Titre | Titre | `XMP-dc:Title` |
 | Artiste | Artiste | `XMP-dc:Creator` |
+| Collection | Collection | `XMP-dc:Relation` |
 | Type | (type d’œuvre) | `XMP-dc:Type` (liste) |
 | Mouvement | Mouvement | `XMP-iptcCore:IntellectualGenre` (liste séparée par `;`) |
 | Année de création | Année | `XMP-dc:Date` |
@@ -56,6 +57,7 @@ Règles :
 - `XMP-xmp:Marked` est un booléen XMP standard, distinct de `XMP-xmp:Label` : les étiquettes couleur de macOS (Finder) ou de Windows ne sont ni lues ni modifiées. Le favori voyage donc avec le fichier, y compris après copie ou déplacement sur une clé USB, et reste lisible par tout outil XMP (exiftool, ExifToolGUI…) même si l'Explorateur Windows ne l'affiche pas dans ses colonnes.
 - « Vu en vrai » ne dispose d'aucun booléen XMP standard distinct de `XMP-xmp:Marked`. Il s'écrit donc comme un mot-clé réservé, `Vu en vrai`, dans `XMP-dc:Subject` et `IPTC:Keywords`, aux côtés des autres tags. La présence du mot-clé vaut vrai, son absence vaut faux ; la comparaison est insensible à la casse. L'écriture ajoute ou retire ce seul mot-clé sans toucher aux autres tags, et n'écrit rien si l'état ne change pas. Comme tout tag, il apparaît dans l'éditeur de tags, le menu des filtres et la recherche : c'est le compromis assumé d'un stockage standard et transportable. Il ne se confond jamais avec `XMP-xmp:Marked`.
 - Le commentaire est un texte brut dans `XMP-dc:Description` ; il ne remplace ni le titre ni la légende de la grille. Une seule description est lue et écrite, sans versions par langue ; vide, la propriété est supprimée du fichier.
+- La collection est une étiquette texte libre dans `XMP-dc:Relation`, sans regroupement, ordre ni couverture. Vide, la propriété est supprimée du fichier.
 - Le nom de fichier est dérivé des métadonnées : `Artiste_Titre_Annee`, espaces remplacés par `-`, année omise si vide. Après une écriture réussie de l'artiste, du titre ou de l'année, le fichier est renommé dans le même dossier, sans écrasement ; une collision est signalée et le nom reste inchangé. Si le renommage échoue, les métadonnées restent écrites et le renommage peut être réessayé. Le renommage change l'identifiant technique (dérivé du chemin relatif) : l'app met à jour son registre, ses favoris et ses caches dans la foulée.
 
 ## 5. Date d'ajout
@@ -76,10 +78,11 @@ Règles :
 
 ### 6.2 Vue plein écran (contemplation)
 
-- Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
+- Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Le panneau d'informations est ouvert par défaut ; les contrôles restent discrets et s'effacent.
 - Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la vue d'où l'on vient (grille ou timeline).
 - `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
-- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, vu en vrai, commentaire, favori, date d'ajout, chemin relatif du dossier). Masqué par défaut, il se ferme avec `I` ou `Échap`. Le chemin relatif est cliquable et révèle l'œuvre dans le gestionnaire de fichiers.
+- `⌘⇧E` (`Ctrl+Maj+E` hors macOS) : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, collection, type, mouvement, année de création, tags, vu en vrai, commentaire, favori, date d'ajout, chemin relatif du dossier). Ouvert par défaut à l'ouverture de la visionneuse ; il se ferme avec `⌘⇧E` ou `Échap` et laisse alors l'image seule. Le chemin relatif est cliquable et révèle l'œuvre dans le gestionnaire de fichiers. Les suggestions issues du dossier apparaissent dans le champ concerné au moment où il reçoit le focus.
+- La croix de fermeture est en haut à gauche. À droite, à sa place, l'icône du panneau reste toujours visible ; elle se remplit quand le panneau est ouvert et s'allège quand il est fermé.
 - `Espace` : lance le diaporama, puis le quitte (voir §6.4). Il est réservé au diaporama dans la visionneuse, même quand une commande a le focus ; `Entrée` active la commande.
 - Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
 
@@ -112,11 +115,12 @@ Règles :
 - **Filtres** (combinables) : par tag (un ou plusieurs), par artiste, par type, par mouvement, par dossier (le dossier et ses descendants), favoris uniquement.
 - **Recherche** : texte libre sur titre, artiste, type, mouvement, tags.
 - Liste des artistes, types, mouvements, tags et dossiers accessible depuis un menu simple avec le nombre d'œuvres de chacun.
+- Quand un dossier est filtré, un fil d'Ariane discret au-dessus de la grille commence par le nom du coffre, qui rouvre tout le coffre ; chaque segment suivant remonte d'un niveau.
 
 ## 8. Édition des métadonnées
 
-- Depuis le panneau `I` de la vue plein écran (édition d'une œuvre).
-- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, définition d'un artiste/type/mouvement ou bascule du coup de cœur pour toute la sélection.
+- Depuis le panneau d'informations de la vue plein écran (édition d'une œuvre).
+- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, définition d'un artiste/type/mouvement ou bascule du coup de cœur pour toute la sélection. Une fois une œuvre sélectionnée, `Tout sélectionner` (ou `⌘A`/`Ctrl+A`) étend la sélection aux œuvres visibles, donc au dossier filtré et à ses descendants.
 - Toute modification est écrite immédiatement dans le fichier (pas de bouton « Enregistrer »). Indicateur discret en cas d'erreur d'écriture, avec possibilité de réessayer.
 
 ## 9. Réglages (liste exhaustive)
@@ -127,20 +131,21 @@ Règles :
 
 ## 10. Hors périmètre (volontairement)
 
-- Pas de thème sombre, pas de comptes, pas de synchronisation cloud, pas de partage, pas d'édition d'image, pas d'import depuis le web, pas de renommage manuel ni de déplacement de fichiers (seul le renommage dérivé des métadonnées est permis), pas d'albums/collections (les tags suffisent).
+- Pas de thème sombre, pas de comptes, pas de synchronisation cloud, pas de partage, pas d'édition d'image, pas d'import depuis le web, pas de renommage manuel ni de déplacement de fichiers (seul le renommage dérivé des métadonnées est permis), pas d'albums gérés : le champ Collection est une étiquette texte, sans regroupement, ordre ni couverture.
 
 ## 11. Critères d'acceptation
 
 1. Je pointe l'app vers un dossier d'images, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
-2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, le type, le mouvement, l'année, la mention « vu en vrai » et le commentaire y sont.
+2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, la collection, le type, le mouvement, l'année, la mention « vu en vrai » et le commentaire y sont.
 3. Je filtre par un tag et je trie par artiste : la grille se met à jour instantanément.
 4. Je mets un ♥ et je filtre « favoris » : seules ces œuvres restent, y compris dans la timeline et le diaporama.
 5. Je dépose une nouvelle image dans `Art` pendant que l'app tourne : elle apparaît en tête de la timeline sans relancer.
-6. En plein écran, aucune interface n'est visible tant que je n'appuie pas sur `I`.
+6. En plein écran, le panneau d'informations est ouvert par défaut ; `⌘⇧E` le referme et laisse l'image seule.
 7. Le diaporama tourne sans interaction avec des fondus enchaînés et s'arrête avec `Échap`.
 8. J'ouvre `Claude_Monet_Impression-Sunrise_1872.jpg` sans métadonnées : le titre « Impression Sunrise », l'artiste et l'année sont écrits dans le fichier ; un fichier déjà renseigné n'est jamais écrasé, et un nom ambigu reste intact.
 9. J'ouvre deux dossiers comme coffres et je passe de l'un à l'autre sans redémarrer ; je relance l'app, elle rouvre le dernier coffre ; aucun fichier n'a été déplacé.
-10. Je filtre par un sous-dossier : seules ses œuvres et celles de ses descendants restent, dans la grille, la timeline et le diaporama ; je renomme le dossier sur le disque, le filtre suit au rescan, sans qu'aucune métadonnée n'ait été réécrite.
+10. Je filtre par un sous-dossier : seules ses œuvres et celles de ses descendants restent, dans la grille, la timeline et le diaporama ; je renomme le dossier sur le disque, le filtre suit au rescan, sans qu'aucune métadonnée n'ait été réécrite. Si le dossier filtré a disparu, le filtre retombe sur tout le coffre.
+11. Je filtre un dossier, sélectionne une œuvre puis « Tout sélectionner » (ou `⌘A`) : toutes les œuvres visibles du dossier sont sélectionnées, et l'action de masse s'y applique, descendants compris.
 
 ## 12. Questions ouvertes pour l'agent de code
 

@@ -8,6 +8,7 @@
 
   const isMac = !/Windows/.test(navigator.userAgent)
   const modifier = isMac ? '⌘' : 'Ctrl'
+  const shift = isMac ? '⇧' : 'Maj'
 
   interface Shortcut {
     keys: string[]
@@ -34,7 +35,7 @@
       title: 'Plein écran',
       shortcuts: [
         { keys: ['←', '→'], action: 'Œuvre précédente ou suivante' },
-        { keys: ['I'], action: 'Afficher ou masquer les informations' },
+        { keys: [modifier, shift, 'E'], action: 'Afficher ou masquer les informations' },
         { keys: ['F'], action: 'Ajouter ou retirer le coup de cœur' },
         { keys: ['Espace'], action: 'Lancer le diaporama' },
         { keys: ['Échap'], action: 'Fermer le panneau, puis la visionneuse' }

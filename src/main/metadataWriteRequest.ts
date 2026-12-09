@@ -21,13 +21,14 @@ const INVALID_FIELD = 'Valeur de champ invalide'
 const WRITABLE_FIELDS = new Set([
   'title',
   'artist',
+  'collection',
   'types',
   'movements',
   'year',
   'tags',
   'comment'
 ])
-const TEXT_FIELDS = ['title', 'artist', 'year', 'comment'] as const
+const TEXT_FIELDS = ['title', 'artist', 'collection', 'year', 'comment'] as const
 const LIST_FIELDS = ['types', 'movements'] as const
 
 // Le renderer n'envoie qu'un sous-ensemble des champs du modèle. On refuse les

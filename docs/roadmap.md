@@ -17,7 +17,7 @@ visionneuse, panneau, favori, édition des champs, tri/filtres/recherche,
 animations et navigation. F8 (surveillance du dossier), F9 (diaporama), F10
 (sélection multiple), F12 (feuille des raccourcis), F15 (deux champs de plus) et
 F18 (coffres à la Obsidian) sont livrées ; F11 (Réglages) reste à affiner. F23
-(Dossiers comme lieux) est `Prête`.
+(Dossiers comme lieux) est `À vérifier`.
 L'ordre de livraison suit la valeur ressentie, pas la commodité technique.
 
 ---

@@ -5,6 +5,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import KeyHints from './KeyHints.svelte'
+  import SuggestionHint from './SuggestionHint.svelte'
+  import type { FieldSuggestion } from './suggestion'
 
   let {
     label = '',
@@ -14,6 +16,7 @@
     variant = 'field',
     disabled = false,
     listId = undefined,
+    suggestion = null,
     oncommit
   }: {
     label?: string
@@ -23,6 +26,7 @@
     variant?: 'title' | 'field'
     disabled?: boolean
     listId?: string
+    suggestion?: FieldSuggestion | null
     oncommit: (value: string) => Promise<void>
   } = $props()
 
@@ -150,6 +154,10 @@
   {/if}
 
   <KeyHints visible={hintsVisible} {disabled} onenter={validate} onescape={cancel} />
+
+  {#if focused && suggestion}
+    <SuggestionHint {suggestion} />
+  {/if}
 
   {#if failed}
     <button type="button" class="retry" onclick={() => void commit(true)}>

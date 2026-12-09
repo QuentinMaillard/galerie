@@ -6,6 +6,9 @@
     options,
     selected,
     multiple,
+    showAll = false,
+    allLabel = 'Tout',
+    allCount,
     ontoggle,
     onclear
   }: {
@@ -13,6 +16,9 @@
     options: readonly OptionCount[]
     selected: readonly string[]
     multiple: boolean
+    showAll?: boolean
+    allLabel?: string
+    allCount?: number
     ontoggle: (value: string) => void
     onclear: () => void
   } = $props()
@@ -84,10 +90,28 @@
 
   {#if open}
     <div class="panel" role="group" aria-label={label}>
-      {#if displayOptions.length === 0}
+      {#if displayOptions.length === 0 && !showAll}
         <p class="empty">Aucune valeur</p>
       {:else}
         <ul>
+          {#if showAll}
+            <li>
+              <button
+                type="button"
+                class:selected={selected.length === 0}
+                aria-pressed={selected.length === 0}
+                onclick={() => {
+                  onclear()
+                  close(true)
+                }}
+              >
+                <span class="value">{allLabel}</span>
+                {#if allCount !== undefined}
+                  <span class="count">{allCount}</span>
+                {/if}
+              </button>
+            </li>
+          {/if}
           {#each displayOptions as option (option.value)}
             <li>
               <button
@@ -96,14 +120,18 @@
                 aria-pressed={selectedSet.has(option.value)}
                 onclick={() => choose(option.value)}
               >
-                <span class="value">{option.value}</span>
+                <span
+                  class="value"
+                  style:padding-left={`${(option.depth ?? 0) * 12}px`}
+                  >{option.label ?? option.value}</span
+                >
                 <span class="count">{option.count}</span>
               </button>
             </li>
           {/each}
         </ul>
       {/if}
-      {#if selected.length > 0}
+      {#if selected.length > 0 && !showAll}
         <button
           type="button"
           class="clear"

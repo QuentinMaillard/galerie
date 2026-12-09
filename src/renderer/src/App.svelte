@@ -21,6 +21,8 @@
   import { bulkKeyAction } from './library/bulkKeys'
   import { FavoriteWriter } from './favorites/favoriteWriter'
   import { countVocabulary } from './library/counts'
+  import { buildFolderOptions, folderBreadcrumb } from './library/folders'
+  import type { FolderOption } from './library/folders'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
   import { hasActiveFilters } from './library/filters'
   import type { Filters } from './library/filters'
@@ -87,10 +89,14 @@
   let query = $state('')
   let sort = $state<SortKey>('addedAt')
   let artist = $state<string | null>(null)
+  let folder = $state<string | null>(null)
   let selectedTypes = $state(new SvelteSet<string>())
   let selectedMovements = $state(new SvelteSet<string>())
   let selectedTags = $state(new SvelteSet<string>())
   let favoritesOnly = $state(false)
+  // Suggestions de dossier ignorées pendant la session : aucune trace dans le
+  // fichier, et la proposition disparaît jusqu'au prochain lancement.
+  let dismissedSuggestions = $state(new SvelteSet<string>())
   let randomRanks = $state<Map<string, number> | null>(null)
   // Une mention d'échec ne doit jamais rester à vie : elle s'efface dès qu'une
   // écriture du même fichier réussit, et au bout de huit secondes sinon.
@@ -139,6 +145,7 @@
 
   const filters = $derived<Filters>({
     artist,
+    folder,
     types: [...selectedTypes],
     movements: [...selectedMovements],
     tags: [...selectedTags],
@@ -146,6 +153,15 @@
   })
   const context = $derived({ metadata, favorites })
   const counts = $derived(countVocabulary(images, metadata))
+  const folderOptions: FolderOption[] = $derived(buildFolderOptions(images))
+  // Un dossier renommé ou déplacé disparaît des lieux connus : le filtre ne
+  // doit pas rester accroché à un chemin qui n'existe plus et vider la grille.
+  $effect(() => {
+    if (folder && !folderOptions.some((option) => option.value === folder)) {
+      folder = null
+    }
+  })
+  const folderCrumbs = $derived(folder ? folderBreadcrumb(folder) : [])
   const bulkSuggestions = $derived({
     tags: counts.tags.map((option) => option.value),
     artists: counts.artists.map((option) => option.value),
@@ -196,6 +212,7 @@
     query
     view
     artist
+    folder
     selectedTypes.size
     selectedMovements.size
     selectedTags.size
@@ -243,6 +260,18 @@
   function clearSelection(): void {
     if (selectedIds.size > 0) {
       selectedIds.clear()
+    }
+  }
+
+  // La sélection de masse suit exactement ce que la grille montre : recherche,
+  // tri et filtres en cours, donc le dossier filtré et ses descendants.
+  function selectAllVisible(): void {
+    if (view !== 'grid') {
+      return
+    }
+    selectedIds.clear()
+    for (const image of gridImages) {
+      selectedIds.add(image.id)
     }
   }
 
@@ -307,7 +336,7 @@
       bulkRenameNotices = [...bulkRenameNotices, result.renameError]
     }
     if (result.id !== id) {
-      renameImage(id, result)
+      renameImage(vaultPath, id, result)
     } else {
       metadata.set(id, result.metadata)
     }
@@ -364,6 +393,26 @@
         event.stopImmediatePropagation()
         shortcutSheetOpen = false
       }
+      return
+    }
+
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'a' &&
+      view === 'grid' &&
+      viewerIndex === null
+    ) {
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return
+      }
+      event.preventDefault()
+      selectAllVisible()
       return
     }
 
@@ -515,6 +564,7 @@
     query = ''
     sort = 'addedAt'
     artist = null
+    folder = null
     selectedTypes.clear()
     selectedMovements.clear()
     selectedTags.clear()
@@ -523,6 +573,12 @@
     // Changer de coffre ramène toujours à la grille, jamais à la timeline de
     // l'ancien dossier.
     view = 'grid'
+    // Les caches appartiennent au coffre précédent : ils ne doivent pas
+    // s'afficher une fraction de seconde pendant que le nouveau scan arrive.
+    metadata.clear()
+    favorites.clear()
+    persisted.clear()
+    dismissedSuggestions.clear()
     clearSelection()
     clearBulkFailure()
   }
@@ -546,9 +602,17 @@
     artist = artist === value ? null : value
   }
 
-  function clearFilter(category: 'artist' | 'types' | 'movements' | 'tags'): void {
+  function toggleFolder(value: string): void {
+    folder = folder === value ? null : value
+  }
+
+  function clearFilter(
+    category: 'artist' | 'folder' | 'types' | 'movements' | 'tags'
+  ): void {
     if (category === 'artist') {
       artist = null
+    } else if (category === 'folder') {
+      folder = null
     } else if (category === 'types') {
       selectedTypes.clear()
     } else if (category === 'movements') {
@@ -634,32 +698,38 @@
 
   // Le renommage change l'identifiant dérivé du chemin : la grille, les
   // favoris et l'éventuelle erreur affichée doivent suivre la même œuvre.
-  function renameImage(oldId: string, result: MetadataWriteResult): void {
+  function renamedEntry(entry: ImageEntry, result: MetadataWriteResult): ImageEntry {
+    const slash = entry.relativePath.lastIndexOf('/')
+    const dot = entry.relativePath.lastIndexOf('.')
+    const directory = slash >= 0 ? entry.relativePath.slice(0, slash + 1) : ''
+    const extension = dot > slash ? entry.relativePath.slice(dot) : ''
+    return {
+      ...entry,
+      id: result.id,
+      name: result.name,
+      relativePath: `${directory}${result.name}${extension}`,
+      thumbUrl: `thumb://${result.id}`,
+      fullUrl: `image://${result.id}`
+    }
+  }
+
+  function renameImage(
+    vaultPath: string,
+    oldId: string,
+    result: MetadataWriteResult
+  ): void {
+    if (vaultPath !== sourceFolder) {
+      return
+    }
     const found = images.find((entry) => entry.id === oldId)
     if (!found) {
       return
     }
     images = images.map((entry) =>
-      entry.id === oldId
-        ? {
-            ...entry,
-            id: result.id,
-            name: result.name,
-            thumbUrl: `thumb://${result.id}`,
-            fullUrl: `image://${result.id}`
-          }
-        : entry
+      entry.id === oldId ? renamedEntry(entry, result) : entry
     )
     viewerImages = viewerImages.map((entry) =>
-      entry.id === oldId
-        ? {
-            ...entry,
-            id: result.id,
-            name: result.name,
-            thumbUrl: `thumb://${result.id}`,
-            fullUrl: `image://${result.id}`
-          }
-        : entry
+      entry.id === oldId ? renamedEntry(entry, result) : entry
     )
     // Le fichier vient d'être relu : l'entrée du catalogue suit le nouvel id.
     metadata.delete(oldId)
@@ -818,8 +888,8 @@
 
   // Le fichier gagne sur le cache, sauf pendant une écriture en vol : la
   // réponse, lue avant la bascule, ne doit pas défaire le clic.
-  function syncFavoriteFromFile(id: string, favorite: boolean): void {
-    if (pending.has(id)) {
+  function syncFavoriteFromFile(vaultPath: string, id: string, favorite: boolean): void {
+    if (vaultPath !== sourceFolder || pending.has(id)) {
       return
     }
     rememberPersisted(id, favorite)
@@ -956,7 +1026,7 @@
         // Une modification externe de `Marked` doit atteindre le cœur de la
         // grille, pas seulement le panneau ; la garde des écritures en vol
         // évite d'écraser une bascule que l'utilisateur vient de faire.
-        syncFavoriteFromFile(entry.id, entry.metadata.favorite)
+        syncFavoriteFromFile(update.folder, entry.id, entry.metadata.favorite)
       }
     })
     const unsubscribeLibrary = window.api.onLibraryUpdated(applyLibraryUpdate)
@@ -1272,9 +1342,12 @@
       showSort={view === 'grid'}
       {filters}
       {counts}
+      folders={folderOptions}
+      imageCount={images.length}
       onquery={(value) => (query = value)}
       onsort={chooseSort}
       onartist={toggleArtist}
+      onfolder={toggleFolder}
       ontype={(value) => toggleIn(selectedTypes, value)}
       onmovement={(value) => toggleIn(selectedMovements, value)}
       ontag={(value) => toggleIn(selectedTags, value)}
@@ -1282,6 +1355,24 @@
       onfavoritesonly={() => (favoritesOnly = !favoritesOnly)}
     />
     <ActiveChips {chips} />
+
+    {#if view === 'grid' && folder}
+      <nav class="breadcrumb" aria-label="Dossier filtré">
+        <button
+          type="button"
+          title="Revenir à tout le coffre"
+          onclick={() => (folder = null)}
+        >
+          {vault.name}
+        </button>
+        {#each folderCrumbs as crumb (crumb.path)}
+          <span aria-hidden="true">/</span>
+          <button type="button" onclick={() => (folder = crumb.path)}>
+            {crumb.name}
+          </button>
+        {/each}
+      </nav>
+    {/if}
 
     {#if view === 'grid'}
       <MasonryGrid
@@ -1307,6 +1398,17 @@
         <span class="bulk-count"
           >{selectedIds.size} œuvre{selectedIds.size > 1 ? 's' : ''}</span
         >
+        {#if selectedIds.size < gridImages.length}
+          <button
+            type="button"
+            class="bulk-select-all"
+            title="Sélectionner les {gridImages.length} œuvres visibles"
+            onclick={selectAllVisible}
+            disabled={bulkBusy}
+          >
+            Tout sélectionner
+          </button>
+        {/if}
         <span class="bulk-favorite">
           <span>Coup de cœur</span>
           <button
@@ -1438,7 +1540,7 @@
             Métadonnées écrites, nom inchangé : {bulkRenameNotices.join(' ; ')}
           </p>
         {/if}
-        <span class="bulk-hint">esc pour désélectionner</span>
+        <span class="bulk-hint">{shortcutModifier}A tout sélectionner · esc pour désélectionner</span>
         <datalist id="bulk-tag-options">
           {#each bulkSuggestions.tags as option}
             <option value={option}></option>
@@ -1470,12 +1572,15 @@
       catalog={metadata}
       index={viewerIndex}
       showAddedPeriod={viewerSource === 'timeline'}
+      folderFilter={folder}
+      dismissedSuggestions={dismissedSuggestions}
       transitioning={transition?.direction === 'enter'}
       exiting={transition?.direction === 'exit'}
       onfavoritetoggle={toggleFavorite}
       onfavoriteread={syncFavoriteFromFile}
       onidentitychange={renameImage}
       oncurrentchange={(index) => (viewerIndex = index)}
+      onsuggestiondismiss={(key) => dismissedSuggestions.add(key)}
       onclose={closeViewer}
     />
   {/if}
@@ -1788,6 +1893,38 @@
   .topbar .finder:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: baseline;
+    padding: 8px 32px 0;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .breadcrumb button {
+    padding: 0;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
+  }
+
+  .breadcrumb button:hover,
+  .breadcrumb button:focus-visible {
+    color: var(--ink);
+  }
+
+  .breadcrumb button:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .banner {

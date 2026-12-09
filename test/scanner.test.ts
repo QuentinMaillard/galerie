@@ -29,9 +29,11 @@ describe('discoverImageFiles', () => {
   it('trouve récursivement les images et ignore le reste, dans un ordre stable', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
     mkdirSync(join(dir, 'sub'))
+    mkdirSync(join(dir, '.secret'))
     writeFileSync(join(dir, 'one.jpg'), 'x')
     writeFileSync(join(dir, 'two.PNG'), 'x')
     writeFileSync(join(dir, 'sub', 'three.webp'), 'x')
+    writeFileSync(join(dir, '.secret', 'hidden.jpg'), 'x')
     writeFileSync(join(dir, 'ignore.txt'), 'x')
 
     const files = await discoverImageFiles(dir)
@@ -82,11 +84,12 @@ describe('addedAtFromTimes', () => {
 })
 
 describe('toImageEntry', () => {
-  it('retire le chemin avant l’IPC, sans perdre aucun champ affiché', () => {
+  it('retire le chemin avant l’IPC et conserve le chemin relatif', () => {
     const scanned: ScannedImage = {
       id: 'a'.repeat(64),
       path: '/art/salle/one.jpg',
       name: 'one',
+      relativePath: 'salle/one.jpg',
       width: 800,
       height: 600,
       thumbUrl: `thumb://${'a'.repeat(64)}`,
@@ -102,6 +105,7 @@ describe('toImageEntry', () => {
     const entry = toImageEntry(scanned)
 
     expect(entry).not.toHaveProperty('path')
+    expect(entry.relativePath).toBe('salle/one.jpg')
     expect(entry).toEqual(expected)
   })
 })

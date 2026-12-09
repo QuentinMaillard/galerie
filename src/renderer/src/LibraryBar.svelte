@@ -5,9 +5,10 @@
   import FilterMenu from './FilterMenu.svelte'
   import type { VocabularyCounts } from './library/counts'
   import type { Filters } from './library/filters'
+  import type { FolderOption } from './library/folders'
   import type { SortKey } from './library/sort'
 
-  type ClearableCategory = 'artist' | 'types' | 'movements' | 'tags'
+  type ClearableCategory = 'artist' | 'folder' | 'types' | 'movements' | 'tags'
 
   let {
     query,
@@ -15,9 +16,12 @@
     showSort,
     filters,
     counts,
+    folders,
+    imageCount,
     onquery,
     onsort,
     onartist,
+    onfolder,
     ontype,
     onmovement,
     ontag,
@@ -29,9 +33,12 @@
     showSort: boolean
     filters: Filters
     counts: VocabularyCounts
+    folders: readonly FolderOption[]
+    imageCount: number
     onquery: (value: string) => void
     onsort: (sort: SortKey) => void
     onartist: (value: string) => void
+    onfolder: (value: string) => void
     ontype: (value: string) => void
     onmovement: (value: string) => void
     ontag: (value: string) => void
@@ -53,6 +60,19 @@
   {/if}
 
   <div class="menus">
+    {#if folders.length > 0}
+      <FilterMenu
+        label="Dossier"
+        options={folders}
+        selected={filters.folder ? [filters.folder] : []}
+        multiple={false}
+        showAll
+        allLabel="Tout le coffre"
+        allCount={imageCount}
+        ontoggle={onfolder}
+        onclear={() => onclear('folder')}
+      />
+    {/if}
     <FilterMenu
       label="Artiste"
       options={counts.artists}

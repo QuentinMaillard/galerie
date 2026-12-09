@@ -15,9 +15,18 @@ describe('viewerIntent', () => {
     expect(viewerIntent('ArrowRight', false)).toBe('next')
   })
 
-  it('ouvre le panneau d’informations avec I', () => {
-    expect(viewerIntent('i', false)).toBe('toggle-info')
-    expect(viewerIntent('I', true)).toBe('toggle-info')
+  it('bascule le panneau d’informations avec ⌘⇧E ou Ctrl+Maj+E', () => {
+    expect(viewerIntent('e', false, { metaKey: true, shiftKey: true })).toBe('toggle-info')
+    expect(viewerIntent('E', true, { metaKey: true, shiftKey: true })).toBe('toggle-info')
+    expect(viewerIntent('e', false, { ctrlKey: true, shiftKey: true })).toBe('toggle-info')
+  })
+
+  it('n’ouvre pas le panneau sans la combinaison complète', () => {
+    expect(viewerIntent('e', false)).toBeNull()
+    expect(viewerIntent('i', false)).toBeNull()
+    expect(viewerIntent('e', false, { metaKey: true })).toBeNull()
+    expect(viewerIntent('e', false, { shiftKey: true })).toBeNull()
+    expect(viewerIntent('e', false, { metaKey: true, shiftKey: true, altKey: true })).toBeNull()
   })
 
   it('bascule le favori avec F', () => {

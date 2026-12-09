@@ -20,6 +20,7 @@ describe('toImageMetadata', () => {
     const metadata = toImageMetadata({
       'XMP:Title': '  La Tempête  ',
       'XMP:Creator': 'Anders Zorn',
+      'XMP:Relation': '  Collection de la mer  ',
       'XMP:Type': ['Peinture à l’huile', 'Gravure'],
       'XMP:IntellectualGenre': 'Impressionnisme; Japonisme',
       'XMP:Date': [1888],
@@ -31,6 +32,7 @@ describe('toImageMetadata', () => {
     expect(metadata).toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
+      collection: 'Collection de la mer',
       types: ['Peinture à l’huile', 'Gravure'],
       movements: ['Impressionnisme', 'Japonisme'],
       year: '1888',
@@ -44,6 +46,7 @@ describe('toImageMetadata', () => {
     expect(toImageMetadata({})).toEqual({
       title: '',
       artist: '',
+      collection: '',
       types: [],
       movements: [],
       year: '',
@@ -171,11 +174,12 @@ describe('writeMetadata', () => {
     )
   })
 
-  it('écrit artiste, types, mouvements et année dans leurs groupes respectifs', async () => {
+  it('écrit artiste, collection, types, mouvements et année dans leurs groupes respectifs', async () => {
     vi.mocked(exiftool.write).mockResolvedValue({} as never)
 
     await writeMetadata(file, {
       artist: 'Zorn',
+      collection: '  Collection de la mer  ',
       types: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
       movements: ['Impressionnisme', 'Japonisme'],
       year: '1888'
@@ -185,6 +189,7 @@ describe('writeMetadata', () => {
       file,
       {
         'XMP-dc:Creator': 'Zorn',
+        'XMP-dc:Relation': 'Collection de la mer',
         'XMP-dc:Type': ['Peinture à l’huile', 'Gravure'],
         'XMP-iptcCore:IntellectualGenre': 'Impressionnisme; Japonisme',
         'XMP-dc:Date': '1888'
@@ -223,6 +228,7 @@ describe('writeMetadata', () => {
     await writeMetadata(file, {
       title: '',
       artist: '   ',
+      collection: '   ',
       types: [],
       movements: [],
       year: '  ',
@@ -235,6 +241,7 @@ describe('writeMetadata', () => {
       {
         'XMP-dc:Title': null,
         'XMP-dc:Creator': null,
+        'XMP-dc:Relation': null,
         'XMP-dc:Type': null,
         'XMP-iptcCore:IntellectualGenre': null,
         'XMP-dc:Date': null,

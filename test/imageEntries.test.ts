@@ -5,6 +5,7 @@ import type { ImageEntry } from '../src/shared/types'
 const existing: ImageEntry = {
   id: 'a',
   name: 'a.jpg',
+  relativePath: 'a.jpg',
   width: 1200,
   height: 800,
   thumbUrl: 'thumb://a',

@@ -60,6 +60,7 @@ function isImageMetadata(value: unknown): value is ImageMetadata {
   return (
     typeof value.title === 'string' &&
     typeof value.artist === 'string' &&
+    (value.collection === undefined || typeof value.collection === 'string') &&
     typeof value.year === 'string' &&
     typeof value.favorite === 'boolean' &&
     typeof value.comment === 'string' &&
@@ -103,6 +104,11 @@ function load(file: string): StoredIndex {
             const clean = { ...entry }
             delete clean.metadata
             return clean
+          }
+          // Les index écrits avant l'ajout de Collection n'ont pas ce champ :
+          // on le complète sans jeter le cache de métadonnées.
+          if (entry.metadata !== undefined && entry.metadata.collection === undefined) {
+            return { ...entry, metadata: { ...entry.metadata, collection: '' } }
           }
           return entry
         })
@@ -549,12 +555,14 @@ export class LibraryIndex {
     if (from === to && moved.id === newId) {
       return
     }
-    moved.path = to
-    moved.id = newId
-    // Une entrée périmée au chemin cible créerait un doublon : on l'écarte.
-    this.data.folders[folder] = entries.filter(
-      (entry) => entry === moved || entry.path !== to
-    )
+    // Remplacer l'entrée plutôt que la muter : un appelant qui garde la
+    // référence d'origine (le watcher, pour annoncer le déplacement au
+    // renderer) doit encore pouvoir lire l'ancien identifiant et l'ancien
+    // chemin. Sinon il annonce un déplacement de l'œuvre vers elle-même.
+    const next = entries.filter((entry) => entry.path !== to || entry === moved)
+    const index = next.indexOf(moved)
+    next[index] = { ...moved, path: to, id: newId }
+    this.data.folders[folder] = next
     save(this.file, this.data)
   }
 }

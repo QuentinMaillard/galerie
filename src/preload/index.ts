@@ -19,6 +19,8 @@ const api: RendererApi = {
     ipcRenderer.invoke(IPC.renameVault, path, name),
   removeVault: (path: string) => ipcRenderer.invoke(IPC.removeVault, path),
   revealVault: (path: string) => ipcRenderer.invoke(IPC.revealVault, path),
+  revealImage: (vaultPath: string, id: string) =>
+    ipcRenderer.invoke(IPC.revealImage, vaultPath, id),
   listMetadata: (vaultPath: string) => ipcRenderer.invoke(IPC.listMetadata, vaultPath),
   readMetadata: (vaultPath: string, id: string) =>
     ipcRenderer.invoke(IPC.readMetadata, vaultPath, id),

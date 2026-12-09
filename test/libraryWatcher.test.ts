@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,6 +54,28 @@ describe('watchLibrary', () => {
 
     writeFileSync(join(dir, 'notes.txt'), 'pas une image')
     await new Promise((resolve) => setTimeout(resolve, 500))
+
+    expect(added).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('ignore les images d’un dossier caché', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'galerie-watch-'))
+    const hidden = join(dir, '.secret')
+    const added: string[] = []
+    mkdirSync(hidden)
+
+    const watcher = watchLibrary(dir, {
+      upsert: (path) => {
+        added.push(path)
+      },
+      remove: () => {}
+    })
+    watchers.push(watcher)
+    await watcher.ready
+
+    writeFileSync(join(hidden, 'oeuvre.jpg'), 'contenu')
+    await new Promise((resolve) => setTimeout(resolve, 800))
 
     expect(added).toEqual([])
     rmSync(dir, { recursive: true, force: true })

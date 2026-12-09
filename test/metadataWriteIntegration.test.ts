@@ -48,6 +48,7 @@ describe('writeMetadata', () => {
     await writeMetadata(file, {
       title: 'La Tempête',
       artist: 'Anders Zorn',
+      collection: 'Collection test',
       types: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
       movements: ['Romantisme', 'Japonisme'],
       year: '1888',
@@ -57,6 +58,7 @@ describe('writeMetadata', () => {
     await expect(readImageMetadata(file)).resolves.toMatchObject({
       title: 'La Tempête',
       artist: 'Anders Zorn',
+      collection: 'Collection test',
       types: ['Peinture à l’huile', 'Gravure'],
       movements: ['Romantisme', 'Japonisme'],
       year: '1888',

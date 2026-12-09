@@ -4,18 +4,22 @@
 
 <script lang="ts">
   import KeyHints from './KeyHints.svelte'
+  import SuggestionHint from './SuggestionHint.svelte'
+  import type { FieldSuggestion } from './suggestion'
 
   let {
     label,
     values,
     options,
     disabled = false,
+    suggestion = null,
     onchange
   }: {
     label: string
     values: readonly string[]
     options: readonly string[]
     disabled?: boolean
+    suggestion?: FieldSuggestion | null
     onchange: (values: string[]) => Promise<void>
   } = $props()
 
@@ -186,6 +190,10 @@
   />
 
   <KeyHints visible={hintsVisible} {disabled} onenter={confirm} onescape={cancel} />
+
+  {#if focused && suggestion}
+    <SuggestionHint {suggestion} />
+  {/if}
 
   {#if open && (filtered.length > 0 || creatable)}
     <ul id={listId} class="options" role="listbox">

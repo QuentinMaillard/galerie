@@ -38,6 +38,7 @@ export interface LibraryReload {
 export interface ImageMetadata {
   title: string
   artist: string
+  collection: string
   types: string[]
   movements: string[]
   year: string
@@ -51,6 +52,7 @@ export interface ImageMetadata {
 export interface MetadataChanges {
   title?: string
   artist?: string
+  collection?: string
   types?: string[]
   movements?: string[]
   year?: string
@@ -70,6 +72,9 @@ export interface Vocabulary {
 export interface ImageEntry {
   id: string
   name: string
+  // Chemin du fichier relatif au coffre, séparateurs « / ». Le renderer en
+  // déduit le lieu de l'œuvre sans recevoir le chemin absolu.
+  relativePath: string
   width: number
   height: number
   thumbUrl: string
@@ -119,6 +124,9 @@ export interface RendererApi {
   // Résout avec le message d'erreur du système, ou null si le dossier s'est
   // ouvert. Le renderer ne peut pas ouvrir le Finder lui-même.
   revealVault(path: string): Promise<string | null>
+  // Révèle le fichier dans le Finder. Faux si le dossier a disparu : l'action
+  // reste alors silencieusement inerte.
+  revealImage(vaultPath: string, id: string): Promise<boolean>
   listMetadata(vaultPath: string): Promise<ImageCatalog>
   readMetadata(vaultPath: string, id: string): Promise<ImageMetadata>
   backfillMetadata(vaultPath: string, id: string): Promise<ImageMetadata>
@@ -144,6 +152,7 @@ export const IPC = {
   renameVault: 'vault:rename',
   removeVault: 'vault:remove',
   revealVault: 'vault:reveal',
+  revealImage: 'image:reveal',
   listMetadata: 'metadata:list',
   catalogUpdated: 'catalog:updated',
   libraryUpdated: 'library:updated',

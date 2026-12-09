@@ -22,6 +22,7 @@ function entry(path: string, overrides: Partial<Parameters<LibraryIndex['reconci
 const metadata = {
   title: 'Nuit étoilée',
   artist: 'Van Gogh',
+  collection: '',
   types: ['Peinture'],
   movements: ['Post-impressionnisme'],
   year: '1889',
@@ -321,6 +322,19 @@ describe('LibraryIndex', () => {
 
     expect(index.metadataMap(folder).get('nouveau')).toEqual(metadata)
     expect(index.metadataMap(folder).has('ancien')).toBe(false)
+  })
+
+  it('garde l’ancienne identité lisible après un déplacement', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/ancien.jpg', { id: 'ancien' })])
+    // Le watcher garde cette référence pour annoncer l'ancien id au renderer.
+    const before = index.findByPath(folder, '/art/ancien.jpg')
+
+    index.move(folder, '/art/ancien.jpg', '/art/nouveau.jpg', 'nouveau')
+
+    expect(before).toMatchObject({ path: '/art/ancien.jpg', id: 'ancien' })
+    expect(index.findByPath(folder, '/art/ancien.jpg')).toBeUndefined()
+    expect(index.findByPath(folder, '/art/nouveau.jpg')?.id).toBe('nouveau')
   })
 
   it('tolère un ancien index sans id ni métadonnées', () => {

@@ -10,6 +10,7 @@ function deps(overrides: Partial<Parameters<typeof writeMetadataFor>[2]> = {}) {
     write: vi.fn(async () => ({
       title: '',
       artist: '',
+      collection: '',
       types: [],
       movements: [],
       year: '',
@@ -120,6 +121,7 @@ describe('writeMetadataFor', () => {
     expect(written.metadata).toEqual({
       title: '',
       artist: '',
+      collection: '',
       types: [],
       movements: [],
       year: '',
@@ -151,6 +153,17 @@ describe('writeMetadataFor', () => {
     expect(written.changes).toEqual({ comment: 'Vue à Orsay' })
     expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
       comment: 'Vue à Orsay'
+    })
+  })
+
+  it('transmet la collection comme un champ texte', async () => {
+    const spies = deps()
+
+    const written = await writeMetadataFor(knownId, { collection: 'Collection test' }, spies)
+
+    expect(written.changes).toEqual({ collection: 'Collection test' })
+    expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
+      collection: 'Collection test'
     })
   })
 

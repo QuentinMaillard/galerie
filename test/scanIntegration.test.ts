@@ -63,6 +63,7 @@ describe('readImageMetadata', () => {
     await expect(readImageMetadata(annotated)).resolves.toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
+      collection: '',
       types: ['Peinture à l’huile', 'Gravure'],
       movements: ['Portrait', 'Baroque'],
       year: '1888',

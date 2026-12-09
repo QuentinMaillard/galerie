@@ -6,6 +6,7 @@ function entry(id: string, addedAt: number): ImageEntry {
   return {
     id,
     name: `${id}.jpg`,
+    relativePath: `${id}.jpg`,
     width: 100,
     height: 100,
     thumbUrl: `thumb://${id}`,

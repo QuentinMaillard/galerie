@@ -13,6 +13,13 @@
   import CommentField from './editing/CommentField.svelte'
   import TagEditor from './editing/TagEditor.svelte'
   import MultiSelect from './editing/MultiSelect.svelte'
+  import type { FieldSuggestion } from './editing/suggestion'
+  import { parentFolder } from './library/folders'
+  import {
+    folderSuggestion,
+    yearSuggestion
+  } from './library/folderSuggestions'
+  import { normalizeText } from './library/normalize'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
   import { isSeen, withSeen } from './editing/seen'
   import { moveIndex } from './viewer/navigation'
@@ -53,13 +60,16 @@
     favorites,
     catalog,
     showAddedPeriod,
+    folderFilter = null,
+    dismissedSuggestions,
     transitioning = false,
     exiting = false,
     onclose,
     onfavoritetoggle,
     onfavoriteread,
     onidentitychange,
-    oncurrentchange
+    oncurrentchange,
+    onsuggestiondismiss
   }: {
     vaultPath: string
     images: ImageEntry[]
@@ -69,6 +79,11 @@
     // d'être relue et complétée à chaque navigation.
     catalog: ReadonlyMap<string, ImageMetadata>
     showAddedPeriod: boolean
+    // Le filtre dossier actif est le lieu de la vue d'où l'on a ouvert l'œuvre.
+    // À défaut, la suggestion vient du dossier parent immédiat du fichier.
+    folderFilter?: string | null
+    // Suggestions ignorées pendant la session, par œuvre, champ et valeur.
+    dismissedSuggestions: ReadonlySet<string>
     // Pendant l'animation d'entrée, l'interface de la visionneuse reste tue.
     transitioning?: boolean
     // Pendant la sortie, la visionneuse n'est plus qu'un plan transparent et
@@ -76,11 +91,12 @@
     exiting?: boolean
     onclose: (payload: { rect: Rect | null; image: ImageEntry }) => void
     onfavoritetoggle: (id: string) => void
-    onfavoriteread: (id: string, favorite: boolean) => void
-    onidentitychange: (oldId: string, result: MetadataWriteResult) => void
+    onfavoriteread: (vaultPath: string, id: string, favorite: boolean) => void
+    onidentitychange: (vaultPath: string, oldId: string, result: MetadataWriteResult) => void
     // App suit l'œuvre réellement affichée : un index figé au montage
     // divergerait dès la première navigation.
     oncurrentchange: (index: number) => void
+    onsuggestiondismiss: (key: string) => void
   } = $props()
 
   const IDLE_DELAY_MS = DUR_SLEEP_MS
@@ -109,7 +125,10 @@
   let hoverEdge = $state<NavigationEdge | null>(null)
   let loaded = $state(false)
   let failed = $state(false)
-  let panelOpen = $state(false)
+  // Le panneau d'informations accompagne l'œuvre dès son ouverture : la vue
+  // plein écran montre l'image et ce qu'on sait d'elle. `I` ou `Échap` le
+  // referment pour rendre l'image seule.
+  let panelOpen = $state(true)
   // Chaque fermeture du panneau jette les brouillons en cours : les champs
   // sont remontés via la clé d'édition, sans écrire ni rouvrir de dialogue.
   let editEpoch = $state(0)
@@ -178,6 +197,62 @@
   // l'intérieur de la visionneuse sans remonter l'index à App.
   const favorite = $derived(image !== undefined && favorites.has(image.id))
   const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
+  // Le chemin se lit depuis le dossier qui contient l'œuvre, jamais depuis le
+  // fichier lui-même : c'est le lieu qui intéresse l'amateur.
+  const relativeFolder = $derived(image ? parentFolder(image.relativePath) : '')
+  const revealLabel = /Windows/.test(navigator.userAgent) ? "l'Explorateur" : 'le Finder'
+  const panelShortcut = /Windows/.test(navigator.userAgent) ? 'Ctrl+Maj+E' : '⌘⇧E'
+  const movementOptions = $derived(
+    mergeOptions(MOVEMENT_OPTIONS, vocabulary.movements)
+  )
+  // Le filtre dossier, quand il est actif, est le lieu de la vue d'origine ;
+  // sinon seul le dossier parent immédiat de l'œuvre parle.
+  const suggestionFolder = $derived(folderFilter ?? relativeFolder)
+  const artistSuggestionValue = $derived(
+    metadataStatus === 'loaded' &&
+      imageMetadata &&
+      !imageMetadata.artist.trim() &&
+      suggestionFolder
+      ? folderSuggestion(suggestionFolder)
+      : null
+  )
+  const typeSuggestionValue = $derived(
+    metadataStatus === 'loaded' &&
+      imageMetadata &&
+      imageMetadata.types.length === 0 &&
+      suggestionFolder
+      ? folderSuggestion(suggestionFolder)
+      : null
+  )
+  const movementSuggestionValue = $derived(
+    metadataStatus === 'loaded' &&
+      imageMetadata &&
+      imageMetadata.movements.length === 0 &&
+      suggestionFolder
+      ? folderSuggestion(suggestionFolder)
+      : null
+  )
+  const yearSuggestionValue = $derived(
+    metadataStatus === 'loaded' &&
+      imageMetadata &&
+      !imageMetadata.year.trim() &&
+      suggestionFolder
+      ? yearSuggestion(suggestionFolder)
+      : null
+  )
+  const tagSuggestionValue = $derived.by(() => {
+    if (metadataStatus !== 'loaded' || !imageMetadata || !suggestionFolder) {
+      return null
+    }
+    const value = folderSuggestion(suggestionFolder)
+    if (!value) {
+      return null
+    }
+    const normalized = normalizeText(value)
+    return imageMetadata.tags.some((tag) => normalizeText(tag) === normalized)
+      ? null
+      : value
+  })
   const seenInReal = $derived(isSeen(imageMetadata?.tags ?? []))
   $effect(() => {
     if (!seenBusy) {
@@ -540,7 +615,7 @@
       // rafraîchit dès que l'étiquette réelle est connue. Sauf si une bascule
       // a eu lieu entre-temps : sa réponse serait périmée.
       if ((toggles.get(id) ?? 0) === togglesAtStart) {
-        onfavoriteread(id, result.favorite)
+        onfavoriteread(vaultPath, id, result.favorite)
       }
     } catch (error) {
       if (request !== metadataRequest) {
@@ -609,13 +684,13 @@
     }
     renameNotice = result.renameError ?? null
     if (result.id !== id) {
-      onidentitychange(id, result)
+      onidentitychange(vaultPath, id, result)
     }
     void loadVocabulary(true)
   }
 
   async function commitField(
-    field: 'title' | 'artist' | 'year' | 'comment',
+    field: 'title' | 'artist' | 'collection' | 'year' | 'comment',
     value: string
   ): Promise<void> {
     const id = image?.id
@@ -665,10 +740,53 @@
     await applyWrite(id, { [field]: [...values] })
   }
 
+  type SuggestionField = 'artist' | 'type' | 'movement' | 'year' | 'tag'
+
+  function suggestionKey(field: SuggestionField, value: string): string {
+    return `${vaultPath}\u0000${image?.id ?? ''}\u0000${field}\u0000${value}`
+  }
+
+  function isSuggestionDismissed(field: SuggestionField, value: string): boolean {
+    return dismissedSuggestions.has(suggestionKey(field, value))
+  }
+
+  function dismissSuggestion(field: SuggestionField, value: string): void {
+    onsuggestiondismiss(suggestionKey(field, value))
+  }
+
+  // La proposition n'existe que dans le champ qui a le focus. On la construit
+  // ici pour que les quatre champs partagent la même règle d'ignorance.
+  function buildSuggestion(
+    field: SuggestionField,
+    label: string,
+    value: string | null,
+    accept: (value: string) => Promise<void>
+  ): FieldSuggestion | null {
+    if (!value || isSuggestionDismissed(field, value)) {
+      return null
+    }
+    return {
+      label,
+      value,
+      onaccept: () => accept(value),
+      ondismiss: () => dismissSuggestion(field, value)
+    }
+  }
+
+  async function revealCurrent(): Promise<void> {
+    if (!image) {
+      return
+    }
+    try {
+      await window.api.revealImage(vaultPath, image.id)
+    } catch (error) {
+      // Le chemin peut avoir disparu entre le scan et le clic : l'action reste
+      // sans effet, mais l'échec ne doit pas passer sous silence.
+      console.error('Révélation dans le Finder impossible', error)
+    }
+  }
+
   const typeOptions = $derived(mergeOptions(TYPE_OPTIONS, vocabulary.types))
-  const movementOptions = $derived(
-    mergeOptions(MOVEMENT_OPTIONS, vocabulary.movements)
-  )
 
   // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
   // `transitionend` les corrige une fois la largeur posée. Le focus entre
@@ -924,12 +1042,14 @@
 
     function onKeydown(event: KeyboardEvent): void {
       // Une saisie dans le panneau ne doit jamais déclencher les raccourcis de
-      // la visionneuse : `i` se tape, `Échap` annule le champ.
+      // la visionneuse, sauf le raccourci global du panneau : `i` se tape,
+      // mais ⌘⇧E garde son rôle.
       const target = event.target
-      if (
+      const editing =
         target instanceof HTMLElement &&
-        target.closest('input, textarea, [contenteditable="true"]')
-      ) {
+        target.closest('input, textarea, [contenteditable="true"]') !== null
+      const intent = viewerIntent(event.key, panelOpen, event)
+      if (editing && intent !== 'toggle-info') {
         return
       }
 
@@ -944,7 +1064,6 @@
         return
       }
 
-      const intent = viewerIntent(event.key, panelOpen)
       if (!intent) {
         return
       }
@@ -1120,7 +1239,18 @@
             disabled={metadataStatus !== 'loaded'}
             suggestions={vocabulary.artists}
             listId="artist-options"
+            suggestion={buildSuggestion('artist', 'artiste', artistSuggestionValue, (value) =>
+              commitField('artist', value)
+            )}
             oncommit={(value) => commitField('artist', value)}
+          />
+
+          <TextField
+            label="Collection"
+            value={imageMetadata?.collection ?? ''}
+            placeholder={metadataStatus === 'loading' ? '…' : 'Nom de la collection'}
+            disabled={metadataStatus !== 'loaded'}
+            oncommit={(value) => commitField('collection', value)}
           />
 
           <MultiSelect
@@ -1128,6 +1258,9 @@
             values={imageMetadata?.types ?? []}
             options={typeOptions}
             disabled={metadataStatus !== 'loaded'}
+            suggestion={buildSuggestion('type', 'type', typeSuggestionValue, (value) =>
+              commitList('types', [value])
+            )}
             onchange={(values) => commitList('types', values)}
           />
 
@@ -1136,6 +1269,9 @@
             values={imageMetadata?.movements ?? []}
             options={movementOptions}
             disabled={metadataStatus !== 'loaded'}
+            suggestion={buildSuggestion('movement', 'mouvement', movementSuggestionValue, (value) =>
+              commitList('movements', [value])
+            )}
             onchange={(values) => commitList('movements', values)}
           />
 
@@ -1144,6 +1280,9 @@
             value={imageMetadata?.year ?? ''}
             placeholder={metadataStatus === 'loading' ? '…' : '1888'}
             disabled={metadataStatus !== 'loaded'}
+            suggestion={buildSuggestion('year', 'année', yearSuggestionValue, (value) =>
+              commitField('year', value)
+            )}
             oncommit={(value) => commitField('year', value)}
           />
 
@@ -1152,6 +1291,9 @@
             disabled={metadataStatus !== 'loaded'}
             suggestions={vocabulary.tags}
             listId="tag-options"
+            suggestion={buildSuggestion('tag', 'tag', tagSuggestionValue, (value) =>
+              commitTags([...(imageMetadata?.tags ?? []), value])
+            )}
             onchange={commitTags}
           />
 
@@ -1210,6 +1352,19 @@
           <span class="label">Date d'ajout</span>
           <p class="value">{formatAddedAt(image.addedAt)}</p>
         </div>
+
+        <div class="field">
+          <span class="label">Dossier</span>
+          <button
+            type="button"
+            class="path"
+            aria-label={`Révéler l'œuvre dans ${revealLabel}`}
+            title={`Révéler l'œuvre dans ${revealLabel}`}
+            onclick={() => void revealCurrent()}
+          >
+            {relativeFolder || 'Racine du coffre'}
+          </button>
+        </div>
       </div>
     </aside>
   {/if}
@@ -1221,6 +1376,30 @@
       </div>
     {/key}
   {/if}
+
+  <button
+    bind:this={infoButtonEl}
+    class="control panel-toggle"
+    type="button"
+    aria-label={panelOpen ? 'Fermer le panneau d’informations' : 'Ouvrir le panneau d’informations'}
+    title={`${panelOpen ? 'Fermer' : 'Ouvrir'} le panneau d’informations (${panelShortcut})`}
+    aria-expanded={panelOpen}
+    aria-controls="viewer-info-panel"
+    aria-keyshortcuts="Meta+Shift+E Control+Shift+E"
+    onpointerenter={holdInterface}
+    onpointerleave={releaseInterface}
+    onfocusin={holdFocus}
+    onfocusout={releaseFocus}
+    onclick={() => void toggleInfo(infoButtonEl)}
+  >
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+      <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="1.5" />
+      {#if panelOpen}
+        <rect class="panel-fill" x="12" y="4.25" width="5" height="11.5" rx="1" />
+      {/if}
+      <path d="M11.75 4v12" />
+    </svg>
+  </button>
 
   <div
     class="controls"
@@ -1244,23 +1423,6 @@
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    </button>
-
-    <button
-      bind:this={infoButtonEl}
-      class="control info-toggle"
-      type="button"
-      aria-label={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
-      title={panelOpen ? 'Fermer les informations' : 'Ouvrir les informations'}
-      aria-expanded={panelOpen}
-      aria-controls="viewer-info-panel"
-      onpointerenter={holdInterface}
-      onpointerleave={releaseInterface}
-      onclick={() => void toggleInfo(infoButtonEl)}
-    >
-      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-        <path d="M10 5.5h.01M10 9.5v5.5" />
       </svg>
     </button>
 
@@ -1442,7 +1604,7 @@
     height: 100%;
     flex-direction: column;
     gap: 14px;
-    padding: 120px 28px 32px;
+    padding: 76px 28px 32px;
     overflow-y: auto;
     overflow-x: hidden;
     /* Focus programmatique à l'ouverture : le panneau est déjà visible, un
@@ -1479,6 +1641,33 @@
 
   .value.empty {
     color: var(--muted);
+  }
+
+  .path {
+    align-self: flex-start;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
+  }
+
+  .path:hover {
+    color: var(--ink);
+  }
+
+  .path:focus-visible {
+    color: var(--ink);
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .notice {
@@ -1653,16 +1842,22 @@
   .close {
     position: absolute;
     top: 12px;
-    right: 14px;
+    left: 14px;
   }
 
-  /* Même colonne que `.close` : 12 px du haut + 46 px de bouton + 8 px d'écart.
-     Toute retouche de l'un demande de réaligner l'autre, et le `padding-top`
-     de `.panel-inner` qui dégage la pile. */
-  .info-toggle {
+  /* Le panneau vit sur la droite : son bouton reste à la place de l'ancienne
+     croix, toujours visible, même quand le reste de l'interface s'efface. */
+  .panel-toggle {
     position: absolute;
-    top: 66px;
+    top: 12px;
     right: 14px;
+    z-index: 3;
+  }
+
+  .panel-toggle .panel-fill {
+    fill: currentColor;
+    stroke: none;
+    opacity: 0.38;
   }
 
   .added-period {

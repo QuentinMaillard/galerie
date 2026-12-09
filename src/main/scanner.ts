@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import type { Stats } from 'node:fs'
-import { basename, extname, relative } from 'node:path'
+import { basename, extname, relative, sep } from 'node:path'
 import sharp from 'sharp'
 import { discoverImageFilesDetailed, stableId } from './files'
 import { addedAtFromTimes } from './dates'
@@ -56,11 +56,13 @@ export async function scanFile(
 
   const { width, height } =
     cachedDimensions?.(file, stats) ?? (await readDimensions(file))
-  const id = stableId(relative(root, file))
+  const relativePath = relative(root, file)
+  const id = stableId(relativePath)
 
   return {
     id,
     path: file,
+    relativePath: relativePath.split(sep).join('/'),
     name: basename(file, extname(file)),
     width,
     height,
@@ -115,6 +117,7 @@ export function toImageEntry(image: ScannedImage): ImageEntry {
   return {
     id: image.id,
     name: image.name,
+    relativePath: image.relativePath,
     width: image.width,
     height: image.height,
     thumbUrl: image.thumbUrl,

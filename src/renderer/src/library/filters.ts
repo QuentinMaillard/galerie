@@ -1,8 +1,10 @@
 import type { ImageEntry, ImageMetadata } from '../../../shared/types'
+import { isInFolder } from './folders'
 import { normalizeText } from './normalize'
 
 export interface Filters {
   artist: string | null
+  folder: string | null
   types: readonly string[]
   movements: readonly string[]
   tags: readonly string[]
@@ -11,6 +13,7 @@ export interface Filters {
 
 export const EMPTY_FILTERS: Filters = {
   artist: null,
+  folder: null,
   types: [],
   movements: [],
   tags: [],
@@ -20,6 +23,7 @@ export const EMPTY_FILTERS: Filters = {
 export function hasActiveFilters(filters: Filters): boolean {
   return (
     filters.artist !== null ||
+    filters.folder !== null ||
     filters.types.length > 0 ||
     filters.movements.length > 0 ||
     filters.tags.length > 0 ||
@@ -47,6 +51,11 @@ export function matchesFilters(
   favorites: ReadonlySet<string>
 ): boolean {
   if (filters.favoritesOnly && !favorites.has(image.id)) {
+    return false
+  }
+  // Le lieu se lit sur le chemin, sans métadonnées : il reste donc disponible
+  // même pour une œuvre que le warmup n'a pas encore lue.
+  if (filters.folder !== null && !isInFolder(filters.folder, image.relativePath)) {
     return false
   }
   if (

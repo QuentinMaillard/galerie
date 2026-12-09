@@ -5,6 +5,7 @@ import type { ImageMetadata } from '../src/shared/types'
 const metadata: ImageMetadata = {
   title: 'Nuit étoilée',
   artist: 'Van Gogh',
+  collection: '',
   types: ['Peinture'],
   movements: ['Post-impressionnisme'],
   year: '1889',

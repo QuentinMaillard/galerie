@@ -1,6 +1,8 @@
 import { statSync } from 'node:fs'
+import { relative } from 'node:path'
 import chokidar from 'chokidar'
 import { isSupportedImage } from './imageFormat'
+import { hasHiddenDirectory } from './files'
 
 export interface LibraryWatcherHandlers {
   // Un ajout ou une modification externe : le fichier est stable sur le disque.
@@ -148,18 +150,22 @@ export function watchLibrary(
     )
   }
 
+  function isHiddenImage(path: string): boolean {
+    return hasHiddenDirectory(relative(folder, path))
+  }
+
   watcher.on('add', (path) => {
-    if (isSupportedImage(path)) {
+    if (isSupportedImage(path) && !isHiddenImage(path)) {
       scheduleUpsert(path, 'add')
     }
   })
   watcher.on('change', (path) => {
-    if (isSupportedImage(path)) {
+    if (isSupportedImage(path) && !isHiddenImage(path)) {
       scheduleUpsert(path, 'change')
     }
   })
   watcher.on('unlink', (path) => {
-    if (isSupportedImage(path)) {
+    if (isSupportedImage(path) && !isHiddenImage(path)) {
       scheduleRemove(path)
     }
   })

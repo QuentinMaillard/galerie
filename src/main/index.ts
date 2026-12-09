@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
-import { basename, extname, join, relative } from 'node:path'
+import { basename, extname, join, relative, sep } from 'node:path'
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { VaultStore } from './vaultStore'
@@ -207,10 +207,12 @@ function preservedImages(folder: string, images: ScannedImage[]): ScannedImage[]
     if (seen.has(entry.path)) {
       continue
     }
-    const id = entry.id ?? stableId(relative(folder, entry.path))
+    const relativePath = relative(folder, entry.path)
+    const id = entry.id ?? stableId(relativePath)
     preserved.push({
       id,
       path: entry.path,
+      relativePath: relativePath.split(sep).join('/'),
       name: basename(entry.path, extname(entry.path)),
       width: entry.width ?? 0,
       height: entry.height ?? 0,
@@ -844,6 +846,32 @@ app.whenReady().then(() => {
     const folder = requireCurrentVault(path)
     return (await shell.openPath(folder)) || null
   })
+
+  // Révéler une œuvre ne doit jamais écrire ni changer le dossier courant. Si
+  // le fichier a disparu, l'appel est sans effet et le dit par `false`.
+  ipcMain.handle(
+    IPC.revealImage,
+    async (_event, vaultPath: unknown, id: unknown): Promise<boolean> => {
+      requireCurrentVault(vaultPath)
+      if (typeof id !== 'string' || !isValidImageId(id)) {
+        throw new Error('Image invalide')
+      }
+      const source = getSourcePath(id)
+      if (!source) {
+        return false
+      }
+      try {
+        const stats = await stat(source)
+        if (!stats.isFile()) {
+          return false
+        }
+        shell.showItemInFolder(source)
+        return true
+      } catch {
+        return false
+      }
+    }
+  )
 
   // Le catalogue vient du cache disque : au premier lancement il est vide, puis
   // le préchauffage le remplit par lots. La grille, elle, n'attend jamais.

@@ -10,6 +10,7 @@ function entry(id: string, name = `${id}.jpg`): ImageEntry {
   return {
     id,
     name,
+    relativePath: `${id}.jpg`,
     width: 100,
     height: 100,
     thumbUrl: `thumb://${id}`,
@@ -22,6 +23,7 @@ function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
   return {
     title: '',
     artist: '',
+    collection: '',
     types: [],
     movements: [],
     year: '',
@@ -59,6 +61,7 @@ describe('matchesQuery', () => {
   const starryMetadata = metadata({
     title: 'La Nuit étoilée',
     artist: 'Vincent van Gogh',
+    collection: '',
     types: ['Peinture'],
     movements: ['Post-impressionnisme'],
     tags: ['ciel', 'nuit']

@@ -4,18 +4,22 @@
 
 <script lang="ts">
   import KeyHints from './KeyHints.svelte'
+  import SuggestionHint from './SuggestionHint.svelte'
+  import type { FieldSuggestion } from './suggestion'
 
   let {
     tags,
     suggestions = [],
     disabled = false,
     listId = undefined,
+    suggestion = null,
     onchange
   }: {
     tags: readonly string[]
     suggestions?: readonly string[]
     disabled?: boolean
     listId?: string
+    suggestion?: FieldSuggestion | null
     onchange: (tags: string[]) => Promise<void>
   } = $props()
 
@@ -132,6 +136,10 @@
   />
 
   <KeyHints visible={hintsVisible} {disabled} onenter={add} onescape={cancel} />
+
+  {#if focused && suggestion}
+    <SuggestionHint {suggestion} />
+  {/if}
 
   {#if failed}
     <button type="button" class="retry" onclick={() => void persist(draft)}>
