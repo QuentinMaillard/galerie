@@ -134,6 +134,7 @@ export interface RendererApi {
   onLibraryUpdated(listener: (update: LibraryUpdate) => void): () => void
   onVaultUnavailable(listener: (update: VaultAvailability) => void): () => void
   onLibraryReloaded(listener: (update: LibraryReload) => void): () => void
+  onShortcutHelp(listener: () => void): () => void
 }
 
 export const IPC = {
@@ -147,6 +148,7 @@ export const IPC = {
   catalogUpdated: 'catalog:updated',
   libraryUpdated: 'library:updated',
   libraryReloaded: 'library:reloaded',
+  shortcutHelp: 'shortcut:help',
   vaultUnavailable: 'vault:unavailable',
   readMetadata: 'metadata:read',
   backfillMetadata: 'metadata:backfill',

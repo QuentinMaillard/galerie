@@ -98,6 +98,14 @@ Règles :
 - Ordre : suivant le tri en cours, ou aléatoire (option).
 - `Espace` et `Échap` sortent du diaporama en laissant la visionneuse ouverte sur l'œuvre affichée (un second `Échap` ferme la visionneuse) ; les flèches avancent/reculent. Pendant le diaporama, seuls ces gestes agissent ; les autres gestes de la visionneuse sont suspendus.
 
+### 6.5 Aide des raccourcis
+
+- `⌘H` (`Ctrl+H` hors macOS) ouvre et referme une feuille discrète, posée sur le fond papier, sans voile sombre ni ombre ; elle apparaît et s'efface en fondu d'opacité. `Échap` et un clic hors de la feuille la referment.
+- Une indication discrète `⌘H Raccourcis`, à gauche de la barre supérieure, ouvre la feuille au clic.
+- Elle ne liste que les gestes réellement actifs, en trois groupes : Grille, Plein écran, Diaporama.
+- La scène derrière est inerte tant que la feuille est ouverte ; le focus lui revient à la fermeture.
+- Sur macOS, la combinaison est interceptée avant le menu système : elle n'y masque pas l'application.
+
 ## 7. Tri, filtres, recherche
 
 - **Tri** : date d'ajout (défaut, plus récent d'abord), artiste (A→Z), type, mouvement, titre, aléatoire.

@@ -14,6 +14,7 @@
   import LibraryBar from './LibraryBar.svelte'
   import VaultMenu from './VaultMenu.svelte'
   import ActiveChips from './ActiveChips.svelte'
+  import ShortcutSheet from './ShortcutSheet.svelte'
   import { buildTimeline } from './timeline/grouping'
   import { bulkChanges } from './library/bulkEdit'
   import type { BulkAction } from './library/bulkEdit'
@@ -56,6 +57,7 @@
   let images = $state<ImageEntry[]>([])
   let metadata = $state(new SvelteMap<string, ImageMetadata>())
   let view = $state<'grid' | 'timeline'>('grid')
+  let shortcutSheetOpen = $state(false)
   let viewerIndex = $state<number | null>(null)
   // La visionneuse suit l'ordre de la vue qui l'a ouverte : grille ou timeline.
   let viewerSource = $state<'grid' | 'timeline'>('grid')
@@ -356,6 +358,15 @@
   }
 
   function onWindowKeydown(event: KeyboardEvent): void {
+    if (shortcutSheetOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        shortcutSheetOpen = false
+      }
+      return
+    }
+
     if (event.key !== 'Escape' || viewerIndex !== null || selectedIds.size === 0) {
       return
     }
@@ -977,6 +988,9 @@
         }
       })()
     })
+    const unsubscribeShortcutHelp = window.api.onShortcutHelp(() => {
+      shortcutSheetOpen = !shortcutSheetOpen
+    })
     window.addEventListener('keydown', onWindowKeydown)
     void initialize()
     return () => {
@@ -984,6 +998,7 @@
       unsubscribeLibrary()
       unsubscribeAvailability()
       unsubscribeReloaded()
+      unsubscribeShortcutHelp()
       window.removeEventListener('keydown', onWindowKeydown)
     }
   })
@@ -1116,9 +1131,10 @@
   const revealLabel = navigator.userAgent.includes('Windows')
     ? 'Afficher le dossier dans l’Explorateur'
     : 'Afficher le dossier dans le Finder'
+  const shortcutModifier = navigator.userAgent.includes('Windows') ? 'Ctrl' : '⌘'
 </script>
 
-<div class="stage">
+<div class="stage" inert={shortcutSheetOpen}>
   {#if loading}
     <div class="screen" in:screen out:screen>
       <div class="state">Chargement…</div>
@@ -1151,6 +1167,18 @@
        l'atteindre par-dessous. -->
   <div class="library" inert={viewerIndex !== null}>
     <nav class="topbar" aria-label="Vues">
+      <button
+        type="button"
+        class="shortcuts-hint"
+        title="Afficher les raccourcis clavier"
+        aria-label="Afficher les raccourcis clavier"
+        aria-keyshortcuts="Meta+H Control+H"
+        onclick={() => (shortcutSheetOpen = true)}
+      >
+        <kbd>{shortcutModifier}</kbd><kbd>H</kbd>
+        <span>Raccourcis</span>
+      </button>
+
       {#if renamingVaultTitle}
         <form
           class="vault-title vault-title-form"
@@ -1466,6 +1494,8 @@
   {/if}
 </div>
 
+<ShortcutSheet open={shortcutSheetOpen} onclose={() => (shortcutSheetOpen = false)} />
+
 {#if writeFailure}
   <button
     type="button"
@@ -1625,6 +1655,31 @@
     align-items: center;
     padding: 14px 32px 6px;
     background: var(--paper);
+  }
+
+  .shortcuts-hint {
+    display: inline-flex;
+    grid-column: 1;
+    gap: 4px;
+    align-items: baseline;
+    justify-self: start;
+    font-size: 11px;
+  }
+
+  .shortcuts-hint kbd {
+    padding: 1px 4px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 10px;
+    line-height: 1.3;
+    background: #f3efe6;
+    border: 1px solid rgb(58 54 48 / 14%);
+    border-radius: 3px;
+  }
+
+  .shortcuts-hint span {
+    margin-left: 2px;
+    letter-spacing: 0.03em;
   }
 
   .topbar .vault-title {

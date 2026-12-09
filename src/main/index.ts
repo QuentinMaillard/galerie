@@ -727,6 +727,22 @@ function createWindow(): void {
     console.error(`Échec du preload ${preloadPath} :`, error)
   })
 
+  // macOS réserve Cmd+H au masquage de l'application. On intercepte donc la
+  // combinaison avant le menu, et on prévient le renderer par IPC : le
+  // `preventDefault` empêche à la fois le menu système et le keydown de page.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (
+      input.type === 'keyDown' &&
+      (input.meta || input.control) &&
+      !input.alt &&
+      !input.shift &&
+      input.key.toLowerCase() === 'h'
+    ) {
+      event.preventDefault()
+      win.webContents.send(IPC.shortcutHelp)
+    }
+  })
+
   // L'application ne montre que des fichiers locaux : aucune fenêtre ni
   // navigation vers l'extérieur ne doit pouvoir s'ouvrir depuis le renderer.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

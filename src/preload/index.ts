@@ -58,6 +58,13 @@ const api: RendererApi = {
     return () => {
       ipcRenderer.removeListener(IPC.libraryReloaded, handler)
     }
+  },
+  onShortcutHelp: (listener: () => void) => {
+    const handler = (): void => listener()
+    ipcRenderer.on(IPC.shortcutHelp, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.shortcutHelp, handler)
+    }
   }
 }
 
