@@ -2,11 +2,22 @@ import type { ImageMetadata } from '../shared/types'
 import type { IndexedFile, LibraryIndex } from './libraryIndex'
 import type { VocabularyCache } from './vocabularyCache'
 
+export interface BackfilledEntry {
+  metadata: ImageMetadata
+  // Empreinte relue après une éventuelle écriture : l'index ne doit pas
+  // conserver une taille périmée.
+  file: IndexedFile
+}
+
 export interface CatalogWarmupDeps {
   read: (file: string) => Promise<ImageMetadata>
+  // Complète les champs absents depuis le nom de fichier. Absent, le warmup se
+  // contente de lire. Ne doit pas jeter : un fichier en lecture seule reste
+  // catalogueable.
+  backfill?: (file: IndexedFile, current: ImageMetadata) => Promise<BackfilledEntry>
   index: Pick<
     LibraryIndex,
-    'missingMetadata' | 'rememberMetadataBatch' | 'flush' | 'metadataMap'
+    'missingMetadata' | 'rememberMetadataBatch' | 'flush' | 'metadataMap' | 'refreshFile'
   >
   vocabulary: Pick<VocabularyCache, 'warmed' | 'remember' | 'flush' | 'markWarmed'>
   onProgress?: (entries: Array<{ id: string; metadata: ImageMetadata }>) => void
@@ -88,13 +99,34 @@ export async function warmCatalog(
       }
       const file = missing[next++]
       try {
-        const metadata = await deps.read(file.path)
+        let metadata = await deps.read(file.path)
         if (aborted()) {
           return
         }
-        records.push({ file, metadata })
+        // Chaque œuvre lue est aussi complétée depuis son nom : le catalogue et
+        // la légende de survol ne dépendent plus de l'ouverture d'une œuvre.
+        let indexed = file
+        if (deps.backfill) {
+          try {
+            const backfilled = await deps.backfill(file, metadata)
+            metadata = backfilled.metadata
+            indexed = backfilled.file
+          } catch (error) {
+            // Une écriture refusée ne doit pas empêcher d'indexer l'état lu.
+            console.warn(`Métadonnées non complétées : ${file.path}`, error)
+          }
+        }
+        if (aborted()) {
+          return
+        }
+        // L'écriture a changé l'empreinte : on la reporte avant le lot, sinon
+        // la garde anti-périmé rejetterait notre propre lecture.
+        if (indexed !== file) {
+          deps.index.refreshFile(folder, indexed, metadata.favorite)
+        }
+        records.push({ file: indexed, metadata })
         deps.vocabulary.remember(folder, metadata, false)
-        pending.push({ id: file.id, path: file.path, metadata })
+        pending.push({ id: indexed.id, path: indexed.path, metadata })
         sinceFlush += 1
         if (sinceFlush >= FLUSH_BATCH) {
           sinceFlush = 0

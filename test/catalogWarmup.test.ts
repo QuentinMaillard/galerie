@@ -41,7 +41,8 @@ function fakeIndex(missing: IndexedFile[]) {
       }
     ),
     flush: vi.fn(),
-    metadataMap: vi.fn(() => stored)
+    metadataMap: vi.fn(() => stored),
+    refreshFile: vi.fn()
   }
 }
 
@@ -154,6 +155,54 @@ describe('warmCatalog', () => {
       expect(warn).toHaveBeenCalled()
       expect(index.rememberMetadataBatch).toHaveBeenCalledTimes(1)
       expect(vocabulary.markWarmed).toHaveBeenCalledWith('/art')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('complète chaque œuvre lue depuis son nom avant de l’indexer', async () => {
+    const read = vi.fn(async () => metadata(''))
+    const current = metadata('')
+    const completed = metadata('Van Gogh')
+    const refreshed = { ...file('a'), size: 1200 }
+    const index = fakeIndex([file('a')])
+    const vocabulary = fakeVocabulary()
+    const batches: Array<Array<{ id: string; metadata: ImageMetadata }>> = []
+    const backfill = vi.fn(async () => ({ metadata: completed, file: refreshed }))
+
+    await warmCatalog('/art', [file('a')], {
+      read,
+      backfill,
+      index,
+      vocabulary,
+      onProgress: (batch) => batches.push(batch)
+    })
+
+    expect(backfill).toHaveBeenCalledWith(file('a'), current)
+    expect(index.refreshFile).toHaveBeenCalledWith('/art', refreshed, false)
+    expect(index.rememberMetadataBatch).toHaveBeenCalledWith('/art', [
+      { file: refreshed, metadata: completed }
+    ])
+    expect(batches.flat().map((entry) => entry.metadata)).toEqual([completed])
+  })
+
+  it('indexe l’état lu quand le remplissage échoue', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const read = vi.fn(async () => metadata('Zorn'))
+    const index = fakeIndex([file('a')])
+    const vocabulary = fakeVocabulary()
+    const backfill = vi.fn(async () => {
+      throw new Error('lecture seule')
+    })
+
+    try {
+      await warmCatalog('/art', [file('a')], { read, backfill, index, vocabulary })
+
+      expect(warn).toHaveBeenCalled()
+      expect(index.refreshFile).not.toHaveBeenCalled()
+      expect(index.rememberMetadataBatch).toHaveBeenCalledWith('/art', [
+        { file: file('a'), metadata: metadata('Zorn') }
+      ])
     } finally {
       warn.mockRestore()
     }

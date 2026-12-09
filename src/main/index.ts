@@ -15,6 +15,7 @@ import {
   writeMetadata
 } from './metadata'
 import { backfillMetadataFor } from './metadataBackfillRequest'
+import { backfillFilenameMetadata } from './filenameBackfill'
 import { writeMetadataFor } from './metadataWriteRequest'
 import { setFavoriteFor } from './favoriteRequest'
 import { FavoriteCache } from './favoriteCache'
@@ -247,6 +248,30 @@ function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]
     entries,
     {
       read: readImageMetadata,
+      backfill: async (file, current) => {
+        try {
+          const metadata = await backfillFilenameMetadata(file.path, current, writeMetadata)
+          // Une écriture change la taille du fichier : l'index doit garder
+          // l'empreinte réelle, sinon le prochain scan jetterait le cache.
+          if (metadata === current) {
+            return { metadata, file }
+          }
+          const stats = await stat(file.path)
+          return {
+            metadata,
+            file: {
+              ...file,
+              size: stats.size,
+              mtimeMs: stats.mtimeMs,
+              birthtimeMs: stats.birthtimeMs
+            }
+          }
+        } catch (error) {
+          // Le fichier reste catalogueable avec ce qu'il porte déjà.
+          console.warn(`Remplissage depuis le nom de fichier échoué : ${file.path}`, error)
+          return { metadata: current, file }
+        }
+      },
       index: getLibraryIndex(),
       vocabulary: getVocabularyCache(),
       onProgress: (batch) => broadcastCatalog(folder, batch)

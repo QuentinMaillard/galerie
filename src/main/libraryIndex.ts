@@ -21,6 +21,10 @@ interface StoredEntry {
   // Absente tant que le warmup n'a pas lu l'œuvre, ou périmée après une
   // modification du fichier.
   metadata?: ImageMetadata
+  // Vrai une fois que le warmup a tenté de compléter les champs manquants
+  // depuis le nom de fichier. Sans cette trace, un fichier dont le nom ne suit
+  // aucune convention serait relu à chaque lancement.
+  backfilled?: boolean
 }
 
 interface StoredIndex {
@@ -62,6 +66,7 @@ function isEntry(value: unknown): value is StoredEntry {
   }
   return (
     (value.id === undefined || typeof value.id === 'string') &&
+    (value.backfilled === undefined || typeof value.backfilled === 'boolean') &&
     typeof value.path === 'string' &&
     typeof value.size === 'number' &&
     typeof value.mtimeMs === 'number' &&
@@ -135,6 +140,7 @@ export class LibraryIndex {
     const used = new Set<number>()
     const dates = new Map<string, number>()
     const preserved = new Map<string, ImageMetadata>()
+    const backfilled = new Set<string>()
 
     // Un index de chemins évite un parcours quadratique sur une collection
     // de plusieurs milliers d'œuvres.
@@ -158,6 +164,9 @@ export class LibraryIndex {
           fingerprint(entry.size, entry.mtimeMs) === fingerprint(file.size, file.mtimeMs)
         ) {
           preserved.set(file.path, entry.metadata)
+        }
+        if (entry.backfilled) {
+          backfilled.add(file.path)
         }
       }
     }
@@ -189,6 +198,9 @@ export class LibraryIndex {
         if (entry.metadata) {
           preserved.set(file.path, entry.metadata)
         }
+        if (entry.backfilled) {
+          backfilled.add(file.path)
+        }
       } else {
         dates.set(file.path, addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now))
       }
@@ -206,6 +218,9 @@ export class LibraryIndex {
       const metadata = preserved.get(file.path)
       if (metadata) {
         entry.metadata = metadata
+      }
+      if (backfilled.has(file.path)) {
+        entry.backfilled = true
       }
       return entry
     })
@@ -227,12 +242,17 @@ export class LibraryIndex {
     return map
   }
 
-  // Le warmup ne relit que ce qui manque.
+  // Le warmup relit ce qui n'a pas encore de métadonnées, et ce dont le
+  // remplissage depuis le nom de fichier n'a jamais été tenté (index écrit
+  // avant l'introduction de cette étape, par exemple).
   missingMetadata(folder: string, files: readonly IndexedFile[]): IndexedFile[] {
     const known = new Map(
       (this.data.folders[folder] ?? []).map((entry) => [entry.path, entry])
     )
-    return files.filter((file) => !known.get(file.path)?.metadata)
+    return files.filter((file) => {
+      const entry = known.get(file.path)
+      return !entry?.metadata || !entry.backfilled
+    })
   }
 
   // Mise à jour en mémoire seulement : le warmup regroupe les écritures et
@@ -255,7 +275,7 @@ export class LibraryIndex {
     const byPath = new Map(entries.map((entry) => [entry.path, entry]))
     const accepted = new Set<string>()
     for (const record of records) {
-      if (this.storeMetadata(entries, byPath, record.file, record.metadata, true)) {
+      if (this.storeMetadata(entries, byPath, record.file, record.metadata, true, true)) {
         accepted.add(record.file.path)
       }
     }
@@ -267,7 +287,8 @@ export class LibraryIndex {
     byPath: Map<string, StoredEntry>,
     file: IndexedFile,
     metadata: ImageMetadata,
-    guardStale: boolean
+    guardStale: boolean,
+    markBackfilled = false
   ): boolean {
     const existing = byPath.get(file.path)
     if (existing) {
@@ -286,6 +307,9 @@ export class LibraryIndex {
       existing.size = file.size
       existing.mtimeMs = Math.round(file.mtimeMs)
       existing.metadata = metadata
+      if (markBackfilled) {
+        existing.backfilled = true
+      }
       return true
     }
 
@@ -296,6 +320,9 @@ export class LibraryIndex {
       mtimeMs: Math.round(file.mtimeMs),
       addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, Date.now()),
       metadata
+    }
+    if (markBackfilled) {
+      entry.backfilled = true
     }
     entries.push(entry)
     byPath.set(entry.path, entry)

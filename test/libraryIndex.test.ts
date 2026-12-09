@@ -249,11 +249,47 @@ describe('LibraryIndex', () => {
   it('ne relit que les fichiers sans métadonnées', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])
-    index.rememberMetadata(folder, entry('/art/a.jpg'), metadata)
+    // `rememberMetadataBatch` marque le remplissage comme tenté, comme le
+    // warmup : seul le fichier jamais traité doit être relu.
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
 
     expect(index.missingMetadata(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])).toEqual([
       entry('/art/b.jpg')
     ])
+  })
+
+  it('ne retraite pas un fichier dont le remplissage a déjà été tenté', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
+  })
+
+  it('retraite un fichier lu avant l’introduction du remplissage', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+    // Ancien index : métadonnées présentes, aucune trace de remplissage.
+    index.rememberMetadata(folder, entry('/art/a.jpg'), metadata)
+
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([
+      entry('/art/a.jpg')
+    ])
+
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
+  })
+
+  it('conserve la trace de remplissage au rechargement', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    index.flush()
+
+    const reloaded = new LibraryIndex(file)
+    reloaded.reconcile(folder, [entry('/art/a.jpg')])
+
+    expect(reloaded.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
   })
 
   it('fait suivre les métadonnées à un renommage, sous le nouvel id', () => {
