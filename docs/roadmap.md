@@ -6,7 +6,7 @@ architecture : les choix techniques restent du ressort de `plan` et d'Igor.
 
 Règle de progression : un ticket à la fois, du premier trait à la fusion. On
 n'ouvre le suivant qu'une fois celui-ci `Livrée` ou `Refusée`, et jamais avant
-que son critère observable ait été constaté à la main.
+que sa liste `## À vérifier` ait été suivie à la main.
 
 ---
 
@@ -55,13 +55,13 @@ Les états, dans l'ordre où ils s'enchaînent :
 | État | Ce qu'il affirme | Qui le déplace |
 | --- | --- | --- |
 | À affiner | L'idée existe ; la story n'est pas tranchée. | Le product owner |
-| Prête | Story, particularités et critère observable écrits ; le périmètre est clos, rien ne bloque le démarrage. | Le product owner |
+| Prête | Story, particularités, critère observable et section `## À vérifier` écrits ; le périmètre est clos, rien ne bloque le démarrage. | Le product owner |
 | En cours | L'implémentation a commencé. Un seul ticket à la fois. | Qui implémente |
 | En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état, et un autre ticket peut passer `En cours`. | Qui implémente y entre et en sort |
-| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté à la main par l'utilisateur. Aucun reviewer n'est encore lancé. | Qui implémente y entre ; le product owner en sort |
+| À vérifier | L'implémentation est finie ; la liste `## À vérifier` attend d'être suivie à la main par l'utilisateur. Aucun reviewer n'est encore lancé. | Qui implémente y entre ; le product owner en sort |
 | Code review | L'utilisateur a validé l'expérience ; le reviewer audite le code, l'implémenteur corrige, la revue se signe. | Le product owner y entre ; la revue close en sort |
 | À merge | Revue signée et corrections faites ; dernière vérification humaine avant fusion. | Qui implémente y entre ; le product owner en sort |
-| Livrée | Le ticket est fusionné dans `main`, la branche supprimée, le critère constaté sur le tronc. | Le product owner |
+| Livrée | Le ticket est fusionné dans `main`, la branche supprimée, la liste `## À vérifier` constatée sur le tronc et l'état `.obsidian/` + `docs/` commité. | Le product owner |
 | Refusée | Hors périmètre, ou idée écartée. On garde la trace. | Le product owner |
 
 Le *pourquoi* de chaque porte, et ce qu'on y fait, sont décrits dans
@@ -80,6 +80,11 @@ Tenue du tableau :
   le refus ne se rediscute pas tous les trois mois.
 - Un ticket livré ne se rouvre pas sans story nouvelle : on crée un ticket
   suivant, avec son propre `order`.
+- Chaque ticket porte une section `## À vérifier` : les gestes et constats qui le
+  valident. Elle est remplie à `Prête`, suivie à `À vérifier`, et ses cases sont
+  cochées au constat.
+- À la livraison, un commit dédié enregistre `.obsidian/` et `docs/` sur `main`,
+  sans fichier de code : le pilotage garde la trace de l'état livré.
 
 L'ordre de livraison est porté par `order`, non par l'ordre alphabétique des
 fichiers : F6 précède F5 parce que le tri par défaut est la date d'ajout — sans
@@ -107,6 +112,11 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
 - **Le silence est une interface.** Pas de toast d'arrivée, pas d'indicateur de
   pause, pas d'écran de chargement plein cadre. Les échecs d'écriture font
   exception : ils sont discrets mais visibles, avec réessai.
+- **La vérification vit dans le ticket (2026-12-09).** Chaque ticket porte
+  `## À vérifier` : des gestes et des constats, cochés au constat. Le critère
+  observable dit la promesse ; la liste dit comment la constater.
+- **La livraison fige le pilotage (2026-12-09).** Un ticket passé `Livrée` laisse
+  un commit dédié de `.obsidian/` et `docs/` sur `main`, sans fichier de code.
 - **Aucune modal.** Rien ne doit interrompre la contemplation.
 - **File as database.** Le fichier image est la base : les métadonnées standard
   XMP/IPTC/EXIF suffisent à retrouver l'état après copie ou déplacement. Le

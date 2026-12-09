@@ -7,6 +7,10 @@ Une story est un acte, pas une couche technique : elle se raconte au guichet de
 l'utilisateur, et son critère observable se constate à la main. Si deux stories
 partagent le même critère, ce n'en est qu'une.
 
+Le ticket réunit ensuite ces critères dans sa section `## À vérifier`, sous forme
+de gestes et de constats à cocher. Le critère dit ce que la story promet ; la
+vérification dit comment le constater.
+
 « Dépend de. » porte un lien Obsidian vers le ticket concerné
 (`[[F4 — Édition des champs]]`), jamais un identifiant nu ; la même dépendance
 s'écrit dans `depends_on` du frontmatter.

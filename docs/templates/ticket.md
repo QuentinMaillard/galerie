@@ -48,6 +48,14 @@ de** <bénéfice>.
 
 **Dépend de.** <lien vers le ticket, ou « Rien »>.
 
+## À vérifier
+
+<!-- Ce que l'utilisateur fait pour valider le ticket, dans l'app. Une case par
+geste ou constat ; le product-owner les coche au constat. Le product-owner écrit
+la liste avec la story, l'implémenteur la complète si un cas nouveau apparaît. -->
+
+- [ ] <geste> → <résultat attendu>
+
 ## Synthèse de session
 
 <!-- Mémoire du dossier, lue par l'agent suivant. Réécrite à chaque compression

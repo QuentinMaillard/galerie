@@ -137,3 +137,13 @@ clé API).
 - Normaliser, fusionner ou renommer les dossiers : la structure appartient à
   l'utilisateur.
 - Coffres imbriqués.
+
+## À vérifier
+
+- [ ] Le filtre « Dossier » apparaît si un sous-dossier contient des images ; il montre l'arbre indenté avec le nombre d'œuvres descendants.
+- [ ] Filtrer `Impressionnisme/Monet` restreint la grille, la timeline et le diaporama aux œuvres du dossier et de ses descendants ; « Tout le coffre » les rouvre.
+- [ ] Le fil d'Ariane permet de remonter ; changer de coffre remet le filtre à zéro.
+- [ ] Le panneau `I` affiche le chemin relatif sous la date d'ajout ; cliquer révèle l'œuvre dans le Finder, et reste inerte si le dossier a disparu.
+- [ ] Une œuvre sans artiste dans `Monet` propose « Monet » ; accepter écrit le champ et renomme le fichier, ignorer ne laisse aucune trace.
+- [ ] Un champ déjà rempli ne reçoit aucune proposition ; le type n'est jamais proposé ; une œuvre à la racine ne reçoit pas le nom du coffre comme artiste.
+- [ ] Aucune écriture ne part au scan, et les dossiers cachés sont absents.

@@ -70,3 +70,12 @@ apparaît. Sans clé, l'analyse est indisponible et rien ne part.
 
 **Dépend de.** [[F5 — Tri, filtres, recherche]] (recherche libre à étendre) et
 [[F — Réglages]] (clé API), ainsi que l'epic [[EPIC - Features IA]].
+
+## À vérifier
+
+- [ ] Sans clé API, aucune proposition n'apparaît et aucune requête ne part.
+- [ ] Avec une clé, sur une œuvre sans artiste, une proposition apparaît dans le panneau `I` ; accepter met à jour le champ et le nom de fichier.
+- [ ] Ignorer une proposition laisse le fichier intact et la fait disparaître pour la session.
+- [ ] Une proposition n'écrase jamais un champ déjà rempli.
+- [ ] J'analyse une œuvre, j'accepte le contenu, puis je le cherche : l'œuvre apparaît.
+- [ ] Les suggestions issues des noms de dossiers restent absentes : elles appartiennent à [[F23 — Les dossiers sont des lieux]].

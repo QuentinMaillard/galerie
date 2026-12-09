@@ -34,13 +34,13 @@ statuses, in order, are exactly:
 | Statut | Ce qu'il affirme | Qui le décide |
 | --- | --- | --- |
 | À affiner | L'idée existe ; la story n'est pas tranchée. | product-owner |
-| Prête | Story, particularités et critère observable écrits ; le périmètre est clos. | product-owner |
+| Prête | Story, particularités, critère observable et section `## À vérifier` écrits ; le périmètre est clos. | product-owner |
 | En cours | L'implémentation a commencé. Un seul ticket à la fois. | Implémenteur |
 | En pause | L'implémentation est commencée puis suspendue volontairement ; la branche et la synthèse restent en l'état. Un autre ticket peut alors être `En cours`. | Implémenteur y entre et en sort |
-| À vérifier | L'implémentation est finie ; le critère observable attend d'être constaté à la main par l'utilisateur. | Implémenteur y entre |
+| À vérifier | L'implémentation est finie ; la liste `## À vérifier` attend d'être suivie à la main par l'utilisateur. | Implémenteur y entre |
 | Code review | L'expérience est validée ; le reviewer audite le code, l'implémenteur corrige, la revue se signe. | product-owner y entre |
 | À merge | Revue signée et corrections faites ; dernière vérification humaine avant fusion. | Implémenteur y entre |
-| Livrée | Fusionné dans `main`, branche supprimée, critère constaté à la main sur le tronc. | product-owner |
+| Livrée | Fusionné dans `main`, branche supprimée, liste `## À vérifier` constatée sur le tronc, état `.obsidian/` et `docs/` commité. | product-owner |
 | Refusée | Hors périmètre, ou idée écartée. On garde la trace. | product-owner |
 
 `type` dit la nature du ticket, sans changer le parcours : `feature`,
@@ -49,8 +49,13 @@ statuses, in order, are exactly:
 - **Aucun ticket ne s'attaque sans une passe de reformulation du product-owner.**
   À l'ouverture, il relit, nettoie et reformule systématiquement le ticket — sans
   exception, même s'il paraît déjà prêt : valeur, story, particularités, critère
-  observable, dépendances. L'implémenteur ne passe `En cours` qu'une fois cette
-  passe faite ; le code ne commence jamais avant.
+  observable, section `## À vérifier`, dépendances. L'implémenteur ne passe
+  `En cours` qu'une fois cette passe faite ; le code ne commence jamais avant.
+- **Chaque ticket porte sa vérification.** À `Prête`, la section `## À vérifier`
+  liste les gestes et les constats qui valident le ticket. À `À vérifier`,
+  l'utilisateur la suit dans l'app ; le product-owner coche les cases au constat
+  et n'ouvre `Code review` que lorsqu'elles sont toutes cochées. Une case qui ne
+  tient pas renvoie le ticket en `En cours`.
 - **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
   jour le kanban** (le `status` du fichier de ticket), dans la même foulée que
   le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
@@ -62,8 +67,12 @@ statuses, in order, are exactly:
 - L'implémenteur déplace lui-même `En cours`, `En pause` et `À vérifier`, dans
   la même foulée que le constat : le ticket passe `En cours` **avant la première
   ligne de code**, pas après coup. Le product-owner écrit les autres transitions
-  et tient le tableau ; il ne passe à `Livrée` qu'après vérification manuelle du
-  critère observable.
+  et tient le tableau ; il ne passe à `Livrée` qu'après vérification manuelle de
+  la liste `## À vérifier` et commit de l'état du pilotage.
+- **La livraison enregistre l'état du pilotage.** Une fois la fusion faite et le
+  ticket passé `Livrée`, un commit dédié sur `main` enregistre `.obsidian/` et
+  `docs/` (ticket, archive, roadmap, tableau). Ce commit ne contient aucun
+  fichier de code ; la demande de livraison vaut autorisation pour lui.
 - Ne jamais renommer les clés du frontmatter (`status`, `type`, `order`,
   `depends_on`, `epic`, `spec`, `branch`, `branch_url`) ni inventer une valeur
   de statut ou de type : les
@@ -225,6 +234,10 @@ For every non-trivial task:
 - No tool or AI attribution (no "Generated with …", no assistant `Co-authored-by`).
 - Stage files explicitly and review `git diff --staged` before committing. Never `git add -A` as a reflex.
 - Never overwrite unrelated user changes.
+- À chaque ticket qui passe `Livrée`, un commit dédié enregistre `.obsidian/` et
+  `docs/` sur `main` (`docs: enregistrer la livraison de F<n>`). La demande de
+  livraison vaut autorisation pour ce commit ; il ne contient aucun fichier de
+  code.
 - Never commit without explicit authorization.
 - Never push without explicit authorization.
 

@@ -106,9 +106,11 @@ réécrire et pose ses questions dans le même mouvement : l'implémenteur n'a p
 à deviner la structure attendue.
 
 Le ticket est prêt quand la story est complète, que les dépendances sont
-nommées et que le critère observable se constate à la main. Le périmètre est
-clos : ni l'implémenteur ni le reviewer n'auront à inventer une décision produit
-en cours de route. C'est le product-owner qui ouvre cette porte.
+nommées, que le critère observable se constate à la main et que la section
+`## À vérifier` est remplie : les gestes et les constats qui valideront le
+ticket. Le périmètre est clos : ni l'implémenteur ni le reviewer n'auront à
+inventer une décision produit en cours de route. C'est le product-owner qui
+ouvre cette porte.
 
 ### En cours — *qu'est-ce qui se construit ?*
 
@@ -146,13 +148,18 @@ par la pause.
 ### À vérifier — *l'expérience tient-elle sa promesse ?*
 
 **C'est la porte de l'utilisateur, pas celle du reviewer.** L'implémenteur
-déclare le travail fini ; l'utilisateur constate le critère observable à la
-main, dans l'app — sur une copie du dossier d'œuvres si l'étape écrit des
-métadonnées. Aucun subagent n'est lancé à ce moment : le regard humain n'est pas
-un contrôle technique, et une revue ne remplace pas le plaisir ou la déception.
+déclare le travail fini ; le ticket porte sa propre liste `## À vérifier`, écrite
+avec la story : les gestes à faire et les constats attendus. L'utilisateur la
+suit à la main, dans l'app — sur une copie du dossier d'œuvres si l'étape écrit
+des métadonnées. Aucun subagent n'est lancé à ce moment : le regard humain n'est
+pas un contrôle technique, et une revue ne remplace pas le plaisir ou la
+déception.
 
-- **Si le critère est constaté**, le product-owner ouvre `Code review`.
-- **S'il ne l'est pas**, le ticket retourne en `En cours`. L'écart observé
+Le product-owner coche les cases au fil du constat. Une case cochée est une
+promesse tenue ; une case qui ne tient pas est un écart.
+
+- **Toutes les cases sont cochées**, le product-owner ouvre `Code review`.
+- **Une case ne tient pas**, le ticket retourne en `En cours`. L'écart observé
   s'écrit dans les particularités de la story : une porte franchie dans le
   mauvais sens doit laisser une trace.
 
@@ -188,17 +195,22 @@ fusionne pas un comportement qu'on n'a pas revu.
 
 ### Livrée — *le ticket existe-t-il dans le tronc ?*
 
-La fusion est faite, la branche supprimée, le critère observable constaté sur
+La fusion est faite, la branche supprimée, la liste `## À vérifier` constatée sur
 `main` — pas sur la branche. `branch` garde alors le nom pour la trace, mais
 `branch_url` se vide : un lien mort ne se laisse pas cliquer. Un ticket n'est
 pas livré parce qu'il est prêt à l'être ; il l'est quand il est dans le tronc
 et qu'on l'a vu.
 
+Dans la même foulée, un commit dédié sur `main` enregistre `.obsidian/` et
+`docs/` : le ticket passé `Livrée`, son archive, la roadmap et le tableau. Ce
+commit ne contient aucun fichier de code ; il fige l'état du pilotage au moment
+de la livraison.
+
 Alors, et alors seulement, son fichier quitte `docs/tickets/` pour
-`docs/tickets/Archives/`. Le tableau ne montre que le travail vivant ; l'archive
-garde la trace, et les liens vers le ticket continuent de se résoudre. Un
-ticket `Refusée` ne s'archive pas : le refus doit rester sous les yeux, sinon
-il se rediscute.
+`docs/tickets/Archives/`, dans ce même commit. Le tableau ne montre que le
+travail vivant ; l'archive garde la trace, et les liens vers le ticket
+continuent de se résoudre. Un ticket `Refusée` ne s'archive pas : le refus doit
+rester sous les yeux, sinon il se rediscute.
 
 ### Refusée — *pourquoi ne pas le faire ?*
 
@@ -220,6 +232,11 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 - **La branche se lit dans le frontmatter.** `branch` est rempli à l'entrée de
   `En cours`, `branch_url` dès que la branche est poussée ; les deux suivent un
   éventuel renommage, et `branch_url` se vide à `Livrée`.
+- **La vérification se lit dans le ticket.** `## À vérifier` est remplie à
+  `Prête`, suivie à `À vérifier` et cochée au constat ; elle ne se remplit pas
+  après coup, au moment de la fusion.
+- **La livraison se commit.** Le passage à `Livrée` s'accompagne d'un commit
+  dédié de `.obsidian/` et `docs/` sur `main`, sans fichier de code.
 - **Un seul ticket en `En cours`.** Un ticket `En pause` ne compte pas dans
   cette limite : c'est précisément sa fonction. Les états de contrôle —
   `Code review`, `À merge` — ne sont pas des files d'attente : on n'ouvre pas le
@@ -237,10 +254,12 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 - Démarrer un ticket sans avoir inscrit sa branche dans `branch`.
 - Démarrer un ticket sans contrôler que ses dépendances amont n'ont pas changé.
 - Lancer le reviewer à la fin de l'implémentation, sans validation humaine.
-- Passer en `Code review` un ticket dont le critère observable n'a pas été
-  constaté.
+- Passer en `Code review` un ticket dont la liste `## À vérifier` n'est pas
+  entièrement cochée.
+- Passer un ticket en `À vérifier` sans section `## À vérifier`.
 - Fusionner une branche dont la revue n'est pas signée.
-- Déclarer `Livrée` un ticket non fusionné.
+- Déclarer `Livrée` un ticket non fusionné, ou sans le commit de `.obsidian/` et
+  `docs/` qui fige le pilotage.
 - Utiliser `À merge` comme un rangement : c'est une halte courte, pas un
   cimetière de branches.
 
@@ -250,6 +269,8 @@ Décisions du 2026-12-08 (portes `Code review` et `À merge`) et du 2026-12-09
 (relecture du product-owner à l'entrée de `Prête`, contrôle des dépendances à
 la création d'une story et au démarrage d'un ticket, relance de l'application à
 la fin de chaque phase, renommage des features en tickets, introduction du
-`type` et de la propriété `branch` avec son lien GitHub). Les colonnes
-correspondantes vivent dans `docs/tickets.base` ; toute évolution de ce parcours
-se fait ici d'abord, puis se répercute dans `AGENTS.md` et `docs/roadmap.md`.
+`type` et de la propriété `branch` avec son lien GitHub, section `## À vérifier`
+portée par chaque ticket, commit de `.obsidian/` et `docs/` à la livraison). Les
+colonnes correspondantes vivent dans `docs/tickets.base` ; toute évolution de ce
+parcours se fait ici d'abord, puis se répercute dans `AGENTS.md` et
+`docs/roadmap.md`.

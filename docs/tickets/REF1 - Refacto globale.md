@@ -55,3 +55,9 @@ et `npm test` passe ; le diff ne contient que le lot annoncé.
 
 **Dépend de.** Rien, mais à mener quand aucun ticket de feature n'est
 `En cours`.
+
+## À vérifier
+
+- [ ] S1 : `docs/refacto-audit.md` existe, est relu, et chaque lot est assez précis pour ouvrir un ticket sans nouvelle exploration.
+- [ ] S2 : après le lot, l'app se comporte exactement comme avant et `npm test` passe.
+- [ ] Le diff du lot ne contient que le lot annoncé, sans changement de comportement ni dépendance nouvelle.
