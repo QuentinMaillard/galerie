@@ -54,8 +54,10 @@ statuses, in order, are exactly:
   l'état ; reprendre le ticket le ramène à `En cours`. Un ticket en pause ne
   compte pas comme le ticket `En cours`, ce qui permet d'en avancer un autre
   sans perdre le fil.
-- L'implémenteur annonce la transition ; le product-owner écrit le frontmatter
-  et tient le tableau. Il ne passe à `Livrée` qu'après vérification manuelle du
+- L'implémenteur déplace lui-même `En cours`, `En pause` et `À vérifier`, dans
+  la même foulée que le constat : le ticket passe `En cours` **avant la première
+  ligne de code**, pas après coup. Le product-owner écrit les autres transitions
+  et tient le tableau ; il ne passe à `Livrée` qu'après vérification manuelle du
   critère observable.
 - Ne jamais renommer les clés du frontmatter (`status`, `type`, `order`,
   `depends_on`, `epic`, `spec`) ni inventer une valeur de statut ou de type : les
