@@ -456,6 +456,7 @@
     {#if view === 'grid'}
       <MasonryGrid
         images={gridImages}
+        {metadata}
         {favorites}
         {emptyLabel}
         onopen={(index, element) => openViewer('grid', index, element)}

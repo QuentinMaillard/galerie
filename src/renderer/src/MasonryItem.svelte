@@ -1,21 +1,25 @@
 <script lang="ts">
   import Heart from './Heart.svelte'
   import { imageRatio } from './imageRatio'
-  import type { ImageEntry } from '../../shared/types'
+  import { buildHoverCaption } from './grid/caption'
+  import type { ImageEntry, ImageMetadata } from '../../shared/types'
 
   let {
     image,
+    metadata,
     favorite,
     onopen,
     onfavoritetoggle
   }: {
     image: ImageEntry
+    metadata?: ImageMetadata
     favorite: boolean
     onopen: (trigger: HTMLElement) => void
     onfavoritetoggle: (id: string) => void
   } = $props()
 
   const ratio = $derived(imageRatio(image))
+  const caption = $derived(buildHoverCaption(image, metadata))
 </script>
 
 <div class="item">
@@ -32,6 +36,12 @@
       decoding="async"
       style:aspect-ratio={ratio}
     />
+    <span class="caption" aria-hidden="true">
+      <span class="caption-title">{caption.title}</span>
+      {#if caption.details}
+        <span class="caption-details">{caption.details}</span>
+      {/if}
+    </span>
   </button>
 
   <button

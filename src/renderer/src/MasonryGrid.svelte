@@ -1,15 +1,17 @@
 <script lang="ts">
   import MasonryItem from './MasonryItem.svelte'
-  import type { ImageEntry } from '../../shared/types'
+  import type { ImageEntry, ImageMetadata } from '../../shared/types'
 
   let {
     images,
+    metadata,
     favorites,
     onopen,
     onfavoritetoggle,
     emptyLabel = 'Aucune image trouvée dans ce dossier.'
   }: {
     images: ImageEntry[]
+    metadata: ReadonlyMap<string, ImageMetadata>
     favorites: ReadonlySet<string>
     onopen: (index: number, trigger: HTMLElement) => void
     onfavoritetoggle: (id: string) => void
@@ -21,6 +23,7 @@
   {#each images as image, index (image.id)}
     <MasonryItem
       {image}
+      metadata={metadata.get(image.id)}
       favorite={favorites.has(image.id)}
       onopen={(trigger) => onopen(index, trigger)}
       {onfavoritetoggle}
