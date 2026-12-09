@@ -1,9 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { basename, extname, join, relative } from 'node:path'
 import { existsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { loadSettings, saveSettings } from './config'
 import { scanImages, toImageEntry, withAddedAt } from './scanner'
-import { LibraryIndex } from './libraryIndex'
+import { LibraryIndex, type IndexedFile } from './libraryIndex'
 import { stableId } from './files'
 import { setRegistry, getSourcePath, isValidImageId, replaceSource } from './registry'
 import { renameToMatchMetadata } from './renameImage'
@@ -18,12 +19,14 @@ import { writeMetadataFor } from './metadataWriteRequest'
 import { setFavoriteFor } from './favoriteRequest'
 import { FavoriteCache } from './favoriteCache'
 import { VocabularyCache } from './vocabularyCache'
-import { warmVocabulary } from './vocabularyWarmup'
+import { warmCatalog } from './catalogWarmup'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
 import type {
   Settings,
   ChooseResult,
+  ImageCatalog,
+  CatalogUpdate,
   ImageEntry,
   ImageMetadata,
   MetadataWriteResult,
@@ -56,7 +59,11 @@ function defaultSourceFolder(): string {
 
 let favoriteCache: FavoriteCache | null = null
 let vocabularyCache: VocabularyCache | null = null
-const vocabularyWarmups = new Map<string, Promise<void>>()
+interface RunningWarmup {
+  promise: Promise<void>
+  controller: AbortController
+}
+const catalogWarmups = new Map<string, RunningWarmup>()
 let libraryIndex: LibraryIndex | null = null
 
 function getLibraryIndex(): LibraryIndex {
@@ -128,6 +135,74 @@ function rememberVocabulary(
   }
 }
 
+// Le catalogue est poussé par lots pendant le préchauffage : une seule
+// émission par lot, jamais une par fichier, pour ne pas noyer le renderer.
+function broadcastCatalog(folder: string, entries: CatalogUpdate['entries']): void {
+  if (entries.length === 0) {
+    return
+  }
+  const update: CatalogUpdate = { folder, entries }
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.catalogUpdated, update)
+    }
+  }
+}
+
+// L'index garde les métadonnées lues, avec l'empreinte du fichier au moment de
+// la lecture. Une panne de cache ne doit jamais faire échouer une écriture.
+async function rememberCatalogEntry(
+  folder: string,
+  id: string,
+  path: string,
+  metadata: ImageMetadata
+): Promise<void> {
+  try {
+    const stats = await stat(path)
+    getLibraryIndex().rememberMetadata(
+      folder,
+      {
+        id,
+        path,
+        size: stats.size,
+        mtimeMs: stats.mtimeMs,
+        birthtimeMs: stats.birthtimeMs
+      },
+      metadata
+    )
+    getLibraryIndex().flush()
+  } catch (error) {
+    console.warn(`Catalogue non mis à jour : ${id}`, error)
+  }
+}
+
+// Après une bascule de favori, la taille et la date changent : on rafraîchit
+// l'empreinte et le booléen sans relire ni remplacer le reste des métadonnées.
+async function refreshCatalogFingerprint(
+  folder: string,
+  id: string,
+  path: string,
+  favorite: boolean
+): Promise<void> {
+  try {
+    const stats = await stat(path)
+    getLibraryIndex().refreshFile(
+      folder,
+      {
+        id,
+        path,
+        size: stats.size,
+        mtimeMs: stats.mtimeMs,
+        birthtimeMs: stats.birthtimeMs
+      },
+      favorite
+    )
+    getLibraryIndex().flush()
+  } catch (error) {
+    console.warn(`Empreinte du catalogue non rafraîchie : ${id}`, error)
+  }
+}
+
 async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
   const { id: imageId, metadata, writeError } = await backfillMetadataFor(id, {
     isValidId: isValidImageId,
@@ -140,26 +215,53 @@ async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
   }
   // Le fichier gagne toujours sur le cache : une étiquette modifiée depuis
   // un autre outil corrige l'entrée au passage.
-  rememberFavorite(loadSettings().sourceFolder, imageId, metadata.favorite)
-  rememberVocabulary(loadSettings().sourceFolder, metadata)
+  const folder = loadSettings().sourceFolder
+  rememberFavorite(folder, imageId, metadata.favorite)
+  rememberVocabulary(folder, metadata)
+  if (folder) {
+    const source = getSourcePath(imageId)
+    if (source) {
+      await rememberCatalogEntry(folder, imageId, source, metadata)
+    }
+    broadcastCatalog(folder, [{ id: imageId, metadata }])
+  }
   return metadata
 }
 
-function warmVocabularyInBackground(folder: string, entries: readonly { path: string }[]): void {
-  if (getVocabularyCache().warmed(folder) || vocabularyWarmups.has(folder)) {
+function abortCatalogWarmups(): void {
+  for (const running of catalogWarmups.values()) {
+    running.controller.abort()
+  }
+  catalogWarmups.clear()
+}
+
+function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {
+  const running = catalogWarmups.get(folder)
+  if (running && !running.controller.signal.aborted) {
     return
   }
-  const task = warmVocabulary(folder, entries, {
-    read: readImageMetadata,
-    cache: getVocabularyCache()
-  })
+  const controller = new AbortController()
+  let task: Promise<void>
+  task = warmCatalog(
+    folder,
+    entries,
+    {
+      read: readImageMetadata,
+      index: getLibraryIndex(),
+      vocabulary: getVocabularyCache(),
+      onProgress: (batch) => broadcastCatalog(folder, batch)
+    },
+    controller.signal
+  )
     .catch((error) => {
-      console.warn(`Autocomplétion non construite : ${folder}`, error)
+      console.warn(`Catalogue non construit : ${folder}`, error)
     })
     .finally(() => {
-      vocabularyWarmups.delete(folder)
+      if (catalogWarmups.get(folder)?.promise === task) {
+        catalogWarmups.delete(folder)
+      }
     })
-  vocabularyWarmups.set(folder, task)
+  catalogWarmups.set(folder, { promise: task, controller })
 }
 
 function createWindow(): void {
@@ -233,12 +335,14 @@ app.whenReady().then(() => {
     }
 
     const folder = result.filePaths[0]
-    // On ne persiste le dossier qu'une fois le scan réussi : sinon un volume
-    // absent laisserait l'application bloquée sur un dossier fautif.
+    // On ne persiste ni ne bascule qu'une fois le scan réussi : sinon un volume
+    // absent laisserait l'application sur un dossier fautif. L'ancien warmup
+    // peut donc finir tranquillement tant que le nouveau dossier n'est pas sûr.
     const images = await scanFolder(folder)
+    abortCatalogWarmups()
     saveSettings({ sourceFolder: folder })
     setRegistry(images)
-    warmVocabularyInBackground(folder, images)
+    warmCatalogInBackground(folder, images)
     return { cancelled: false, folder, images: images.map(toImageEntry) }
   })
 
@@ -249,8 +353,18 @@ app.whenReady().then(() => {
     }
     const images = await scanFolder(settings.sourceFolder)
     setRegistry(images)
-    warmVocabularyInBackground(settings.sourceFolder, images)
+    warmCatalogInBackground(settings.sourceFolder, images)
     return images.map(toImageEntry)
+  })
+
+  // Le catalogue vient du cache disque : au premier lancement il est vide, puis
+  // le préchauffage le remplit par lots. La grille, elle, n'attend jamais.
+  ipcMain.handle(IPC.listMetadata, (): ImageCatalog => {
+    const folder = loadSettings().sourceFolder
+    if (!folder) {
+      return {}
+    }
+    return Object.fromEntries(getLibraryIndex().metadataMap(folder))
   })
 
   // Les métadonnées ne sont lues qu'à l'ouverture du panneau : le premier
@@ -283,8 +397,11 @@ app.whenReady().then(() => {
 
       let result: MetadataWriteResult = {
         id: written.id,
-        name: basename(source, extname(source))
+        name: basename(source, extname(source)),
+        metadata: written.metadata
       }
+      let resultId = written.id
+      let resultPath = source
 
       // Seuls les champs qui composent le nom déclenchent un renommage. Une
       // modification de tags ou de type ne doit pas toucher au fichier.
@@ -294,14 +411,19 @@ app.whenReady().then(() => {
         'year' in written.changes
       ) {
         try {
-          const metadata = await readImageMetadata(source)
-          const renamed = await renameToMatchMetadata(source, metadata)
+          const renamed = await renameToMatchMetadata(source, written.metadata)
           if (renamed && folder) {
             const newId = stableId(relative(folder, renamed))
             replaceSource(written.id, newId, renamed)
             moveFavorite(folder, written.id, newId)
-            getLibraryIndex().move(folder, source, renamed)
-            result = { id: newId, name: basename(renamed, extname(renamed)) }
+            getLibraryIndex().move(folder, source, renamed, newId)
+            resultId = newId
+            resultPath = renamed
+            result = {
+              id: newId,
+              name: basename(renamed, extname(renamed)),
+              metadata: written.metadata
+            }
           }
         } catch (error) {
           // L'écriture a réussi : on ne la présente pas comme un échec. Le
@@ -315,6 +437,10 @@ app.whenReady().then(() => {
       }
 
       rememberVocabulary(folder, written.changes)
+      if (folder) {
+        await rememberCatalogEntry(folder, resultId, resultPath, written.metadata)
+        broadcastCatalog(folder, [{ id: resultId, metadata: written.metadata }])
+      }
       return result
     }
   )
@@ -326,7 +452,7 @@ app.whenReady().then(() => {
     }
     // La première ouverture du panneau peut précéder la fin du préchauffage :
     // on l'attend pour ne pas proposer une autocomplétion vide.
-    await vocabularyWarmups.get(folder)
+    await catalogWarmups.get(folder)?.promise
     return getVocabularyCache().get(folder)
   })
 
@@ -343,7 +469,12 @@ app.whenReady().then(() => {
         sourcePath: getSourcePath,
         write: writeFavorite
       })
-      rememberFavorite(loadSettings().sourceFolder, written.id, written.favorite)
+      const folder = loadSettings().sourceFolder
+      rememberFavorite(folder, written.id, written.favorite)
+      const source = getSourcePath(written.id)
+      if (folder && source) {
+        await refreshCatalogFingerprint(folder, written.id, source, written.favorite)
+      }
     }
   )
 
@@ -376,6 +507,9 @@ app.on('before-quit', (event) => {
     })
     .finally(() => {
       metadataReaderClosed = true
+      // Le dernier lot du préchauffage ne doit pas être perdu : `flush` avale
+      // déjà ses propres erreurs, l'index reste un cache.
+      libraryIndex?.flush()
       app.quit()
     })
 })

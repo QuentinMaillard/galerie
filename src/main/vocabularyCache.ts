@@ -110,7 +110,10 @@ export class VocabularyCache {
       types?: readonly string[]
       movements?: readonly string[]
       tags?: readonly string[]
-    }
+    },
+    // Le préchauffage mute en mémoire et regroupe les écritures : il passe
+    // `false` puis appelle `flush` aux mêmes bornes que l'index.
+    persist = true
   ): void {
     const stored = this.content[folder] ?? { ...EMPTY }
     let changed = false
@@ -140,6 +143,12 @@ export class VocabularyCache {
       return
     }
     this.content[folder] = stored
+    if (persist) {
+      this.save()
+    }
+  }
+
+  flush(): void {
     this.save()
   }
 

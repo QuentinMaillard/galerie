@@ -183,7 +183,10 @@ export function writeFavorite(file: string, favorite: boolean): Promise<void> {
 // Écrit uniquement les champs fournis. Les groupes sont nommés explicitement
 // pour ne pas laisser exiftool propager un champ vers EXIF, IPTC ou une
 // étiquette système : le modèle de la spec reste la seule surface touchée.
-export function writeMetadata(file: string, changes: MetadataChanges): Promise<void> {
+export function writeMetadata(
+  file: string,
+  changes: MetadataChanges
+): Promise<ImageMetadata> {
   return enqueueWrite(file, async () => {
     const tags: Record<string, unknown> = {}
 
@@ -217,12 +220,16 @@ export function writeMetadata(file: string, changes: MetadataChanges): Promise<v
     }
 
     if (Object.keys(tags).length === 0) {
-      return
+      return readImageMetadata(file)
     }
 
     // Les noms de groupe complets sont acceptés à l'exécution mais absents du
     // type `WriteTags` ; le cast documente cette limite du typage.
     await exiftool.write(file, tags as unknown as WriteTags, { writeArgs: WRITE_ARGS })
+
+    // Relecture dans la même tâche sérialisée : aucune écriture suivante ne
+    // peut s'intercaler, et le renderer reçoit l'état réel du fichier.
+    return readImageMetadata(file)
   })
 }
 

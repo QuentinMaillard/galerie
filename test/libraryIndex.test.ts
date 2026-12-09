@@ -10,12 +10,23 @@ const folder = '/art'
 
 function entry(path: string, overrides: Partial<Parameters<LibraryIndex['reconcile']>[1][number]> = {}) {
   return {
+    id: path,
     path,
     size: 1000,
     mtimeMs: 1_800_000_000_000,
     birthtimeMs: 1_700_000_000_000,
     ...overrides
   }
+}
+
+const metadata = {
+  title: 'Nuit étoilée',
+  artist: 'Van Gogh',
+  types: ['Peinture'],
+  movements: ['Post-impressionnisme'],
+  year: '1889',
+  tags: ['nuit', 'ciel'],
+  favorite: false
 }
 
 beforeEach(() => {
@@ -170,7 +181,7 @@ describe('LibraryIndex', () => {
   it('suit un renommage sans perdre la date, même si la taille change', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/ancien.jpg')])
-    index.move(folder, '/art/ancien.jpg', '/art/nouveau.jpg')
+    index.move(folder, '/art/ancien.jpg', '/art/nouveau.jpg', '/art/nouveau.jpg')
 
     const dates = new LibraryIndex(file).reconcile(
       folder,
@@ -192,8 +203,181 @@ describe('LibraryIndex', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/a.jpg')])
 
-    expect(() => index.move(folder, '/art/inconnu.jpg', '/art/nouveau.jpg')).not.toThrow()
+    expect(() =>
+      index.move(folder, '/art/inconnu.jpg', '/art/nouveau.jpg', '/art/nouveau.jpg')
+    ).not.toThrow()
     const dates = index.reconcile(folder, [entry('/art/a.jpg')])
     expect(dates.get('/art/a.jpg')).toBe(1_700_000_000_000)
+  })
+
+  it('conserve les métadonnées quand le fichier n’a pas changé', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+    index.rememberMetadata(folder, entry('/art/a.jpg'), metadata)
+    index.flush()
+
+    const reloaded = new LibraryIndex(file)
+    reloaded.reconcile(folder, [entry('/art/a.jpg')])
+
+    expect(reloaded.metadataMap(folder).get('/art/a.jpg')).toEqual(metadata)
+  })
+
+  it('invalide les métadonnées quand la taille ou le mtime change', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+    index.rememberMetadata(folder, entry('/art/a.jpg'), metadata)
+
+    index.reconcile(folder, [entry('/art/a.jpg', { size: 2000 })])
+    expect(index.metadataMap(folder).size).toBe(0)
+
+    index.rememberMetadata(folder, entry('/art/a.jpg', { size: 2000 }), metadata)
+    index.reconcile(folder, [entry('/art/a.jpg', { size: 2000, mtimeMs: 1_900_000_000_000 })])
+    expect(index.metadataMap(folder).size).toBe(0)
+  })
+
+  it('fait suivre les métadonnées à un fichier déplacé', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+    index.rememberMetadata(folder, entry('/art/a.jpg', { id: 'id-a' }), metadata)
+
+    index.reconcile(folder, [entry('/art/b.jpg', { id: 'id-b' })])
+
+    expect(index.metadataMap(folder).get('id-b')).toEqual(metadata)
+    expect(index.metadataMap(folder).has('id-a')).toBe(false)
+  })
+
+  it('ne relit que les fichiers sans métadonnées', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])
+    index.rememberMetadata(folder, entry('/art/a.jpg'), metadata)
+
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])).toEqual([
+      entry('/art/b.jpg')
+    ])
+  })
+
+  it('fait suivre les métadonnées à un renommage, sous le nouvel id', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/ancien.jpg', { id: 'ancien' })])
+    index.rememberMetadata(folder, entry('/art/ancien.jpg', { id: 'ancien' }), metadata)
+
+    index.move(folder, '/art/ancien.jpg', '/art/nouveau.jpg', 'nouveau')
+
+    expect(index.metadataMap(folder).get('nouveau')).toEqual(metadata)
+    expect(index.metadataMap(folder).has('ancien')).toBe(false)
+  })
+
+  it('tolère un ancien index sans id ni métadonnées', () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        folders: {
+          [folder]: [
+            {
+              path: '/art/a.jpg',
+              size: 1000,
+              mtimeMs: 1_800_000_000_000,
+              addedAt: 123
+            }
+          ]
+        }
+      })
+    )
+
+    const index = new LibraryIndex(file)
+    const dates = index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+
+    expect(dates.get('/art/a.jpg')).toBe(123)
+    expect(index.metadataMap(folder).size).toBe(0)
+  })
+
+  it('rafraîchit l’empreinte d’un favori sans perdre les métadonnées', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+    index.rememberMetadata(folder, entry('/art/a.jpg', { id: 'id-a' }), metadata)
+
+    // Une bascule de favori change la taille sans toucher au reste du fichier.
+    index.refreshFile(folder, entry('/art/a.jpg', { id: 'id-a', size: 1200 }), true)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a', size: 1200 })])
+
+    expect(index.metadataMap(folder).get('id-a')).toEqual({ ...metadata, favorite: true })
+  })
+
+  it('accepte une écriture autoritaire malgré une empreinte différente', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+
+    // Après exiftool, la taille a changé : l'écriture fait autorité et doit
+    // remplacer l'entrée du scan, pas être ignorée comme un lot de warmup.
+    index.rememberMetadata(
+      folder,
+      entry('/art/a.jpg', { id: 'id-a', size: 1200 }),
+      { ...metadata, title: 'Frais' }
+    )
+
+    expect(index.metadataMap(folder).get('id-a')?.title).toBe('Frais')
+  })
+
+  it('applique les métadonnées par lot et rend les chemins acceptés', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])
+
+    const accepted = index.rememberMetadataBatch(folder, [
+      { file: entry('/art/a.jpg'), metadata },
+      { file: entry('/art/b.jpg'), metadata: { ...metadata, title: 'Autre' } }
+    ])
+
+    expect(accepted).toEqual(new Set(['/art/a.jpg', '/art/b.jpg']))
+    expect(index.metadataMap(folder).get('/art/a.jpg')).toEqual(metadata)
+    expect(index.metadataMap(folder).get('/art/b.jpg')?.title).toBe('Autre')
+  })
+
+  it('ignore un lot de warmup périmé par une écriture concurrente', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+    // L'écriture a déjà rafraîchi l'empreinte (taille 1200)…
+    index.refreshFile(folder, entry('/art/a.jpg', { id: 'id-a', size: 1200 }))
+    index.rememberMetadata(
+      folder,
+      entry('/art/a.jpg', { id: 'id-a', size: 1200 }),
+      { ...metadata, title: 'Frais' }
+    )
+
+    // …et une lecture commencée avant elle revient avec l'ancienne empreinte.
+    const accepted = index.rememberMetadataBatch(folder, [
+      {
+        file: entry('/art/a.jpg', { id: 'id-a', size: 1000 }),
+        metadata: { ...metadata, title: 'Périmé' }
+      }
+    ])
+
+    expect(accepted.size).toBe(0)
+    expect(index.metadataMap(folder).get('id-a')?.title).toBe('Frais')
+  })
+
+  it('écarte une métadonnée corrompue sans perdre la date d’ajout', () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        folders: {
+          [folder]: [
+            {
+              id: 'id-a',
+              path: '/art/a.jpg',
+              size: 1000,
+              mtimeMs: 1_800_000_000_000,
+              addedAt: 123,
+              metadata: { title: 42 }
+            }
+          ]
+        }
+      })
+    )
+
+    const index = new LibraryIndex(file)
+    const dates = index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+
+    expect(dates.get('/art/a.jpg')).toBe(123)
+    expect(index.metadataMap(folder).size).toBe(0)
   })
 })

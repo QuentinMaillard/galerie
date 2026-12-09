@@ -1,11 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
-import type { MetadataChanges, RendererApi, Vocabulary } from '../shared/types'
+import type {
+  CatalogUpdate,
+  MetadataChanges,
+  RendererApi,
+  Vocabulary
+} from '../shared/types'
 
 const api: RendererApi = {
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   chooseFolder: () => ipcRenderer.invoke(IPC.chooseFolder),
   listImages: () => ipcRenderer.invoke(IPC.listImages),
+  listMetadata: () => ipcRenderer.invoke(IPC.listMetadata),
   readMetadata: (id: string) => ipcRenderer.invoke(IPC.readMetadata, id),
   backfillMetadata: (id: string) => ipcRenderer.invoke(IPC.backfillMetadata, id),
   writeMetadata: (id: string, changes: MetadataChanges) =>
@@ -13,7 +19,14 @@ const api: RendererApi = {
   getVocabulary: (): Promise<Vocabulary> => ipcRenderer.invoke(IPC.getVocabulary),
   listFavorites: () => ipcRenderer.invoke(IPC.listFavorites),
   setFavorite: (id: string, favorite: boolean) =>
-    ipcRenderer.invoke(IPC.setFavorite, id, favorite)
+    ipcRenderer.invoke(IPC.setFavorite, id, favorite),
+  onCatalogUpdated: (listener: (update: CatalogUpdate) => void) => {
+    const handler = (_event: unknown, update: CatalogUpdate): void => listener(update)
+    ipcRenderer.on(IPC.catalogUpdated, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.catalogUpdated, handler)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('api', api)

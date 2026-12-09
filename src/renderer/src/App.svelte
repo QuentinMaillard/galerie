@@ -1,26 +1,49 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { SvelteSet } from 'svelte/reactivity'
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
   import Timeline from './Timeline.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
+  import LibraryBar from './LibraryBar.svelte'
+  import ActiveChips from './ActiveChips.svelte'
   import { buildTimeline } from './timeline/grouping'
   import { FavoriteWriter } from './favorites/favoriteWriter'
-  import type { ImageEntry, MetadataWriteResult } from '../../shared/types'
+  import { countVocabulary } from './library/counts'
+  import { hasActiveFilters } from './library/filters'
+  import type { Filters } from './library/filters'
+  import { drawRanks } from './library/random'
+  import { filterImages, selectImages } from './library/select'
+  import type { SortKey } from './library/sort'
+  import type { ImageEntry, ImageMetadata, MetadataWriteResult } from '../../shared/types'
 
   let loading = $state(true)
   let sourceFolder = $state<string | null>(null)
   let images = $state<ImageEntry[]>([])
+  let metadata = $state(new SvelteMap<string, ImageMetadata>())
   let view = $state<'grid' | 'timeline'>('grid')
   let viewerIndex = $state<number | null>(null)
   // La visionneuse suit l'ordre de la vue qui l'a ouverte : grille ou timeline.
   let viewerSource = $state<'grid' | 'timeline'>('grid')
+  // Copie figée à l'ouverture : aucune œuvre ne doit s'évaporer sous le regard
+  // parce qu'un filtre ou une édition a changé la sélection.
+  let viewerImages = $state<ImageEntry[]>([])
   let error = $state<string | null>(null)
   // État affiché (optimiste) et dernier état connu du fichier : une bascule
   // échouée revient à ce dernier, pas à l'inverse du clic.
   let favorites = $state(new SvelteSet<string>())
   let writeFailure = $state<{ id: string; favorite: boolean } | null>(null)
+  // Sélection de la bibliothèque : jamais persistée, remise à zéro au changement
+  // de dossier. Le tri ne gouverne que la grille ; recherche et filtres, les
+  // deux vues.
+  let query = $state('')
+  let sort = $state<SortKey>('addedAt')
+  let artist = $state<string | null>(null)
+  let selectedTypes = $state(new SvelteSet<string>())
+  let selectedMovements = $state(new SvelteSet<string>())
+  let selectedTags = $state(new SvelteSet<string>())
+  let favoritesOnly = $state(false)
+  let randomRanks = $state<Map<string, number> | null>(null)
   // Une mention d'échec ne doit jamais rester à vie : elle s'efface dès qu'une
   // écriture du même fichier réussit, et au bout de huit secondes sinon.
   let failureTimer: ReturnType<typeof setTimeout> | null = null
@@ -44,10 +67,41 @@
   // ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
   let trigger: HTMLElement | null = null
 
-  const timeline = $derived(buildTimeline(images))
-  const viewerImages = $derived(
-    viewerSource === 'timeline' ? timeline.images : images
+  const filters = $derived<Filters>({
+    artist,
+    types: [...selectedTypes],
+    movements: [...selectedMovements],
+    tags: [...selectedTags],
+    favoritesOnly
+  })
+  const context = $derived({ metadata, favorites })
+  const counts = $derived(countVocabulary(images, metadata))
+  const timelineFiltered = $derived(filterImages(images, context, filters, query))
+  const gridImages = $derived(
+    selectImages(images, context, { query, filters, sort, randomRanks })
   )
+  const timeline = $derived(buildTimeline(timelineFiltered))
+  const selectionActive = $derived(query.trim() !== '' || hasActiveFilters(filters))
+  const emptyLabel = $derived(
+    selectionActive ? 'Aucune œuvre' : 'Aucune image trouvée dans ce dossier.'
+  )
+  // Les puces sont l'état actif visible ; chacune se referme d'un geste. Le
+  // cœur de la barre tient déjà lieu de puce pour les favoris : pas de doublon.
+  const chips = $derived([
+    ...(artist ? [{ label: `Artiste · ${artist}`, onremove: () => (artist = null) }] : []),
+    ...[...selectedTypes].map((value) => ({
+      label: `Type · ${value}`,
+      onremove: () => selectedTypes.delete(value)
+    })),
+    ...[...selectedMovements].map((value) => ({
+      label: `Mouvement · ${value}`,
+      onremove: () => selectedMovements.delete(value)
+    })),
+    ...[...selectedTags].map((value) => ({
+      label: `Tag · ${value}`,
+      onremove: () => selectedTags.delete(value)
+    }))
+  ])
 
   function openViewer(
     source: 'grid' | 'timeline',
@@ -55,6 +109,7 @@
     element: HTMLElement
   ): void {
     viewerSource = source
+    viewerImages = [...(source === 'timeline' ? timeline.images : gridImages)]
     trigger = element
     viewerIndex = index
   }
@@ -72,6 +127,56 @@
       persisted.add(id)
     } else {
       persisted.delete(id)
+    }
+  }
+
+  function resetLibrary(): void {
+    query = ''
+    sort = 'addedAt'
+    artist = null
+    selectedTypes.clear()
+    selectedMovements.clear()
+    selectedTags.clear()
+    favoritesOnly = false
+    randomRanks = null
+  }
+
+  // Rechoisir « aléatoire » re-tire ; tout le reste conserve les rangs déjà
+  // tirés, pour qu'une frappe ou un filtre ne déplace pas les œuvres.
+  function chooseSort(next: SortKey): void {
+    sort = next
+    randomRanks = next === 'random' ? drawRanks(images) : null
+  }
+
+  function toggleIn(set: SvelteSet<string>, value: string): void {
+    if (set.has(value)) {
+      set.delete(value)
+    } else {
+      set.add(value)
+    }
+  }
+
+  function toggleArtist(value: string): void {
+    artist = artist === value ? null : value
+  }
+
+  function clearFilter(category: 'artist' | 'types' | 'movements' | 'tags'): void {
+    if (category === 'artist') {
+      artist = null
+    } else if (category === 'types') {
+      selectedTypes.clear()
+    } else if (category === 'movements') {
+      selectedMovements.clear()
+    } else {
+      selectedTags.clear()
+    }
+  }
+
+  async function loadMetadata(): Promise<void> {
+    const catalog = await window.api.listMetadata()
+    metadata.clear()
+    for (const [id, entry] of Object.entries(catalog)) {
+      metadata.set(id, entry)
     }
   }
 
@@ -121,8 +226,31 @@
           }
         : entry
     )
+    viewerImages = viewerImages.map((entry) =>
+      entry.id === oldId
+        ? {
+            ...entry,
+            id: result.id,
+            name: result.name,
+            thumbUrl: `thumb://${result.id}`,
+            fullUrl: `image://${result.id}`
+          }
+        : entry
+    )
+    // Le fichier vient d'être relu : l'entrée du catalogue suit le nouvel id.
+    metadata.delete(oldId)
+    metadata.set(result.id, result.metadata)
     if (favorites.delete(oldId)) {
       favorites.add(result.id)
+    }
+    // Le tirage aléatoire est figé : un renommage ne doit pas envoyer l'œuvre
+    // en fin de grille faute de rang.
+    const rank = randomRanks?.get(oldId)
+    if (randomRanks && rank !== undefined) {
+      const next = new Map(randomRanks)
+      next.delete(oldId)
+      next.set(result.id, rank)
+      randomRanks = next
     }
     if (persisted.delete(oldId)) {
       persisted.add(result.id)
@@ -197,12 +325,19 @@
     }
   }
 
-  onMount(async () => {
+  async function initialize(): Promise<void> {
     try {
       const settings = await window.api.getSettings()
       sourceFolder = settings.sourceFolder
       if (sourceFolder) {
         images = await window.api.listImages()
+        try {
+          await loadMetadata()
+        } catch (cause) {
+          // Catalogue indisponible : la grille reste utilisable, le préchauffage
+          // le remplira par événements.
+          console.error('Catalogue illisible', cause)
+        }
         try {
           await loadFavorites()
         } catch (cause) {
@@ -222,6 +357,21 @@
       // Sans cela, une erreur laisserait l'écran « Chargement… » pour toujours.
       loading = false
     }
+  }
+
+  onMount(() => {
+    const unsubscribe = window.api.onCatalogUpdated((update) => {
+      // Un lot de l'ancien dossier ne doit jamais entrer dans la nouvelle
+      // collection, même si les identifiants relatifs se ressemblent.
+      if (update.folder !== sourceFolder) {
+        return
+      }
+      for (const entry of update.entries) {
+        metadata.set(entry.id, entry.metadata)
+      }
+    })
+    void initialize()
+    return unsubscribe
   })
 
   async function chooseFolder(): Promise<void> {
@@ -232,8 +382,14 @@
       }
       error = null
       dismissFailure()
+      resetLibrary()
       sourceFolder = result.folder
       images = result.images
+      try {
+        await loadMetadata()
+      } catch (cause) {
+        console.error('Catalogue illisible', cause)
+      }
       try {
         await loadFavorites()
       } catch (cause) {
@@ -280,16 +436,35 @@
       </button>
     </nav>
 
+    <LibraryBar
+      {query}
+      {sort}
+      showSort={view === 'grid'}
+      {filters}
+      {counts}
+      onquery={(value) => (query = value)}
+      onsort={chooseSort}
+      onartist={toggleArtist}
+      ontype={(value) => toggleIn(selectedTypes, value)}
+      onmovement={(value) => toggleIn(selectedMovements, value)}
+      ontag={(value) => toggleIn(selectedTags, value)}
+      onclear={clearFilter}
+      onfavoritesonly={() => (favoritesOnly = !favoritesOnly)}
+    />
+    <ActiveChips {chips} />
+
     {#if view === 'grid'}
       <MasonryGrid
-        {images}
+        images={gridImages}
         {favorites}
+        {emptyLabel}
         onopen={(index, element) => openViewer('grid', index, element)}
         onfavoritetoggle={toggleFavorite}
       />
     {:else}
       <Timeline
         months={timeline.months}
+        {emptyLabel}
         onopen={(index, element) => openViewer('timeline', index, element)}
       />
     {/if}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { backfillMetadataFor } from '../src/main/metadataBackfillRequest'
-import type { ImageMetadata } from '../src/shared/types'
+import type { ImageMetadata, MetadataChanges } from '../src/shared/types'
 
 const knownId = 'a'.repeat(64)
 const empty: ImageMetadata = {
@@ -20,7 +20,10 @@ function deps(overrides: Partial<Parameters<typeof backfillMetadataFor>[1]> = {}
       id === knownId ? '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg' : undefined
     ),
     read: vi.fn(async () => empty),
-    write: vi.fn(async () => {}),
+    write: vi.fn(async (_file: string, changes: MetadataChanges) => ({
+      ...empty,
+      ...changes
+    })),
     ...overrides
   }
 }

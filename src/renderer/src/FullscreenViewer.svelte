@@ -245,7 +245,7 @@
     }
     const result = await window.api.writeMetadata(id, { [field]: value })
     if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: { ...imageMetadata, [field]: value } }
+      metadata = { id: result.id, data: result.metadata }
     }
     if (result.renameError) {
       renameNotice = result.renameError
@@ -268,7 +268,7 @@
     const next = [...tags]
     const result = await window.api.writeMetadata(id, { tags: next })
     if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: { ...imageMetadata, tags: next } }
+      metadata = { id: result.id, data: result.metadata }
     }
     if (result.renameError) {
       renameNotice = result.renameError
@@ -293,7 +293,7 @@
     const next = [...values]
     const result = await window.api.writeMetadata(id, { [field]: next })
     if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: { ...imageMetadata, [field]: next } }
+      metadata = { id: result.id, data: result.metadata }
     }
     if (result.renameError) {
       renameNotice = result.renameError

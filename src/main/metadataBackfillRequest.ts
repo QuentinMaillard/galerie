@@ -4,7 +4,7 @@ import { resolveImage, type ImageRequestDeps } from './imageRequest'
 
 export interface MetadataBackfillDeps extends ImageRequestDeps {
   read: (file: string) => Promise<ImageMetadata>
-  write: (file: string, changes: MetadataChanges) => Promise<void>
+  write: (file: string, changes: MetadataChanges) => Promise<ImageMetadata>
 }
 
 export interface BackfilledMetadata {

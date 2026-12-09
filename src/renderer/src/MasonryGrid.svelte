@@ -6,26 +6,41 @@
     images,
     favorites,
     onopen,
-    onfavoritetoggle
+    onfavoritetoggle,
+    emptyLabel = 'Aucune image trouvée dans ce dossier.'
   }: {
     images: ImageEntry[]
     favorites: ReadonlySet<string>
     onopen: (index: number, trigger: HTMLElement) => void
     onfavoritetoggle: (id: string) => void
+    emptyLabel?: string
   } = $props()
 </script>
 
+<div class="masonry">
+  {#each images as image, index (image.id)}
+    <MasonryItem
+      {image}
+      favorite={favorites.has(image.id)}
+      onopen={(trigger) => onopen(index, trigger)}
+      {onfavoritetoggle}
+    />
+  {/each}
+</div>
+
 {#if images.length === 0}
-  <div class="state">Aucune image trouvée dans ce dossier.</div>
-{:else}
-  <div class="masonry">
-    {#each images as image, index (image.id)}
-      <MasonryItem
-        {image}
-        favorite={favorites.has(image.id)}
-        onopen={(trigger) => onopen(index, trigger)}
-        {onfavoritetoggle}
-      />
-    {/each}
-  </div>
+  <div class="state">{emptyLabel}</div>
 {/if}
+
+<style>
+  /* La grille reste montée quand un filtre la vide : le défilement de la page
+     n'est pas remis à zéro au retour. */
+  .masonry:empty {
+    display: none;
+  }
+
+  .state {
+    height: auto;
+    padding: 96px 32px;
+  }
+</style>

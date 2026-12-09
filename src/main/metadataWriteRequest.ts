@@ -1,14 +1,16 @@
-import type { MetadataChanges } from '../shared/types'
+import type { ImageMetadata, MetadataChanges } from '../shared/types'
 import { resolveImage } from './imageRequest'
 import type { ImageRequestDeps } from './imageRequest'
 
 export interface MetadataWriteDeps extends ImageRequestDeps {
-  write: (file: string, changes: MetadataChanges) => Promise<void>
+  write: (file: string, changes: MetadataChanges) => Promise<ImageMetadata>
 }
 
 export interface MetadataWrite {
   id: string
   changes: MetadataChanges
+  // État relu après écriture : le fichier reste la source de vérité.
+  metadata: ImageMetadata
 }
 
 const INVALID_CHANGES = 'Modification de métadonnées invalide'
@@ -74,6 +76,6 @@ export async function writeMetadataFor(
     throw new Error(INVALID_CHANGES)
   }
 
-  await deps.write(image.source, fields)
-  return { id: image.id, changes: fields }
+  const metadata = await deps.write(image.source, fields)
+  return { id: image.id, changes: fields, metadata }
 }

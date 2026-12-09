@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -99,6 +99,17 @@ describe('VocabularyCache', () => {
     cache.markWarmed('/art')
     expect(cache.warmed('/art')).toBe(true)
     expect(new VocabularyCache(file).warmed('/art')).toBe(true)
+  })
+
+  it('regroupe les écritures quand persist vaut faux, puis flush les dépose', () => {
+    const cache = new VocabularyCache(file)
+    cache.remember('/art', { tags: ['mer'] }, false)
+
+    expect(existsSync(file)).toBe(false)
+    expect(cache.get('/art').tags).toEqual(['mer'])
+
+    cache.flush()
+    expect(new VocabularyCache(file).get('/art').tags).toEqual(['mer'])
   })
 
   it('tolère un cache corrompu sans faire échouer le démarrage', () => {

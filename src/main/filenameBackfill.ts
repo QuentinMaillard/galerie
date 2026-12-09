@@ -30,13 +30,14 @@ export function missingFilenameFields(
 export async function backfillFilenameMetadata(
   file: string,
   current: ImageMetadata,
-  write: (file: string, changes: MetadataChanges) => Promise<void>
+  write: (file: string, changes: MetadataChanges) => Promise<ImageMetadata>
 ): Promise<ImageMetadata> {
   const changes = missingFilenameFields(file, current)
   if (!changes) {
     return current
   }
 
-  await write(file, changes)
-  return { ...current, ...changes }
+  // L'écrivain relit le fichier : on rend son état, pas une fusion locale qui
+  // pourrait diverger d'une normalisation d'exiftool.
+  return write(file, changes)
 }

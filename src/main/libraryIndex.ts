@@ -1,8 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { ImageMetadata } from '../shared/types'
 import { addedAtFromTimes } from './dates'
 
 export interface IndexedFile {
+  id: string
   path: string
   size: number
   mtimeMs: number
@@ -10,10 +12,15 @@ export interface IndexedFile {
 }
 
 interface StoredEntry {
+  // Absent des index écrits avant F5 ; `reconcile` le comble au premier scan.
+  id?: string
   path: string
   size: number
   mtimeMs: number
   addedAt: number
+  // Absente tant que le warmup n'a pas lu l'œuvre, ou périmée après une
+  // modification du fichier.
+  metadata?: ImageMetadata
 }
 
 interface StoredIndex {
@@ -30,11 +37,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isImageMetadata(value: unknown): value is ImageMetadata {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    typeof value.title === 'string' &&
+    typeof value.artist === 'string' &&
+    typeof value.year === 'string' &&
+    typeof value.favorite === 'boolean' &&
+    isStringArray(value.types) &&
+    isStringArray(value.movements) &&
+    isStringArray(value.tags)
+  )
+}
+
 function isEntry(value: unknown): value is StoredEntry {
   if (!isRecord(value)) {
     return false
   }
   return (
+    (value.id === undefined || typeof value.id === 'string') &&
     typeof value.path === 'string' &&
     typeof value.size === 'number' &&
     typeof value.mtimeMs === 'number' &&
@@ -51,7 +78,16 @@ function load(file: string): StoredIndex {
     const folders: Record<string, StoredEntry[]> = {}
     for (const [folder, entries] of Object.entries(parsed.folders)) {
       if (Array.isArray(entries)) {
-        folders[folder] = entries.filter(isEntry)
+        folders[folder] = entries.filter(isEntry).map((entry) => {
+          // Une métadonnée corrompue ne doit pas coûter la date d'ajout : on
+          // l'écarte et le warmup la relira.
+          if (entry.metadata !== undefined && !isImageMetadata(entry.metadata)) {
+            const clean = { ...entry }
+            delete clean.metadata
+            return clean
+          }
+          return entry
+        })
       }
     }
     return { folders }
@@ -82,9 +118,11 @@ function fingerprint(size: number, mtimeMs: number): string {
   return `${size}:${Math.round(mtimeMs)}`
 }
 
-// L'index ne fait qu'une chose : retrouver la date de première détection d'un
-// fichier, y compris après un déplacement. Le chemin exact gagne toujours ;
-// pour un fichier déplacé, la taille et le mtime servent d'empreinte.
+// L'index fait deux choses indissociables : retrouver la date de première
+// détection d'un fichier, y compris après un déplacement, et garder les
+// métadonnées déjà lues pour ne pas repayer exiftool à chaque lancement. Le
+// chemin exact gagne toujours ; pour un fichier déplacé, la taille et le mtime
+// servent d'empreinte.
 export class LibraryIndex {
   private data: StoredIndex
 
@@ -96,6 +134,7 @@ export class LibraryIndex {
     const previous = this.data.folders[folder] ?? []
     const used = new Set<number>()
     const dates = new Map<string, number>()
+    const preserved = new Map<string, ImageMetadata>()
 
     // Un index de chemins évite un parcours quadratique sur une collection
     // de plusieurs milliers d'œuvres.
@@ -110,7 +149,16 @@ export class LibraryIndex {
       const index = byPath.get(file.path)
       if (index !== undefined && !used.has(index)) {
         used.add(index)
-        dates.set(file.path, previous[index].addedAt)
+        const entry = previous[index]
+        dates.set(file.path, entry.addedAt)
+        // Même chemin mais empreinte changée : le fichier a été modifié, la
+        // métadonnée en cache ne vaut plus.
+        if (
+          entry.metadata &&
+          fingerprint(entry.size, entry.mtimeMs) === fingerprint(file.size, file.mtimeMs)
+        ) {
+          preserved.set(file.path, entry.metadata)
+        }
       }
     }
 
@@ -136,36 +184,164 @@ export class LibraryIndex {
       // laquelle : mieux vaut repartir de la date système que de se tromper.
       if (candidates.length === 1) {
         used.add(candidates[0])
-        dates.set(file.path, previous[candidates[0]].addedAt)
+        const entry = previous[candidates[0]]
+        dates.set(file.path, entry.addedAt)
+        if (entry.metadata) {
+          preserved.set(file.path, entry.metadata)
+        }
       } else {
         dates.set(file.path, addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now))
       }
     }
 
-    this.data.folders[folder] = files.map((file) => ({
-      path: file.path,
-      size: file.size,
-      mtimeMs: Math.round(file.mtimeMs),
-      addedAt: dates.get(file.path) ?? addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
-    }))
+    this.data.folders[folder] = files.map((file) => {
+      const entry: StoredEntry = {
+        id: file.id,
+        path: file.path,
+        size: file.size,
+        mtimeMs: Math.round(file.mtimeMs),
+        addedAt:
+          dates.get(file.path) ?? addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
+      }
+      const metadata = preserved.get(file.path)
+      if (metadata) {
+        entry.metadata = metadata
+      }
+      return entry
+    })
     save(this.file, this.data)
 
     return dates
   }
 
-  // Le renommage dérivé de F4.5 change l'identité sans changer l'œuvre : la
-  // date d'ajout suit le nouveau chemin. Taille et mtime seront rafraîchis au
-  // prochain reconcile, qui reconnaît d'abord le chemin.
-  move(folder: string, from: string, to: string): void {
+  // Clé = identifiant d'œuvre : c'est la seule identité que connaît le
+  // renderer. Les entrées d'un ancien index sans id sont ignorées jusqu'au
+  // prochain reconcile.
+  metadataMap(folder: string): Map<string, ImageMetadata> {
+    const map = new Map<string, ImageMetadata>()
+    for (const entry of this.data.folders[folder] ?? []) {
+      if (entry.id && entry.metadata) {
+        map.set(entry.id, entry.metadata)
+      }
+    }
+    return map
+  }
+
+  // Le warmup ne relit que ce qui manque.
+  missingMetadata(folder: string, files: readonly IndexedFile[]): IndexedFile[] {
+    const known = new Map(
+      (this.data.folders[folder] ?? []).map((entry) => [entry.path, entry])
+    )
+    return files.filter((file) => !known.get(file.path)?.metadata)
+  }
+
+  // Mise à jour en mémoire seulement : le warmup regroupe les écritures et
+  // appelle `flush` par lots pour ne pas réécrire le JSON à chaque fichier.
+  rememberMetadata(folder: string, file: IndexedFile, metadata: ImageMetadata): void {
+    const entries = this.data.folders[folder] ?? (this.data.folders[folder] = [])
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]))
+    // Écriture autoritaire (après exiftool) : l'empreinte reçue est la plus
+    // fraîche, même si elle diffère de celle du dernier scan.
+    this.storeMetadata(entries, byPath, file, metadata, false)
+  }
+
+  // Le préchauffage lit plusieurs fichiers en parallèle : construire la table
+  // des chemins une fois par lot évite un parcours quadratique de la collection.
+  rememberMetadataBatch(
+    folder: string,
+    records: ReadonlyArray<{ file: IndexedFile; metadata: ImageMetadata }>
+  ): Set<string> {
+    const entries = this.data.folders[folder] ?? (this.data.folders[folder] = [])
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]))
+    const accepted = new Set<string>()
+    for (const record of records) {
+      if (this.storeMetadata(entries, byPath, record.file, record.metadata, true)) {
+        accepted.add(record.file.path)
+      }
+    }
+    return accepted
+  }
+
+  private storeMetadata(
+    entries: StoredEntry[],
+    byPath: Map<string, StoredEntry>,
+    file: IndexedFile,
+    metadata: ImageMetadata,
+    guardStale: boolean
+  ): boolean {
+    const existing = byPath.get(file.path)
+    if (existing) {
+      // Une lecture de warmup commencée avant une écriture ne doit pas écraser
+      // l'entrée fraîche. La garde ne vaut que pour le warmup : une écriture
+      // autoritaire apporte précisément la nouvelle empreinte. Si taille et
+      // mtime n'ont pas bougé, on ne peut pas distinguer les deux cas.
+      if (
+        guardStale &&
+        fingerprint(existing.size, existing.mtimeMs) !==
+          fingerprint(file.size, file.mtimeMs)
+      ) {
+        return false
+      }
+      existing.id = file.id
+      existing.size = file.size
+      existing.mtimeMs = Math.round(file.mtimeMs)
+      existing.metadata = metadata
+      return true
+    }
+
+    const entry: StoredEntry = {
+      id: file.id,
+      path: file.path,
+      size: file.size,
+      mtimeMs: Math.round(file.mtimeMs),
+      addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, Date.now()),
+      metadata
+    }
+    entries.push(entry)
+    byPath.set(entry.path, entry)
+    return true
+  }
+
+  // Une écriture qui ne change pas les métadonnées du catalogue (bascule de
+  // favori) doit quand même rafraîchir l'empreinte, sinon le prochain scan
+  // croirait le fichier modifié et jetterait les métadonnées en cache. Le
+  // favori, lui, change réellement : on le reporte dans l'entrée.
+  refreshFile(folder: string, file: IndexedFile, favorite?: boolean): void {
+    const entry = (this.data.folders[folder] ?? []).find(
+      (candidate) => candidate.path === file.path
+    )
+    if (!entry) {
+      return
+    }
+    entry.id = file.id
+    entry.size = file.size
+    entry.mtimeMs = Math.round(file.mtimeMs)
+    if (favorite !== undefined && entry.metadata) {
+      entry.metadata = { ...entry.metadata, favorite }
+    }
+  }
+
+  flush(): void {
+    save(this.file, this.data)
+  }
+
+  // Le renommage dérivé de F4.5 change l'identité sans changer l'œuvre : date
+  // et métadonnées suivent le nouveau chemin et le nouvel id. Taille et mtime
+  // seront rafraîchis au prochain reconcile, qui reconnaît d'abord le chemin.
+  move(folder: string, from: string, to: string, newId: string): void {
     const entries = this.data.folders[folder]
-    if (!entries || from === to) {
+    if (!entries) {
       return
     }
     const moved = entries.find((entry) => entry.path === from)
     if (!moved) {
       return
     }
+    if (from === to && moved.id === newId) {
+      return
+    }
     moved.path = to
+    moved.id = newId
     // Une entrée périmée au chemin cible créerait un doublon : on l'écarte.
     this.data.folders[folder] = entries.filter(
       (entry) => entry === moved || entry.path !== to

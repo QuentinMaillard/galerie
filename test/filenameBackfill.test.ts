@@ -3,7 +3,7 @@ import {
   backfillFilenameMetadata,
   missingFilenameFields
 } from '../src/main/filenameBackfill'
-import type { ImageMetadata } from '../src/shared/types'
+import type { ImageMetadata, MetadataChanges } from '../src/shared/types'
 
 const file = '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg'
 const empty: ImageMetadata = {
@@ -60,7 +60,10 @@ describe('missingFilenameFields', () => {
 
 describe('backfillFilenameMetadata', () => {
   it('écrit une seule fois et rend les métadonnées complétées', async () => {
-    const write = vi.fn(async () => {})
+    const write = vi.fn(async (_file: string, changes: MetadataChanges) => ({
+      ...empty,
+      ...changes
+    }))
 
     await expect(backfillFilenameMetadata(file, empty, write)).resolves.toMatchObject({
       title: 'Impression Sunrise',
@@ -75,7 +78,10 @@ describe('backfillFilenameMetadata', () => {
   })
 
   it('n’écrit rien quand le fichier est déjà renseigné', async () => {
-    const write = vi.fn(async () => {})
+    const write = vi.fn(async (_file: string, changes: MetadataChanges) => ({
+      ...empty,
+      ...changes
+    }))
 
     await backfillFilenameMetadata(
       file,

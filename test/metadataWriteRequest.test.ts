@@ -7,7 +7,15 @@ function deps(overrides: Partial<Parameters<typeof writeMetadataFor>[2]> = {}) {
   return {
     isValidId: (id: string) => /^[0-9a-f]{64}$/.test(id),
     sourcePath: vi.fn((id: string) => (id === knownId ? '/tmp/oeuvre.jpg' : undefined)),
-    write: vi.fn(async () => {}),
+    write: vi.fn(async () => ({
+      title: '',
+      artist: '',
+      types: [],
+      movements: [],
+      year: '',
+      tags: [],
+      favorite: false
+    })),
     ...overrides
   }
 }
@@ -107,6 +115,15 @@ describe('writeMetadataFor', () => {
     )
 
     expect(written.id).toBe(knownId)
+    expect(written.metadata).toEqual({
+      title: '',
+      artist: '',
+      types: [],
+      movements: [],
+      year: '',
+      tags: [],
+      favorite: false
+    })
     expect(written.changes).toEqual({
       title: 'La Tempête',
       types: ['Peinture à l’huile'],

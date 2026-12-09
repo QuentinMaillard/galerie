@@ -4,15 +4,17 @@
 
   let {
     months,
-    onopen
+    onopen,
+    emptyLabel = 'Aucune image trouvée dans ce dossier.'
   }: {
     months: TimelineMonth[]
     onopen: (index: number, trigger: HTMLElement) => void
+    emptyLabel?: string
   } = $props()
 </script>
 
 {#if months.length === 0}
-  <div class="state">Aucune image trouvée dans ce dossier.</div>
+  <div class="state">{emptyLabel}</div>
 {:else}
   <div class="timeline">
     {#each months as month (month.key)}

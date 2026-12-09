@@ -150,6 +150,11 @@ describe('writeFavorite', () => {
 describe('writeMetadata', () => {
   const file = '/tmp/oeuvre.jpg'
 
+  // L'écriture relit l'état réel du fichier dans la même tâche sérialisée.
+  beforeEach(() => {
+    vi.mocked(exiftool.read).mockResolvedValue({} as never)
+  })
+
   it('n’écrit que le champ fourni, dans son groupe XMP exact', async () => {
     vi.mocked(exiftool.write).mockResolvedValue({} as never)
 
@@ -227,6 +232,16 @@ describe('writeMetadata', () => {
     await writeMetadata(file, {})
 
     expect(exiftool.write).not.toHaveBeenCalled()
+  })
+
+  it('relit les métadonnées dans la même tâche après écriture', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+    vi.mocked(exiftool.read).mockResolvedValue({ 'XMP:Title': 'La Tempête' } as never)
+
+    const metadata = await writeMetadata(file, { title: 'La Tempête' })
+
+    expect(metadata.title).toBe('La Tempête')
+    expect(exiftool.read).toHaveBeenCalledWith(file, { groupNames: true, readArgs: [] })
   })
 
   it('sérialise deux écritures sur le même fichier', async () => {
