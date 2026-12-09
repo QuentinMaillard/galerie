@@ -25,6 +25,7 @@
             <button
               type="button"
               class="thumb"
+              data-artwork-id={entry.image.id}
               aria-label={`Ouvrir ${entry.image.name}`}
               onclick={(event) => onopen(entry.index, event.currentTarget)}
             >

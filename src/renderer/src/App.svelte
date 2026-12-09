@@ -5,6 +5,9 @@
   import MasonryGrid from './MasonryGrid.svelte'
   import Timeline from './Timeline.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
+  import ViewerTransition from './ViewerTransition.svelte'
+  import { displayedRectOf, rectOfElement, resolveExitTarget } from './viewer/transition'
+  import type { Rect } from './viewer/transition'
   import LibraryBar from './LibraryBar.svelte'
   import ActiveChips from './ActiveChips.svelte'
   import { buildTimeline } from './timeline/grouping'
@@ -66,6 +69,20 @@
   // Élément qui a ouvert la visionneuse : la vue devient inerte, donc le focus
   // ne peut plus être retrouvé en interrogeant le DOM à la fermeture.
   let trigger: HTMLElement | null = null
+  // Ghost qui relie la vignette et le plein écran. `to` vaut null le temps
+  // d'une mesure, après montage de l'œuvre.
+  type TransitionState = {
+    image: ImageEntry
+    from: Rect
+    to: Rect | null
+    mode: 'move' | 'fade'
+    direction: 'enter' | 'exit'
+  }
+  // Objet remplacé en bloc à chaque étape : `raw` préserve l'identité, dont
+  // dépendent la mesure asynchrone et la fin d'animation.
+  let transition = $state.raw<TransitionState | null>(null)
+  // Toute nouvelle action invalide la mesure et l'animation en vol.
+  let transitionToken = 0
 
   const filters = $derived<Filters>({
     artist,
@@ -103,23 +120,130 @@
     }))
   ])
 
+  function prefersReducedMotion(): boolean {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  function viewportRect(): Rect {
+    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+  }
+
+  // La vignette de sortie est cherchée dans la vue montée : grille ou timeline,
+  // jamais montée en cache pour les besoins de la mesure.
+  function findThumbnailRect(id: string): Rect | null {
+    const element = document.querySelector<HTMLElement>(
+      `[data-artwork-id="${CSS.escape(id)}"]`
+    )
+    return element ? rectOfElement(element) : null
+  }
+
   function openViewer(
     source: 'grid' | 'timeline',
     index: number,
     element: HTMLElement
   ): void {
+    const token = ++transitionToken
+    transition = null
     viewerSource = source
     viewerImages = [...(source === 'timeline' ? timeline.images : gridImages)]
     trigger = element
     viewerIndex = index
+
+    const entryImage = viewerImages[index]
+    if (!entryImage || prefersReducedMotion()) {
+      return
+    }
+    const from = rectOfElement(element)
+    if (!(from.width > 0) || !(from.height > 0)) {
+      return
+    }
+
+    // Le ghost apparaît tout de suite à la place de la vignette, pendant que
+    // la cible se mesure sur l'œuvre montée : pas de frame vide.
+    const pending: TransitionState = {
+      image: entryImage,
+      from,
+      to: null,
+      mode: 'move',
+      direction: 'enter'
+    }
+    transition = pending
+    void measureEntry(token, pending, entryImage)
   }
 
-  async function closeViewer(): Promise<void> {
-    viewerIndex = null
-    // Le temps que `inert` soit retiré, sinon le focus est refusé.
+  async function measureEntry(
+    token: number,
+    pending: TransitionState,
+    entryImage: ImageEntry
+  ): Promise<void> {
+    await tick()
+    // Une nouvelle action a pu prendre la main entre-temps.
+    if (token !== transitionToken || viewerIndex === null || transition !== pending) {
+      return
+    }
+
+    const artwork = document.querySelector<HTMLImageElement>('.viewer .artwork')
+    const fallbackRatio =
+      entryImage.width > 0 && entryImage.height > 0
+        ? entryImage.width / entryImage.height
+        : 0
+    const to = artwork ? displayedRectOf(artwork, fallbackRatio) : null
+    if (token !== transitionToken || transition !== pending) {
+      return
+    }
+    if (!to || !(to.width > 0) || !(to.height > 0)) {
+      // Mesure impossible : on ouvre sans animation, sans jamais bloquer.
+      transition = null
+      return
+    }
+    transition = { ...pending, to }
+  }
+
+  function closeViewer(payload: { rect: Rect | null; image: ImageEntry }): void {
+    // Une transition déjà en vol ignore toute nouvelle sortie : Échap pendant
+    // l'entrée ou pendant la sortie est sans effet.
+    if (transition) {
+      return
+    }
+
+    if (prefersReducedMotion() || !payload.rect) {
+      ++transitionToken
+      viewerIndex = null
+      void restoreFocus()
+      return
+    }
+
+    // La visionneuse reste montée mais s'efface : la grille redevient visible
+    // sous le ghost, qui vise la vignette réelle, et reste inerte jusqu'au
+    // démontage.
+    ++transitionToken
+    const thumb = findThumbnailRect(payload.image.id)
+    const plan = resolveExitTarget(payload.rect, thumb, viewportRect())
+    transition = {
+      image: payload.image,
+      from: payload.rect,
+      to: plan.to,
+      mode: plan.mode,
+      direction: 'exit'
+    }
+  }
+
+  async function restoreFocus(): Promise<void> {
+    // Le temps que la visionneuse libère la vue, sinon le focus est refusé.
     await tick()
     trigger?.focus()
     trigger = null
+  }
+
+  function finishTransition(finished: TransitionState): void {
+    if (transition !== finished) {
+      return
+    }
+    transition = null
+    if (finished.direction === 'exit') {
+      viewerIndex = null
+      void restoreFocus()
+    }
   }
 
   function rememberPersisted(id: string, favorite: boolean): void {
@@ -476,10 +600,22 @@
       {favorites}
       index={viewerIndex}
       showAddedPeriod={viewerSource === 'timeline'}
+      transitioning={transition?.direction === 'enter'}
+      exiting={transition?.direction === 'exit'}
       onfavoritetoggle={toggleFavorite}
       onfavoriteread={syncFavoriteFromFile}
       onidentitychange={renameImage}
       onclose={closeViewer}
+    />
+  {/if}
+  {#if transition}
+    {@const current = transition}
+    <ViewerTransition
+      image={current.image}
+      from={current.from}
+      to={current.to}
+      mode={current.mode}
+      onfinished={() => finishTransition(current)}
     />
   {/if}
 {/if}

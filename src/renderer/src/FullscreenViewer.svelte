@@ -16,12 +16,16 @@
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
   import { formatAddedAt, formatAddedPeriod } from './viewer/format'
   import { loadCurrentMetadata } from './viewer/metadataLoader'
+  import type { Rect } from './viewer/transition'
+  import { displayedRectOf } from './viewer/transition'
 
   let {
     images,
     index,
     favorites,
     showAddedPeriod,
+    transitioning = false,
+    exiting = false,
     onclose,
     onfavoritetoggle,
     onfavoriteread,
@@ -31,7 +35,12 @@
     index: number
     favorites: ReadonlySet<string>
     showAddedPeriod: boolean
-    onclose: () => void
+    // Pendant l'animation d'entrée, l'interface de la visionneuse reste tue.
+    transitioning?: boolean
+    // Pendant la sortie, la visionneuse n'est plus qu'un plan transparent et
+    // inerte : le ghost vole vers la vignette, la grille attend dessous.
+    exiting?: boolean
+    onclose: (payload: { rect: Rect | null; image: ImageEntry }) => void
     onfavoritetoggle: (id: string) => void
     onfavoriteread: (id: string, favorite: boolean) => void
     onidentitychange: (oldId: string, result: MetadataWriteResult) => void
@@ -99,6 +108,19 @@
   const addedPeriod = $derived(
     showAddedPeriod && image ? formatAddedPeriod(image.addedAt) : null
   )
+
+  // La sortie part du rectangle réellement affiché : zoom et panneau compris.
+  // L'œuvre courante voyage avec le rectangle, car App ne connaît pas l'index
+  // atteint après navigation.
+  function requestClose(): void {
+    if (!image) {
+      return
+    }
+    const fallbackRatio =
+      image.width > 0 && image.height > 0 ? image.width / image.height : 0
+    const rect = artworkEl ? displayedRectOf(artworkEl, fallbackRatio) : null
+    onclose({ rect, image })
+  }
 
   function resetView(): void {
     scale = 1
@@ -464,6 +486,11 @@
         return
       }
 
+      // Pendant la sortie, la visionneuse ne répond plus : le ghost seul vole.
+      if (exiting) {
+        return
+      }
+
       const intent = viewerIntent(event.key, panelOpen)
       if (!intent) {
         return
@@ -472,7 +499,7 @@
       if (intent === 'close-panel') {
         closePanel()
       } else if (intent === 'close') {
-        onclose()
+        requestClose()
       } else if (intent === 'toggle-info') {
         void toggleInfo()
       } else if (intent === 'toggle-favorite') {
@@ -495,6 +522,8 @@
   class="viewer"
   class:idle
   class:panel-open={panelOpen}
+  class:transitioning
+  class:exiting
   role="dialog"
   aria-modal="true"
   aria-label="Œuvre en plein écran"
@@ -661,7 +690,7 @@
       class="control close"
       type="button"
       aria-label="Quitter le plein écran"
-      onclick={onclose}
+      onclick={requestClose}
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" />
@@ -732,6 +761,31 @@
 
   .viewer.idle .stage {
     cursor: none;
+  }
+
+  /* Pendant que le ghost vole, la visionneuse est un simple fond de papier :
+     aucun contrôle, aucun repère ne s'affiche derrière lui. */
+  .viewer.transitioning .stage,
+  .viewer.transitioning .controls,
+  .viewer.transitioning .added-period {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+
+  /* Sortie : la grille affleure sous la visionneuse pendant que le ghost
+     rejoint sa vignette. Aucun contrôle, aucune œuvre résiduelle. */
+  .viewer.exiting {
+    background: transparent;
+  }
+
+  .viewer.exiting .stage,
+  .viewer.exiting .panel,
+  .viewer.exiting .controls,
+  .viewer.exiting .added-period {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
   }
 
   .stage {
