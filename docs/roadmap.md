@@ -12,10 +12,12 @@ que son critère observable ait été constaté à la main.
 
 ## Où nous en sommes
 
-La coquille existe (F0) : choix du dossier, scan récursif, miniatures en cache,
-grille masonry. C'est une antichambre. Le cœur de l'app — une œuvre seule,
-silencieuse — reste à construire. L'ordre de livraison suit la valeur ressentie,
-pas la commodité technique.
+La coquille et le cœur sont en place : dossier source, scan, index, grille,
+visionneuse, panneau, favori, édition des champs, tri/filtres/recherche,
+animations et navigation. Quatre tickets — F8 (surveillance du dossier), F9
+(diaporama), F10 (sélection multiple) et F15 (deux champs de plus) — attendent
+la revue groupée de `feat/features-pretes` ; F11 (Réglages) reste à affiner.
+L'ordre de livraison suit la valeur ressentie, pas la commodité technique.
 
 ---
 
@@ -125,9 +127,14 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   [[docs/workflow.md|le workflow produit]].
 - **Revue groupée du 2026-12-09.** Décision utilisateur : la revue de code
   n'est pas faite ticket par ticket, mais en une passe juste avant le merge
-  global sur `main`. Les tickets concernés stationnent en `Code review` — jamais
-  en `À merge`, qui exigerait une revue signée. Le risque assumé : plusieurs
-  tickets dans une porte de contrôle au lieu d'un seul.
+  global sur `main`. Les tickets concernés stationnent en `Code review` tant que
+  la revue n'est pas signée — jamais en `À merge` avant elle. Le risque assumé :
+  plusieurs tickets dans une porte de contrôle au lieu d'un seul.
+- **Revue groupée signée (2026-12-09).** Les quatre tickets de `feat/features-pretes`
+  — F8, F9, F10, F15 — passent en `À merge` : une passe unique, aucune réserve
+  bloquante, 349 tests et build verts jusqu'à `1573754`. Deux réserves non
+  bloquantes sur les favoris sont consignées dans F10, sans ticket tant qu'aucun
+  symptôme n'est constaté à la main.
 - **Une seule grammaire d'animation (2026-12-09).** Trois durées de geste —
   120 ms (micro), 200 ms (interface), 280 ms (déplacement) — et une veille à
   700 ms ; deux courbes seulement, `settle` pour ce qui arrive et se déplace,
@@ -136,11 +143,30 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   dans [[docs/grammaire-animations.md|la grammaire des animations]]. L'aperçu de
   la voisine est rouvert dans F14 S2 (lot 1) ; le reste de l'application est
   porté par [[F20 — Grammaire des animations]], qui dépend de F14.
+- **La branche se lit dans le ticket (2026-12-09).** Le frontmatter porte
+  `branch` (nom de la branche courte, `<type>/<slug>`) et `branch_url` (lien
+  GitHub `https://github.com/QuentinMaillard/galerie/tree/<branch>`, rempli dès
+  la poussée). Un ticket `En cours` ou au-delà a sa branche inscrite ; le nom
+  survit à la suppression de la branche, le lien non, et `branch_url` se vide à
+  `Livrée`.
 - **Passe de tickets du 2026-12-09.** Huit tickets passés `Prête` (F8, F9, F10,
   F11, F12 raccourcis, F14, F16, REF1), les étiquettes couleur du système
   refusées, F15, F18 et F19 laissés `À affiner` : `specs.md` §4 doit accueillir
   « vu en vrai » et le commentaire, EPIC 1 doit définir ses modes, et
   `EPIC - Features IA` doit être écrit. Aucun code touché.
+- **Deux champs de plus (2026-12-09).** « Vu en vrai » n'a pas de booléen XMP
+  standard distinct de `Marked` : il s'écrit comme le mot-clé réservé `Vu en
+  vrai` dans `XMP-dc:Subject` et `IPTC:Keywords`, et apparaît donc dans les tags
+  et la recherche. Le commentaire s'écrit dans `XMP-dc:Description`. `specs.md`
+  §4 les accueille ; le préalable du ticket est levé, et F15 est `Prête`.
+- **Diaporama (2026-12-09).** Il se lance depuis la visionneuse par `Espace`,
+  qui le quitte ensuite comme `Échap`, en laissant la visionneuse ouverte ; les
+  flèches changent d'œuvre. Le fond devient gris
+  foncé et la durée par défaut est de 3,5 s, remplaçable par les réglages que
+  F11 exposera ; l'ordre suit le tri en cours, y compris le tri aléatoire, sans
+  tirage propre. Le passage est un fondu de 1,5 s, seule exception assumée à la
+  grammaire des animations, consignée dans `docs/grammaire-animations.md`.
+  Aucun bouton de lancement : le geste est la porte.
 
 ---
 

@@ -5,7 +5,7 @@ App de bureau locale (Electron) pour regarder, ranger et apprécier des peinture
 ## 1. Principes
 
 - **Minimaliste.** Chaque fonctionnalité doit se justifier. En cas de doute, ne pas l'ajouter.
-- **Le fichier est la source de vérité. File as database.** Tags, artiste, type, mouvement, année et favori sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier, y compris sur une clé USB, et tout suit. Les métadonnées choisies sont standard (XMP/IPTC/EXIF) et lisibles sur macOS, Windows et Linux ; aucune étiquette propre au système d'exploitation n'est utilisée comme source de vérité.
+- **Le fichier est la source de vérité. File as database.** Tags, artiste, type, mouvement, année, favori, vu en vrai et commentaire sont écrits dans les métadonnées du fichier image lui-même. Aucune base de données ne doit être indispensable : on peut déplacer ou copier le dossier, y compris sur une clé USB, et tout suit. Les métadonnées choisies sont standard (XMP/IPTC/EXIF) et lisibles sur macOS, Windows et Linux ; aucune étiquette propre au système d'exploitation n'est utilisée comme source de vérité.
 - **100 % local.** Pas de compte, pas de réseau, pas de télémétrie.
 - **Ambiance papier.** Fond blanc cassé, typographie sobre, aucune ornementation.
 
@@ -38,6 +38,8 @@ Chaque œuvre se comporte comme un morceau de musique.
 | Année de création | Année | `XMP-dc:Date` |
 | Tags | (étiquettes libres) | `XMP-dc:Subject` (+ `IPTC:Keywords` pour compatibilité) |
 | Favori ♥ | Favori | `XMP-xmp:Marked` = `true` |
+| Vu en vrai | (marqueur de rencontre) | `XMP-dc:Subject` + `IPTC:Keywords`, valeur réservée `Vu en vrai` |
+| Commentaire | Notes | `XMP-dc:Description` |
 
 Règles :
 
@@ -50,6 +52,8 @@ Règles :
 - Écriture avec `-overwrite_original` ; ne jamais laisser de fichiers `_original` dans `Art`. Écriture atomique : en cas d'échec, le fichier d'origine reste intact.
 - Les métadonnées déjà présentes dans les fichiers (venant d'autres logiciels) sont lues et conservées ; l'app ne touche que les champs du tableau ci-dessus.
 - `XMP-xmp:Marked` est un booléen XMP standard, distinct de `XMP-xmp:Label` : les étiquettes couleur de macOS (Finder) ou de Windows ne sont ni lues ni modifiées. Le favori voyage donc avec le fichier, y compris après copie ou déplacement sur une clé USB, et reste lisible par tout outil XMP (exiftool, ExifToolGUI…) même si l'Explorateur Windows ne l'affiche pas dans ses colonnes.
+- « Vu en vrai » ne dispose d'aucun booléen XMP standard distinct de `XMP-xmp:Marked`. Il s'écrit donc comme un mot-clé réservé, `Vu en vrai`, dans `XMP-dc:Subject` et `IPTC:Keywords`, aux côtés des autres tags. La présence du mot-clé vaut vrai, son absence vaut faux ; la comparaison est insensible à la casse. L'écriture ajoute ou retire ce seul mot-clé sans toucher aux autres tags, et n'écrit rien si l'état ne change pas. Comme tout tag, il apparaît dans l'éditeur de tags, le menu des filtres et la recherche : c'est le compromis assumé d'un stockage standard et transportable. Il ne se confond jamais avec `XMP-xmp:Marked`.
+- Le commentaire est un texte brut dans `XMP-dc:Description` ; il ne remplace ni le titre ni la légende de la grille. Une seule description est lue et écrite, sans versions par langue ; vide, la propriété est supprimée du fichier.
 - Le nom de fichier est dérivé des métadonnées : `Artiste_Titre_Annee`, espaces remplacés par `-`, année omise si vide. Après une écriture réussie de l'artiste, du titre ou de l'année, le fichier est renommé dans le même dossier, sans écrasement ; une collision est signalée et le nom reste inchangé. Si le renommage échoue, les métadonnées restent écrites et le renommage peut être réessayé. Le renommage change l'identifiant technique (dérivé du chemin relatif) : l'app met à jour son registre, ses favoris et ses caches dans la foulée.
 
 ## 5. Date d'ajout
@@ -57,6 +61,7 @@ Règles :
 - La date d'ajout d'une œuvre = date de création du fichier dans le système (`birthtime`).
 - Comme `birthtime` peut changer lors d'une copie ou d'un déplacement, l'app enregistre dans son index la date de **première détection** de chaque fichier (identifié par son chemin relatif + sa taille, ou un hash). Si `birthtime` est antérieure à cette date au premier scan, c'est `birthtime` qui prévaut.
 - Fallback si `birthtime` indisponible : `mtime`.
+- Un scan partiel (sous-dossier illisible) ne supprime aucune date de première détection : les entrées absentes d'un scan incomplet sont conservées. Une suppression n'est confirmée que par un événement de suppression constaté ou par un scan complet du dossier racine où le fichier manque.
 
 ## 6. Écrans
 
@@ -70,10 +75,10 @@ Règles :
 ### 6.2 Vue plein écran (contemplation)
 
 - Clic sur une œuvre : l'image s'affiche **seule**, en plein écran, entière, centrée sur le fond blanc cassé. Aucune interface visible.
-- Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la grille.
+- Navigation : flèches gauche/droite pour passer à l'œuvre suivante/précédente (dans l'ordre et le filtre en cours), `Échap` pour revenir à la vue d'où l'on vient (grille ou timeline).
 - `F` ou double-clic : bascule le favori ♥ (retour visuel très discret, bref).
-- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
-- `Espace` : lance/arrête le diaporama (voir §6.4).
+- `I` : affiche/masque un petit panneau d'informations et d'édition (titre, artiste, type, mouvement, année de création, tags, vu en vrai, commentaire, favori, date d'ajout). Masqué par défaut, il se ferme avec `I` ou `Échap`.
+- `Espace` : lance le diaporama, puis le quitte (voir §6.4). Il est réservé au diaporama dans la visionneuse, même quand une commande a le focus ; `Entrée` active la commande.
 - Zoom optionnel par molette, glisser pour déplacer quand zoomé. Pas de plus.
 
 ### 6.3 Timeline
@@ -84,11 +89,12 @@ Règles :
 
 ### 6.4 Diaporama contemplatif
 
-- Défilement automatique et lent en plein écran, fondu enchaîné entre les œuvres, sans aucune interface.
-- Durée par œuvre réglable (défaut 10 s ; options 5 / 10 / 20 / 30 s).
+- Il se lance depuis la visionneuse par `Espace` (voir §6.2), puis `Espace` quitte le diaporama en laissant la visionneuse ouverte.
+- Défilement automatique et lent en plein écran, fondu enchaîné entre les œuvres, fond gris foncé, sans aucune interface.
+- Durée par œuvre réglable (défaut 3,5 s ; options 5 / 10 / 20 / 30 s).
 - Source : l'ensemble des œuvres visibles (donc respecte les filtres/tri en cours, par exemple « favoris uniquement »).
 - Ordre : suivant le tri en cours, ou aléatoire (option).
-- `Espace` pause/reprise, flèches pour avancer/reculer, `Échap` pour quitter.
+- `Espace` et `Échap` sortent du diaporama en laissant la visionneuse ouverte sur l'œuvre affichée (un second `Échap` ferme la visionneuse) ; les flèches avancent/reculent. Pendant le diaporama, seuls ces gestes agissent ; les autres gestes de la visionneuse sont suspendus.
 
 ## 7. Tri, filtres, recherche
 
@@ -100,13 +106,13 @@ Règles :
 ## 8. Édition des métadonnées
 
 - Depuis le panneau `I` de la vue plein écran (édition d'une œuvre).
-- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, ou définition d'un artiste/type/mouvement pour toute la sélection.
+- Depuis la grille : sélection multiple (`Cmd/Ctrl + clic`) puis ajout/retrait d'un tag, définition d'un artiste/type/mouvement ou bascule du coup de cœur pour toute la sélection.
 - Toute modification est écrite immédiatement dans le fichier (pas de bouton « Enregistrer »). Indicateur discret en cas d'erreur d'écriture, avec possibilité de réessayer.
 
 ## 9. Réglages (liste exhaustive)
 
 - Dossier source.
-- Durée par défaut du diaporama et ordre aléatoire oui/non.
+- Durée par défaut du diaporama. L'ordre aléatoire se choisit par le tri « aléatoire », pas par un second réglage.
 - Bouton « Reconstruire le cache ».
 
 ## 10. Hors périmètre (volontairement)
@@ -116,7 +122,7 @@ Règles :
 ## 11. Critères d'acceptation
 
 1. Je pointe l'app vers `Art`, et mes images apparaissent dans une grille masonry en moins de quelques secondes (miniatures générées en arrière-plan).
-2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, le type, le mouvement et l'année y sont.
+2. Je tague une œuvre, je ferme l'app, j'ouvre le fichier dans un autre logiciel (ex. exiftool ou Finder/Explorateur) : les tags, l'artiste, le type, le mouvement, l'année, la mention « vu en vrai » et le commentaire y sont.
 3. Je filtre par un tag et je trie par artiste : la grille se met à jour instantanément.
 4. Je mets un ♥ et je filtre « favoris » : seules ces œuvres restent, y compris dans la timeline et le diaporama.
 5. Je dépose une nouvelle image dans `Art` pendant que l'app tourne : elle apparaît en tête de la timeline sans relancer.

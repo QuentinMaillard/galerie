@@ -3,8 +3,16 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { isSupportedImage } from './imageFormat'
 
-export async function discoverImageFiles(root: string): Promise<string[]> {
+export interface ImageDiscovery {
+  files: string[]
+  // Faux dès qu'un sous-dossier n'a pas pu être parcouru : les fichiers absents
+  // du résultat ne doivent alors pas être confondus avec des suppressions.
+  complete: boolean
+}
+
+export async function discoverImageFilesDetailed(root: string): Promise<ImageDiscovery> {
   const results: string[] = []
+  let complete = true
 
   async function walk(dir: string, isRoot: boolean): Promise<void> {
     let entries
@@ -17,6 +25,7 @@ export async function discoverImageFiles(root: string): Promise<string[]> {
       if (isRoot) {
         throw error
       }
+      complete = false
       console.warn(`Sous-dossier ignoré (illisible) : ${dir}`, error)
       return
     }
@@ -33,7 +42,11 @@ export async function discoverImageFiles(root: string): Promise<string[]> {
   await walk(root, true)
   // Ordre stable : le parcours d'une série ne doit pas changer d'un lancement
   // à l'autre.
-  return results.sort((a, b) => a.localeCompare(b))
+  return { files: results.sort((a, b) => a.localeCompare(b)), complete }
+}
+
+export async function discoverImageFiles(root: string): Promise<string[]> {
+  return (await discoverImageFilesDetailed(root)).files
 }
 
 // L'identité d'une œuvre ne dépend que de son chemin relatif à la racine : ni

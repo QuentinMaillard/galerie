@@ -10,6 +10,7 @@ export interface ImageMetadata {
   year: string
   tags: string[]
   favorite: boolean
+  comment: string
 }
 
 // Champs éditables depuis le panneau. Tous sont optionnels : une écriture ne
@@ -21,6 +22,7 @@ export interface MetadataChanges {
   movements?: string[]
   year?: string
   tags?: string[]
+  comment?: string
 }
 
 // Valeurs déjà présentes dans la collection, proposées en autocomplétion.
@@ -59,6 +61,16 @@ export interface CatalogUpdate {
   entries: Array<{ id: string; metadata: ImageMetadata }>
 }
 
+// La surveillance pousse les ajouts et retraits sans attendre un scan complet.
+// `moved` permet au renderer de faire suivre la sélection et la visionneuse
+// quand un renommage externe change l'identifiant d'une œuvre.
+export interface LibraryUpdate {
+  folder: string
+  upserted: ImageEntry[]
+  removed: string[]
+  moved: Array<{ from: string; to: string }>
+}
+
 // Une écriture peut renommer le fichier pour suivre les métadonnées : l'id,
 // dérivé du chemin relatif, change alors et doit être repris par le renderer.
 export interface MetadataWriteResult {
@@ -83,6 +95,7 @@ export interface RendererApi {
   listFavorites(): Promise<string[]>
   setFavorite(id: string, favorite: boolean): Promise<void>
   onCatalogUpdated(listener: (update: CatalogUpdate) => void): () => void
+  onLibraryUpdated(listener: (update: LibraryUpdate) => void): () => void
 }
 
 export const IPC = {
@@ -91,6 +104,7 @@ export const IPC = {
   listImages: 'images:list',
   listMetadata: 'metadata:list',
   catalogUpdated: 'catalog:updated',
+  libraryUpdated: 'library:updated',
   readMetadata: 'metadata:read',
   backfillMetadata: 'metadata:backfill',
   writeMetadata: 'metadata:write',

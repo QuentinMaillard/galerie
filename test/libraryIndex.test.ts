@@ -26,7 +26,8 @@ const metadata = {
   movements: ['Post-impressionnisme'],
   year: '1889',
   tags: ['nuit', 'ciel'],
-  favorite: false
+  favorite: false,
+  comment: ''
 }
 
 beforeEach(() => {
@@ -408,6 +409,84 @@ describe('LibraryIndex', () => {
 
     expect(accepted.size).toBe(0)
     expect(index.metadataMap(folder).get('id-a')?.title).toBe('Frais')
+  })
+
+  it('conserve les entrées absentes d’un scan partiel, avec leur date', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg', { size: 2000 })])
+    index.rememberMetadata(folder, entry('/art/b.jpg', { size: 2000 }), metadata)
+
+    const dates = index.reconcile(folder, [entry('/art/a.jpg')], undefined, false)
+
+    expect(dates.size).toBe(1)
+    const kept = index.findByPath(folder, '/art/b.jpg')
+    expect(kept?.addedAt).toBe(1_700_000_000_000)
+    expect(kept?.metadata).toEqual(metadata)
+    expect(index.findByPath(folder, '/art/a.jpg')).toBeDefined()
+  })
+
+  it('retrouve une œuvre par chemin ou par empreinte unique', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [
+      entry('/art/a.jpg', { id: 'id-a' }),
+      entry('/art/b.jpg', { id: 'id-b', size: 2000 })
+    ])
+
+    expect(index.findByPath(folder, '/art/a.jpg')?.id).toBe('id-a')
+    expect(index.findByFingerprint(folder, 2000, 1_800_000_000_000)?.id).toBe('id-b')
+    expect(index.findByFingerprint(folder, 2000, 1_800_000_000_000, '/art/b.jpg')).toBeNull()
+  })
+
+  it('met à jour une œuvre surveillée sans perdre sa date ni ses métadonnées', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+    index.rememberMetadata(folder, entry('/art/a.jpg', { id: 'id-a' }), metadata)
+
+    const watched = index.rememberWatched(
+      folder,
+      entry('/art/a.jpg', { id: 'id-a', size: 1200 }),
+      { ...metadata, title: 'Frais' },
+      1_900_000_000_000
+    )
+
+    expect(watched.addedAt).toBe(1_700_000_000_000)
+    expect(index.findByPath(folder, '/art/a.jpg')?.metadata?.title).toBe('Frais')
+  })
+
+  it('ne marque pas comme remplie une métadonnée seulement relue', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [])
+    const fileEntry = entry('/art/a.jpg', { id: 'id-a' })
+
+    index.rememberWatched(folder, fileEntry, metadata, 1_960_000_000_000)
+
+    expect(index.missingMetadata(folder, [fileEntry])).toEqual([fileEntry])
+
+    index.rememberWatched(folder, fileEntry, metadata, 1_960_000_000_000, true)
+
+    expect(index.missingMetadata(folder, [fileEntry])).toEqual([])
+  })
+
+  it('ajoute une œuvre surveillée à sa date de création puis la retire', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [])
+
+    const watched = index.rememberWatched(
+      folder,
+      entry('/art/nouveau.jpg', {
+        id: 'id-nouveau',
+        birthtimeMs: 1_950_000_000_000,
+        mtimeMs: 1_950_000_000_000
+      }),
+      metadata,
+      1_960_000_000_000
+    )
+
+    expect(watched.addedAt).toBe(1_950_000_000_000)
+    expect(index.metadataMap(folder).get('id-nouveau')).toEqual(metadata)
+    expect(index.removeByPath(folder, '/art/nouveau.jpg')).toBe('id-nouveau')
+    expect(index.findByPath(folder, '/art/nouveau.jpg')).toBeUndefined()
+    expect(index.removeByPath(folder, '/art/nouveau.jpg')).toBeNull()
   })
 
   it('écarte une métadonnée corrompue sans perdre la date d’ajout', () => {

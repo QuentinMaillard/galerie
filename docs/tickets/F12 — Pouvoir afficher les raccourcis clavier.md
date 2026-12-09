@@ -4,7 +4,7 @@ type: feature
 order: 12
 depends_on:
   - "[[F1 — Visionneuse plein écran]]"
-  - "[[F9 — Diaporama]]"
+  - "[[F — Diaporama]]"
 epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §6.2, §6.4
 ---
@@ -42,4 +42,4 @@ raccourci, **je veux** convoquer une liste discrète des gestes disponibles,
 dans le contexte annoncé.
 
 **Dépend de.** [[F1 — Visionneuse plein écran]] (gestes du plein écran) et
-[[F9 — Diaporama]] (gestes du diaporama) : sans eux, la liste serait fausse.
+[[F — Diaporama]] (gestes du diaporama) : sans eux, la liste serait fausse.

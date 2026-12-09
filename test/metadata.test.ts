@@ -24,7 +24,8 @@ describe('toImageMetadata', () => {
       'XMP:IntellectualGenre': 'Impressionnisme; Japonisme',
       'XMP:Date': [1888],
       'XMP:Subject': ['mer', 'nuit'],
-      'XMP:Marked': true
+      'XMP:Marked': true,
+      'XMP:Description': '  Une mer démontée  '
     })
 
     expect(metadata).toEqual({
@@ -34,7 +35,8 @@ describe('toImageMetadata', () => {
       movements: ['Impressionnisme', 'Japonisme'],
       year: '1888',
       tags: ['mer', 'nuit'],
-      favorite: true
+      favorite: true,
+      comment: 'Une mer démontée'
     })
   })
 
@@ -46,7 +48,8 @@ describe('toImageMetadata', () => {
       movements: [],
       year: '',
       tags: [],
-      favorite: false
+      favorite: false,
+      comment: ''
     })
   })
 
@@ -202,6 +205,18 @@ describe('writeMetadata', () => {
     )
   })
 
+  it('écrit le commentaire dans XMP-dc:Description', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { comment: '  Vue à Orsay  ' })
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Description': 'Vue à Orsay' },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
   it('supprime les propriétés quand un champ est vidé', async () => {
     vi.mocked(exiftool.write).mockResolvedValue({} as never)
 
@@ -211,7 +226,8 @@ describe('writeMetadata', () => {
       types: [],
       movements: [],
       year: '  ',
-      tags: []
+      tags: [],
+      comment: '   '
     })
 
     expect(exiftool.write).toHaveBeenCalledWith(
@@ -223,7 +239,8 @@ describe('writeMetadata', () => {
         'XMP-iptcCore:IntellectualGenre': null,
         'XMP-dc:Date': null,
         'XMP-dc:Subject': null,
-        'IPTC:Keywords': null
+        'IPTC:Keywords': null,
+        'XMP-dc:Description': null
       },
       { writeArgs: ['-overwrite_original', '-P'] }
     )

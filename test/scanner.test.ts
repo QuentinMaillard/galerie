@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { discoverImageFiles, stableId } from '../src/main/files'
+import { discoverImageFiles, discoverImageFilesDetailed, stableId } from '../src/main/files'
 import { isSupportedImage } from '../src/main/imageFormat'
 import { addedAtFromTimes } from '../src/main/dates'
 import { toImageEntry } from '../src/main/scanner'
@@ -45,6 +45,13 @@ describe('discoverImageFiles', () => {
 
   it('signale une racine illisible au lieu de la faire passer pour vide', async () => {
     await expect(discoverImageFiles('/chemin/qui/n/existe/pas')).rejects.toThrow()
+  })
+
+  it('marque un scan réussi comme complet', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
+    writeFileSync(join(dir, 'one.jpg'), 'x')
+
+    await expect(discoverImageFilesDetailed(dir)).resolves.toMatchObject({ complete: true })
   })
 })
 

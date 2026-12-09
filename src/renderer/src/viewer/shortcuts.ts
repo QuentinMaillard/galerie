@@ -5,6 +5,7 @@ export type ViewerIntent =
   | 'next'
   | 'toggle-info'
   | 'toggle-favorite'
+  | 'toggle-slideshow'
 
 // Traduction des touches en intention, isolée du DOM pour être testable.
 // Échap ferme d'abord le panneau : un seul appui ne doit jamais tout emporter.
@@ -22,6 +23,9 @@ export function viewerIntent(key: string, panelOpen: boolean): ViewerIntent | nu
     case 'f':
     case 'F':
       return 'toggle-favorite'
+    case ' ':
+    case 'Spacebar':
+      return 'toggle-slideshow'
     default:
       return null
   }

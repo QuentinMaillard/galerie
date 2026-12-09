@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "chokidar": "^3.6.0",
     "exiftool-vendored": "^39.5.0",
     "sharp": "^0.35.6"
   },

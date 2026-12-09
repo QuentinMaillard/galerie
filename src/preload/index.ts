@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
 import type {
   CatalogUpdate,
+  LibraryUpdate,
   MetadataChanges,
   RendererApi,
   Vocabulary
@@ -25,6 +26,13 @@ const api: RendererApi = {
     ipcRenderer.on(IPC.catalogUpdated, handler)
     return () => {
       ipcRenderer.removeListener(IPC.catalogUpdated, handler)
+    }
+  },
+  onLibraryUpdated: (listener: (update: LibraryUpdate) => void) => {
+    const handler = (_event: unknown, update: LibraryUpdate): void => listener(update)
+    ipcRenderer.on(IPC.libraryUpdated, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.libraryUpdated, handler)
     }
   }
 }

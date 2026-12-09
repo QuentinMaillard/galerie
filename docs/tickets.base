@@ -14,6 +14,10 @@ properties:
     displayName: EPIC
   note.spec:
     displayName: Spec
+  note.branch:
+    displayName: Branche
+  note.branch_url:
+    displayName: Lien branche
 views:
   - type: kanban
     name: Tableau
@@ -39,6 +43,7 @@ views:
       - depends_on
       - epic
       - spec
+      - branch
     sort:
       - property: order
         direction: ASC
@@ -55,6 +60,8 @@ views:
       - depends_on
       - epic
       - spec
+      - branch
+      - branch_url
     sort:
       - property: order
         direction: ASC

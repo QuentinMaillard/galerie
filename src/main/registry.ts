@@ -10,6 +10,15 @@ export function getSourcePath(id: string): string | undefined {
   return sources.get(id)
 }
 
+// La surveillance ajoute et retire des œuvres sans refaire un scan complet.
+export function registerSource(id: string, path: string): void {
+  sources.set(id, path)
+}
+
+export function unregisterSource(id: string): void {
+  sources.delete(id)
+}
+
 // Le fichier vient d'être renommé : son identifiant dérivé du chemin change.
 // L'ancien id ne doit plus résoudre, sous peine de servir un chemin disparu.
 export function replaceSource(oldId: string, newId: string, path: string): void {

@@ -12,6 +12,11 @@ la documentation et les décisions ; bug, refacto et other parlent d'eux-mêmes.
 `depends_on` et `epic` portent des liens Obsidian (`"[[F4 — …]]"`,
 `"[[EPIC 1 — …]]"`), jamais des identifiants nus ; laisser vide quand il n'y a
 ni dépendance ni epic.
+`branch` nomme la branche courte ouverte à l'entrée de `En cours`
+(`<type>/<slug>`, par exemple `feat/metadata-writer`) ; laisser vide avant.
+`branch_url` porte le lien GitHub de cette branche
+(`https://github.com/QuentinMaillard/galerie/tree/<branch>`), rempli dès
+qu'elle est poussée, vidé à `Livrée` quand la branche est supprimée.
 Une fois `Livrée`, le fichier quitte `docs/tickets/` pour
 `docs/tickets/Archives/`.
 -->
@@ -22,6 +27,8 @@ order: 99
 depends_on: []
 epic:
 spec: ""
+branch:
+branch_url:
 ---
 
 # F<n> — <nom du ticket>

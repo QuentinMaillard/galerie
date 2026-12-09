@@ -11,7 +11,7 @@ export interface IndexedFile {
   birthtimeMs: number
 }
 
-interface StoredEntry {
+export interface StoredEntry {
   // Absent des index écrits avant F5 ; `reconcile` le comble au premier scan.
   id?: string
   path: string
@@ -55,6 +55,7 @@ function isImageMetadata(value: unknown): value is ImageMetadata {
     typeof value.artist === 'string' &&
     typeof value.year === 'string' &&
     typeof value.favorite === 'boolean' &&
+    typeof value.comment === 'string' &&
     isStringArray(value.types) &&
     isStringArray(value.movements) &&
     isStringArray(value.tags)
@@ -136,7 +137,12 @@ export class LibraryIndex {
     this.data = load(file)
   }
 
-  reconcile(folder: string, files: IndexedFile[], now = Date.now()): Map<string, number> {
+  reconcile(
+    folder: string,
+    files: IndexedFile[],
+    now = Date.now(),
+    complete = true
+  ): Map<string, number> {
     const previous = this.data.folders[folder] ?? []
     const used = new Set<number>()
     const dates = new Map<string, number>()
@@ -207,7 +213,7 @@ export class LibraryIndex {
       }
     }
 
-    this.data.folders[folder] = files.map((file) => {
+    const reconciled = files.map((file) => {
       const entry: StoredEntry = {
         id: file.id,
         path: file.path,
@@ -225,9 +231,29 @@ export class LibraryIndex {
       }
       return entry
     })
+
+    // Un scan partiel ne prouve pas qu'un fichier a disparu : on garde les
+    // entrées qu'il n'a pas vues, avec leur date et leurs métadonnées. Un scan
+    // complet, lui, fait foi et les écarte.
+    if (!complete) {
+      const seen = new Set(files.map((file) => file.path))
+      previous.forEach((entry, index) => {
+        if (!used.has(index) && !seen.has(entry.path)) {
+          reconciled.push(entry)
+        }
+      })
+    }
+
+    this.data.folders[folder] = reconciled
     save(this.file, this.data)
 
     return dates
+  }
+
+  // Vue en lecture pour reconstruire les œuvres d'un scan partiel : les
+  // entrées restent la propriété de l'index.
+  entries(folder: string): StoredEntry[] {
+    return [...(this.data.folders[folder] ?? [])]
   }
 
   // Clé = identifiant d'œuvre : c'est la seule identité que connaît le
@@ -364,6 +390,84 @@ export class LibraryIndex {
 
   flush(): void {
     save(this.file, this.data)
+  }
+
+  // La surveillance retrouve l'œuvre par son chemin ou par son empreinte, sans
+  // attendre un scan complet du dossier.
+  findByPath(folder: string, path: string): StoredEntry | undefined {
+    return (this.data.folders[folder] ?? []).find((entry) => entry.path === path)
+  }
+
+  // Deux fichiers de même empreinte ne permettent pas de savoir lequel a été
+  // déplacé : mieux vaut ne rien affirmer que changer la mauvaise identité.
+  findByFingerprint(
+    folder: string,
+    size: number,
+    mtimeMs: number,
+    excludePath?: string
+  ): StoredEntry | null {
+    const key = fingerprint(size, mtimeMs)
+    const matches = (this.data.folders[folder] ?? []).filter(
+      (entry) =>
+        entry.path !== excludePath && fingerprint(entry.size, entry.mtimeMs) === key
+    )
+    return matches.length === 1 ? matches[0] : null
+  }
+
+  // Un événement de surveillance apporte l'empreinte fraîche. Le chemin garde
+  // sa date d'ajout ; une métadonnée relue remplace la précédente. Sans
+  // métadonnée (fichier illisible), on conserve ce que l'app sait déjà.
+  rememberWatched(
+    folder: string,
+    file: IndexedFile,
+    metadata?: ImageMetadata,
+    now = Date.now(),
+    backfilled = false
+  ): { id: string; addedAt: number } {
+    const entries = this.data.folders[folder] ?? (this.data.folders[folder] = [])
+    const existing = entries.find((entry) => entry.path === file.path)
+    if (existing) {
+      existing.id = file.id
+      existing.size = file.size
+      existing.mtimeMs = Math.round(file.mtimeMs)
+      if (metadata) {
+        existing.metadata = metadata
+        // Une lecture de repli ne doit pas rétrograder un backfill déjà réussi.
+        if (backfilled) {
+          existing.backfilled = true
+        }
+      }
+      return { id: file.id, addedAt: existing.addedAt }
+    }
+
+    const entry: StoredEntry = {
+      id: file.id,
+      path: file.path,
+      size: file.size,
+      mtimeMs: Math.round(file.mtimeMs),
+      addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
+    }
+    if (metadata) {
+      entry.metadata = metadata
+      entry.backfilled = backfilled
+    }
+    entries.push(entry)
+    return { id: file.id, addedAt: entry.addedAt }
+  }
+
+  // Une suppression n'est confirmée que par un événement de suppression ou un
+  // scan complet : cette méthode ne sert qu'à ces cas-là.
+  removeByPath(folder: string, path: string): string | null {
+    const entries = this.data.folders[folder]
+    if (!entries) {
+      return null
+    }
+    const removed = entries.find((entry) => entry.path === path)
+    if (!removed) {
+      return null
+    }
+    this.data.folders[folder] = entries.filter((entry) => entry !== removed)
+    return removed.id ?? null
   }
 
   // Le renommage dérivé de F4.5 change l'identité sans changer l'œuvre : date

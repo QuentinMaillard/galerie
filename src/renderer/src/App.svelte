@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import Welcome from './Welcome.svelte'
   import MasonryGrid from './MasonryGrid.svelte'
   import Timeline from './Timeline.svelte'
   import FullscreenViewer from './FullscreenViewer.svelte'
+  import Heart from './Heart.svelte'
   import ViewerTransition from './ViewerTransition.svelte'
   import { prefersReducedMotion } from './motion'
   import { displayedRectOf, rectOfElement, resolveExitTarget } from './viewer/transition'
@@ -12,14 +13,24 @@
   import LibraryBar from './LibraryBar.svelte'
   import ActiveChips from './ActiveChips.svelte'
   import { buildTimeline } from './timeline/grouping'
+  import { bulkChanges } from './library/bulkEdit'
+  import type { BulkAction } from './library/bulkEdit'
+  import { bulkKeyAction } from './library/bulkKeys'
   import { FavoriteWriter } from './favorites/favoriteWriter'
   import { countVocabulary } from './library/counts'
+  import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
   import { hasActiveFilters } from './library/filters'
   import type { Filters } from './library/filters'
   import { drawRanks } from './library/random'
+  import { keepKnownDimensions } from './library/imageEntries'
   import { filterImages, selectImages } from './library/select'
   import type { SortKey } from './library/sort'
-  import type { ImageEntry, ImageMetadata, MetadataWriteResult } from '../../shared/types'
+  import type {
+    ImageEntry,
+    ImageMetadata,
+    LibraryUpdate,
+    MetadataWriteResult
+  } from '../../shared/types'
 
   let loading = $state(true)
   let sourceFolder = $state<string | null>(null)
@@ -37,6 +48,18 @@
   // échouée revient à ce dernier, pas à l'inverse du clic.
   let favorites = $state(new SvelteSet<string>())
   let writeFailure = $state<{ id: string; favorite: boolean } | null>(null)
+  // Sélection multiple : elle ne vaut que pour la grille et ne survit ni à un
+  // changement de vue, de dossier, de recherche ou de filtre.
+  let selectedIds = $state(new SvelteSet<string>())
+  let bulkTag = $state('')
+  let bulkArtist = $state('')
+  let bulkType = $state('')
+  let bulkMovement = $state('')
+  let bulkBusy = $state(false)
+  let bulkFailure = $state<{ failed: number; total: number } | null>(null)
+  let bulkRenameNotices = $state<string[]>([])
+  const bulkFailedIds = new Set<string>()
+  let lastBulkAction: BulkAction | null = null
   // Sélection de la bibliothèque : jamais persistée, remise à zéro au changement
   // de dossier. Le tri ne gouverne que la grille ; recherche et filtres, les
   // deux vues.
@@ -94,6 +117,23 @@
   })
   const context = $derived({ metadata, favorites })
   const counts = $derived(countVocabulary(images, metadata))
+  const bulkSuggestions = $derived({
+    tags: counts.tags.map((option) => option.value),
+    artists: counts.artists.map((option) => option.value),
+    types: mergeOptions(
+      TYPE_OPTIONS,
+      counts.types.map((option) => option.value)
+    ),
+    movements: mergeOptions(
+      MOVEMENT_OPTIONS,
+      counts.movements.map((option) => option.value)
+    )
+  })
+  // Le cœur de la barre reflète la sélection entière : plein seulement si
+  // toutes les œuvres sont déjà favorites.
+  const bulkAllFavorites = $derived(
+    selectedIds.size > 0 && [...selectedIds].every((id) => favorites.has(id))
+  )
   const timelineFiltered = $derived(filterImages(images, context, filters, query))
   const gridImages = $derived(
     selectImages(images, context, { query, filters, sort, randomRanks })
@@ -120,6 +160,179 @@
       onremove: () => selectedTags.delete(value)
     }))
   ])
+
+  // Toute modification du périmètre visible invalide la sélection : une œuvre
+  // cachée ne doit jamais être éditée à l'aveugle.
+  $effect(() => {
+    query
+    view
+    artist
+    selectedTypes.size
+    selectedMovements.size
+    selectedTags.size
+    favoritesOnly
+    sourceFolder
+    untrack(() => selectedIds.clear())
+  })
+
+  // Une œuvre qui quitte la grille (filtre, édition, suppression) quitte aussi
+  // la sélection ; un simple changement de tri ne la touche pas.
+  $effect(() => {
+    const visible = new Set(gridImages.map((image) => image.id))
+    untrack(() => {
+      for (const id of [...selectedIds]) {
+        if (!visible.has(id)) {
+          selectedIds.delete(id)
+        }
+      }
+    })
+  })
+
+  // Quitter la sélection abandonne la saisie en cours : une valeur tapée mais
+  // jamais appliquée ne doit pas resurgir à la sélection suivante.
+  $effect(() => {
+    if (selectedIds.size > 0) {
+      return
+    }
+    untrack(() => {
+      bulkTag = ''
+      bulkArtist = ''
+      bulkType = ''
+      bulkMovement = ''
+      clearBulkFailure()
+    })
+  })
+
+  function toggleSelection(id: string): void {
+    if (selectedIds.has(id)) {
+      selectedIds.delete(id)
+    } else {
+      selectedIds.add(id)
+    }
+  }
+
+  function clearSelection(): void {
+    if (selectedIds.size > 0) {
+      selectedIds.clear()
+    }
+  }
+
+  function clearBulkFailure(): void {
+    bulkFailure = null
+    bulkFailedIds.clear()
+    bulkRenameNotices = []
+    lastBulkAction = null
+  }
+
+  // Entrée applique l'action du champ, Échap l'abandonne sans toucher à la
+  // sélection : même contrat que les champs du panneau. Un second Échap, le
+  // champ désormais vide, quitte la sélection.
+  function bulkKeydown(
+    event: KeyboardEvent,
+    clear: () => void,
+    apply: () => void
+  ): void {
+    const target = event.currentTarget
+    const hasValue =
+      target instanceof HTMLInputElement && target.value.trim() !== ''
+    const action = bulkKeyAction(event.key, hasValue)
+    if (action === 'apply') {
+      event.preventDefault()
+      apply()
+    } else if (action === 'clear-field') {
+      event.preventDefault()
+      event.stopPropagation()
+      clear()
+    } else if (action === 'clear-selection') {
+      event.preventDefault()
+      clearSelection()
+    }
+  }
+
+  async function applyBulk(id: string, action: BulkAction): Promise<void> {
+    // Le favori passe par son propre canal, sans relire ni réécrire les autres
+    // métadonnées ; une œuvre déjà dans l'état demandé n'est pas réécrite.
+    if (action.kind === 'favorite') {
+      if (isFavorite(id) === action.favorite) {
+        return
+      }
+      await persistFavorite(id, action.favorite)
+      return
+    }
+    const current = await window.api.readMetadata(id)
+    const changes = bulkChanges(current, action)
+    if (!changes) {
+      return
+    }
+    const result = await window.api.writeMetadata(id, changes)
+    if (result.renameError) {
+      bulkRenameNotices = [...bulkRenameNotices, result.renameError]
+    }
+    if (result.id !== id) {
+      renameImage(id, result)
+    } else {
+      metadata.set(id, result.metadata)
+    }
+  }
+
+  // Une action de masse réussit œuvre par œuvre : les succès sont acquis, seuls
+  // les échecs restent dans la sélection et peuvent être réessayés.
+  async function runBulk(
+    action: BulkAction,
+    ids: string[] = [...selectedIds],
+    total: number = ids.length
+  ): Promise<void> {
+    if (bulkBusy || ids.length === 0) {
+      return
+    }
+    bulkBusy = true
+    bulkFailure = null
+    bulkRenameNotices = []
+    bulkFailedIds.clear()
+    lastBulkAction = action
+    try {
+      const results = await Promise.allSettled(ids.map((id) => applyBulk(id, action)))
+      const failed: string[] = []
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          failed.push(ids[index])
+          console.error(`Édition de masse échouée : ${ids[index]}`, result.reason)
+        }
+      })
+      if (failed.length > 0) {
+        for (const id of failed) {
+          bulkFailedIds.add(id)
+        }
+        bulkFailure = { failed: failed.length, total }
+      } else {
+        lastBulkAction = null
+      }
+    } finally {
+      bulkBusy = false
+    }
+  }
+
+  function retryBulk(): void {
+    if (lastBulkAction && bulkFailedIds.size > 0) {
+      const total = bulkFailure?.total ?? bulkFailedIds.size
+      void runBulk(lastBulkAction, [...bulkFailedIds], total)
+    }
+  }
+
+  function onWindowKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || viewerIndex !== null || selectedIds.size === 0) {
+      return
+    }
+    const target = event.target
+    if (
+      target instanceof HTMLElement &&
+      target.closest('input, textarea, select, [contenteditable="true"]')
+    ) {
+      return
+    }
+    event.preventDefault()
+    clearSelection()
+  }
 
   function viewportRect(): Rect {
     return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
@@ -260,6 +473,8 @@
     selectedTags.clear()
     favoritesOnly = false
     randomRanks = null
+    clearSelection()
+    clearBulkFailure()
   }
 
   // Rechoisir « aléatoire » re-tire ; tout le reste conserve les rangs déjà
@@ -329,6 +544,33 @@
     return id !== undefined && favorites.has(id)
   }
 
+  // Écriture optimiste sérialisée par œuvre : le cœur change tout de suite, et
+  // seule la dernière intention fait foi. Le même chemin sert au clic isolé et
+  // à la bascule de masse, pour que les deux se protègent mutuellement.
+  async function persistFavorite(id: string, favorite: boolean): Promise<void> {
+    const token = (intents.get(id) ?? 0) + 1
+    intents.set(id, token)
+    pending.add(id)
+    applyFavorite(id, favorite)
+    if (writeFailure?.id === id) {
+      dismissFailure()
+    }
+
+    try {
+      await writer.set(id, favorite)
+      if (intents.get(id) === token) {
+        pending.delete(id)
+      }
+    } catch (cause) {
+      if (intents.get(id) !== token) {
+        return
+      }
+      pending.delete(id)
+      applyFavorite(id, persisted.has(id))
+      throw cause
+    }
+  }
+
   // Le renommage change l'identifiant dérivé du chemin : la grille, les
   // favoris et l'éventuelle erreur affichée doivent suivre la même œuvre.
   function renameImage(oldId: string, result: MetadataWriteResult): void {
@@ -379,6 +621,118 @@
     if (writeFailure?.id === oldId) {
       writeFailure = { ...writeFailure, id: result.id }
     }
+    if (selectedIds.delete(oldId)) {
+      selectedIds.add(result.id)
+    }
+  }
+
+  // Un renommage externe change l'identifiant sans changer l'œuvre : la grille,
+  // la visionneuse, les favoris et le tirage aléatoire suivent le nouveau.
+  function moveImage(from: string, to: string, entry: ImageEntry | undefined): void {
+    if (from === to) {
+      return
+    }
+    const replace = (image: ImageEntry): ImageEntry => {
+      if (image.id !== from) {
+        return image
+      }
+      if (!entry) {
+        return {
+          ...image,
+          id: to,
+          thumbUrl: `thumb://${to}`,
+          fullUrl: `image://${to}`
+        }
+      }
+      return keepKnownDimensions(entry, image)
+    }
+    images = images.map(replace)
+    viewerImages = viewerImages.map(replace)
+    const cached = metadata.get(from)
+    if (cached) {
+      metadata.set(to, cached)
+      metadata.delete(from)
+    }
+    if (favorites.delete(from)) {
+      favorites.add(to)
+    }
+    const rank = randomRanks?.get(from)
+    if (randomRanks && rank !== undefined) {
+      const next = new Map(randomRanks)
+      next.delete(from)
+      next.set(to, rank)
+      randomRanks = next
+    }
+    if (persisted.delete(from)) {
+      persisted.add(to)
+    }
+    if (writeFailure?.id === from) {
+      writeFailure = { ...writeFailure, id: to }
+    }
+    if (selectedIds.delete(from)) {
+      selectedIds.add(to)
+    }
+  }
+
+  function removeImage(id: string): void {
+    images = images.filter((entry) => entry.id !== id)
+    metadata.delete(id)
+    favorites.delete(id)
+    persisted.delete(id)
+    selectedIds.delete(id)
+    bulkFailedIds.delete(id)
+    if (randomRanks?.has(id)) {
+      const next = new Map(randomRanks)
+      next.delete(id)
+      randomRanks = next
+    }
+    if (writeFailure?.id === id) {
+      dismissFailure()
+    }
+
+    const index = viewerImages.findIndex((entry) => entry.id === id)
+    if (index === -1) {
+      return
+    }
+    const currentId = viewerIndex === null ? undefined : viewerImages[viewerIndex]?.id
+    viewerImages = viewerImages.filter((entry) => entry.id !== id)
+    if (currentId === id) {
+      // L'œuvre ouverte a disparu : retour à la vue d'origine, sans erreur.
+      transition = null
+      ++transitionToken
+      viewerIndex = null
+      void restoreFocus()
+    } else if (viewerIndex !== null && index < viewerIndex) {
+      viewerIndex -= 1
+    }
+  }
+
+  function applyLibraryUpdate(update: LibraryUpdate): void {
+    if (update.folder !== sourceFolder) {
+      return
+    }
+    const byId = new Map(update.upserted.map((entry) => [entry.id, entry]))
+    for (const move of update.moved) {
+      moveImage(move.from, move.to, byId.get(move.to))
+    }
+    for (const entry of update.upserted) {
+      const existing = images.find((image) => image.id === entry.id)
+      const next = keepKnownDimensions(entry, existing)
+      if (existing) {
+        images = images.map((image) => (image.id === next.id ? next : image))
+      } else {
+        images = [...images, next]
+      }
+      // La série ouverte est figée : un ajout ne s'y invite pas.
+      if (viewerImages.some((image) => image.id === next.id)) {
+        viewerImages = viewerImages.map((image) =>
+          image.id === next.id ? next : image
+        )
+      }
+    }
+    for (const id of update.removed) {
+      removeImage(id)
+    }
   }
 
   function toggleFavorite(id: string): void {
@@ -388,30 +742,10 @@
   // Écriture optimiste, sérialisée par œuvre : le cœur change tout de suite,
   // et seule la dernière intention fait foi en cas de clics rapides.
   function setFavorite(id: string, favorite: boolean): void {
-    const token = (intents.get(id) ?? 0) + 1
-    intents.set(id, token)
-    pending.add(id)
-    applyFavorite(id, favorite)
-    if (writeFailure?.id === id) {
-      dismissFailure()
-    }
-
-    writer
-      .set(id, favorite)
-      .then(() => {
-        if (intents.get(id) === token) {
-          pending.delete(id)
-        }
-      })
-      .catch((cause) => {
-        console.error(`Favori non écrit : ${id}`, cause)
-        if (intents.get(id) !== token) {
-          return
-        }
-        pending.delete(id)
-        applyFavorite(id, persisted.has(id))
-        reportFailure(id, favorite)
-      })
+    void persistFavorite(id, favorite).catch((cause) => {
+      console.error(`Favori non écrit : ${id}`, cause)
+      reportFailure(id, favorite)
+    })
   }
 
   function retryFavorite(): void {
@@ -446,6 +780,19 @@
     }
   }
 
+  // Le cache des favoris peut être en retard sur les fichiers, notamment après
+  // un préchauffage qui n'a pas rediffusé son catalogue. Les métadonnées lues
+  // font foi et complètent le cache au démarrage.
+  function syncFavoritesFromCatalog(): void {
+    for (const [id, entry] of metadata) {
+      if (pending.has(id)) {
+        continue
+      }
+      rememberPersisted(id, entry.favorite)
+      applyFavorite(id, entry.favorite)
+    }
+  }
+
   async function initialize(): Promise<void> {
     try {
       const settings = await window.api.getSettings()
@@ -461,6 +808,7 @@
         }
         try {
           await loadFavorites()
+          syncFavoritesFromCatalog()
         } catch (cause) {
           // Cache indisponible : les cœurs manqueront au démarrage, mais les
           // fichiers restent lisibles et la lecture du panneau les corrigera.
@@ -481,7 +829,7 @@
   }
 
   onMount(() => {
-    const unsubscribe = window.api.onCatalogUpdated((update) => {
+    const unsubscribeCatalog = window.api.onCatalogUpdated((update) => {
       // Un lot de l'ancien dossier ne doit jamais entrer dans la nouvelle
       // collection, même si les identifiants relatifs se ressemblent.
       if (update.folder !== sourceFolder) {
@@ -489,10 +837,20 @@
       }
       for (const entry of update.entries) {
         metadata.set(entry.id, entry.metadata)
+        // Une modification externe de `Marked` doit atteindre le cœur de la
+        // grille, pas seulement le panneau ; la garde des écritures en vol
+        // évite d'écraser une bascule que l'utilisateur vient de faire.
+        syncFavoriteFromFile(entry.id, entry.metadata.favorite)
       }
     })
+    const unsubscribeLibrary = window.api.onLibraryUpdated(applyLibraryUpdate)
+    window.addEventListener('keydown', onWindowKeydown)
     void initialize()
-    return unsubscribe
+    return () => {
+      unsubscribeCatalog()
+      unsubscribeLibrary()
+      window.removeEventListener('keydown', onWindowKeydown)
+    }
   })
 
   async function chooseFolder(): Promise<void> {
@@ -513,6 +871,7 @@
       }
       try {
         await loadFavorites()
+        syncFavoritesFromCatalog()
       } catch (cause) {
         console.error('Favoris illisibles', cause)
       }
@@ -537,7 +896,7 @@
   <!-- La vue reste montée pour conserver le défilement, mais elle est inerte
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
-  <div inert={viewerIndex !== null}>
+  <div class="library" inert={viewerIndex !== null}>
     <nav class="topbar" aria-label="Vues">
       <button
         type="button"
@@ -579,9 +938,11 @@
         images={gridImages}
         {metadata}
         {favorites}
+        selected={selectedIds}
         {emptyLabel}
         onopen={(index, element) => openViewer('grid', index, element)}
         onfavoritetoggle={toggleFavorite}
+        onselecttoggle={toggleSelection}
       />
     {:else}
       <Timeline
@@ -589,6 +950,163 @@
         {emptyLabel}
         onopen={(index, element) => openViewer('timeline', index, element)}
       />
+    {/if}
+
+    {#if selectedIds.size > 0 && viewerIndex === null}
+      <div class="bulkbar" role="toolbar" aria-label="Actions sur la sélection">
+        <span class="bulk-count"
+          >{selectedIds.size} œuvre{selectedIds.size > 1 ? 's' : ''}</span
+        >
+        <span class="bulk-favorite">
+          <span>Coup de cœur</span>
+          <button
+            type="button"
+            class="favorite-toggle"
+            class:favorite={bulkAllFavorites}
+            aria-pressed={bulkAllFavorites}
+            aria-label={bulkAllFavorites
+              ? 'Retirer les œuvres sélectionnées des favoris'
+              : 'Ajouter les œuvres sélectionnées aux favoris'}
+            disabled={bulkBusy}
+            onclick={() =>
+              void runBulk({ kind: 'favorite', favorite: !bulkAllFavorites })}
+          >
+            <Heart size={16} filled={bulkAllFavorites} />
+          </button>
+        </span>
+        <span class="bulk-field">
+          <input
+            type="text"
+            aria-label="Tag à ajouter ou retirer"
+            placeholder="Tag"
+            list="bulk-tag-options"
+            bind:value={bulkTag}
+            disabled={bulkBusy}
+            onkeydown={(event) =>
+              bulkKeydown(
+                event,
+                () => (bulkTag = ''),
+                () => void runBulk({ kind: 'tag-add', value: bulkTag })
+              )}
+          />
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onclick={() => void runBulk({ kind: 'tag-add', value: bulkTag })}
+          >
+            Ajouter
+          </button>
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onclick={() => void runBulk({ kind: 'tag-remove', value: bulkTag })}
+          >
+            Retirer
+          </button>
+        </span>
+        <span class="bulk-field">
+          <input
+            type="text"
+            aria-label="Artiste à définir"
+            placeholder="Artiste"
+            list="bulk-artist-options"
+            bind:value={bulkArtist}
+            disabled={bulkBusy}
+            onkeydown={(event) =>
+              bulkKeydown(
+                event,
+                () => (bulkArtist = ''),
+                () => void runBulk({ kind: 'artist', value: bulkArtist })
+              )}
+          />
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onclick={() => void runBulk({ kind: 'artist', value: bulkArtist })}
+          >
+            Définir
+          </button>
+        </span>
+        <span class="bulk-field">
+          <input
+            type="text"
+            aria-label="Type à ajouter"
+            placeholder="Type"
+            list="bulk-type-options"
+            bind:value={bulkType}
+            disabled={bulkBusy}
+            onkeydown={(event) =>
+              bulkKeydown(
+                event,
+                () => (bulkType = ''),
+                () => void runBulk({ kind: 'type-add', value: bulkType })
+              )}
+          />
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onclick={() => void runBulk({ kind: 'type-add', value: bulkType })}
+          >
+            Ajouter
+          </button>
+        </span>
+        <span class="bulk-field">
+          <input
+            type="text"
+            aria-label="Mouvement à ajouter"
+            placeholder="Mouvement"
+            list="bulk-movement-options"
+            bind:value={bulkMovement}
+            disabled={bulkBusy}
+            onkeydown={(event) =>
+              bulkKeydown(
+                event,
+                () => (bulkMovement = ''),
+                () => void runBulk({ kind: 'movement-add', value: bulkMovement })
+              )}
+          />
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onclick={() => void runBulk({ kind: 'movement-add', value: bulkMovement })}
+          >
+            Ajouter
+          </button>
+        </span>
+        {#if bulkFailure}
+          <p class="bulk-error" role="alert">
+            {bulkFailure.failed} œuvre{bulkFailure.failed > 1 ? 's' : ''} sur
+            {bulkFailure.total} n'ont pas été écrites.
+            <button type="button" onclick={retryBulk} disabled={bulkBusy}>Réessayer</button>
+          </p>
+        {/if}
+        {#if bulkRenameNotices.length > 0}
+          <p class="bulk-error" role="status">
+            Métadonnées écrites, nom inchangé : {bulkRenameNotices.join(' ; ')}
+          </p>
+        {/if}
+        <span class="bulk-hint">esc pour désélectionner</span>
+        <datalist id="bulk-tag-options">
+          {#each bulkSuggestions.tags as option}
+            <option value={option}></option>
+          {/each}
+        </datalist>
+        <datalist id="bulk-artist-options">
+          {#each bulkSuggestions.artists as option}
+            <option value={option}></option>
+          {/each}
+        </datalist>
+        <datalist id="bulk-type-options">
+          {#each bulkSuggestions.types as option}
+            <option value={option}></option>
+          {/each}
+        </datalist>
+        <datalist id="bulk-movement-options">
+          {#each bulkSuggestions.movements as option}
+            <option value={option}></option>
+          {/each}
+        </datalist>
+      </div>
     {/if}
   </div>
   {#if viewerIndex !== null}
@@ -603,6 +1121,7 @@
       onfavoritetoggle={toggleFavorite}
       onfavoriteread={syncFavoriteFromFile}
       onidentitychange={renameImage}
+      oncurrentchange={(index) => (viewerIndex = index)}
       onclose={closeViewer}
     />
   {/if}
@@ -631,6 +1150,130 @@
 {/if}
 
 <style>
+  .library {
+    /* La barre d'action flotte au-dessus du papier : sa hauteur reste réservée
+       pour qu'aucune œuvre ne passe dessous quand elle apparaît. */
+    padding-bottom: 64px;
+  }
+
+  .bulkbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    align-items: center;
+    padding: 8px 24px;
+    background: var(--paper);
+    border-top: 1px solid rgb(58 54 48 / 12%);
+  }
+
+  .bulk-count {
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 13px;
+  }
+
+  .bulk-favorite {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    color: var(--ink);
+    font-size: 12px;
+  }
+
+  .bulk-favorite .favorite-toggle {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: rgb(58 54 48 / 40%);
+    background: none;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .bulk-favorite .favorite-toggle.favorite {
+    color: rgb(58 54 48 / 35%);
+  }
+
+  .bulk-favorite .favorite-toggle:hover:not(:disabled) {
+    color: var(--ink);
+  }
+
+  .bulk-favorite .favorite-toggle:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  .bulk-field {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .bulk-field input {
+    width: 108px;
+    padding: 3px 6px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    background: none;
+    border: 1px solid rgb(58 54 48 / 28%);
+  }
+
+  .bulk-field input:focus-visible,
+  .bulkbar button:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .bulkbar button {
+    padding: 2px 4px;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .bulkbar button:hover:not(:disabled) {
+    color: var(--ink);
+  }
+
+  .bulkbar button:disabled,
+  .bulk-field input:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .bulk-hint {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+
+  .bulk-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .bulk-error button {
+    margin-left: 6px;
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
   .topbar {
     position: sticky;
     top: 0;

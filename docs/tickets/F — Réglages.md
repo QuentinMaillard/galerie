@@ -1,9 +1,9 @@
 ---
-status: Prête
+status: À affiner
 type: feature
 order: 11
 depends_on:
-  - "[[F9 — Diaporama]]"
+  - "[[F — Diaporama]]"
   - "[[Feature - pouvoir créer des vaults à la obsidian qui pointent vers des dossiers particuliers]]"
 epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §9
@@ -22,7 +22,7 @@ que l'app me ressemble sans me demander de l'administrer.**
 **Particularités.**
 - Diapo : durée par défaut du diaporama, ordre
   aléatoire oui/non, reconstruction du cache.
-- Reglage du vault
+- Pouvoir changer la taille des images dans la grille et la timeline
 - Affiche les raccourcis claviers (pas de modifs juste affichage)
 - Une seule colonne, pas de sections pliables, pas de sous-onglets.
 - Aucune autre option. Pas de thème, pas de raccourcis personnalisables, pas de
@@ -33,5 +33,5 @@ que l'app me ressemble sans me demander de l'administrer.**
 **Critère observable.** Je change la durée du diaporama, je relance : le
 nouveau réglage s'applique.
 
-**Dépend de.** [[F9 — Diaporama]] (durée et ordre du diaporama), non livré à ce
+**Dépend de.** [[F — Diaporama]] (durée et ordre du diaporama), non livré à ce
 jour.

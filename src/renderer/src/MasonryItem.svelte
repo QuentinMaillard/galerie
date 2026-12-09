@@ -8,27 +8,38 @@
     image,
     metadata,
     favorite,
+    selected,
     onopen,
-    onfavoritetoggle
+    onfavoritetoggle,
+    onselecttoggle
   }: {
     image: ImageEntry
     metadata?: ImageMetadata
     favorite: boolean
+    selected: boolean
     onopen: (trigger: HTMLElement) => void
     onfavoritetoggle: (id: string) => void
+    onselecttoggle: (id: string) => void
   } = $props()
 
   const ratio = $derived(imageRatio(image))
   const caption = $derived(buildHoverCaption(image, metadata))
 </script>
 
-<div class="item">
+<div class="item" class:selected>
   <button
     type="button"
     class="open"
     data-artwork-id={image.id}
     aria-label={`Ouvrir ${caption.title}${caption.details ? `, ${caption.details}` : ''}`}
-    onclick={(event) => onopen(event.currentTarget)}
+    onclick={(event) => {
+      if (event.metaKey || event.ctrlKey) {
+        event.preventDefault()
+        onselecttoggle(image.id)
+        return
+      }
+      onopen(event.currentTarget)
+    }}
   >
     <img
       src={image.thumbUrl}
@@ -37,6 +48,7 @@
       decoding="async"
       style:aspect-ratio={ratio}
     />
+    <span class="selection" aria-hidden="true"></span>
     <span class="caption" aria-hidden="true">
       <span class="caption-title">{caption.title}</span>
       {#if caption.details}

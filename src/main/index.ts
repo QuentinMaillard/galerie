@@ -3,10 +3,20 @@ import { basename, extname, join, relative } from 'node:path'
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { loadSettings, saveSettings } from './config'
-import { scanImages, toImageEntry, withAddedAt } from './scanner'
-import { LibraryIndex, type IndexedFile } from './libraryIndex'
+import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
+import type { ScannedImage } from './scanner'
+import { LibraryIndex, type IndexedFile, type StoredEntry } from './libraryIndex'
 import { stableId } from './files'
-import { setRegistry, getSourcePath, isValidImageId, replaceSource } from './registry'
+import {
+  setRegistry,
+  getSourcePath,
+  isValidImageId,
+  replaceSource,
+  registerSource,
+  unregisterSource
+} from './registry'
+import { watchLibrary, type LibraryWatcher } from './libraryWatcher'
+import { createRemovalGrace } from './removalGrace'
 import { renameToMatchMetadata } from './renameImage'
 import {
   closeMetadataReader,
@@ -30,6 +40,7 @@ import type {
   CatalogUpdate,
   ImageEntry,
   ImageMetadata,
+  LibraryUpdate,
   MetadataWriteResult,
   Vocabulary
 } from '../shared/types'
@@ -66,16 +77,105 @@ interface RunningWarmup {
 }
 const catalogWarmups = new Map<string, RunningWarmup>()
 let libraryIndex: LibraryIndex | null = null
+let libraryWatcher: LibraryWatcher | null = null
+let indexFlushTimer: ReturnType<typeof setTimeout> | null = null
+// Une suppression n'est confirmée qu'après un délai de grâce : un renommage
+// externe émet `unlink` puis `add`, et l'ancienne entrée doit rester disponible
+// assez longtemps pour que l'ajout la reconnaisse par son empreinte.
+const REMOVAL_GRACE_MS = 2000
+const removalGrace = createRemovalGrace(REMOVAL_GRACE_MS)
+// Écritures de l'app en cours de stabilisation : leurs événements de
+// surveillance ne doivent pas provoquer un rechargement visible ni un doublon.
+const recentWrites = new Map<string, number>()
+const WRITE_ECHO_MS = 2000
 
 function getLibraryIndex(): LibraryIndex {
   libraryIndex ??= new LibraryIndex(join(app.getPath('userData'), 'index.json'))
   return libraryIndex
 }
 
-async function scanFolder(folder: string): Promise<Awaited<ReturnType<typeof scanImages>>> {
-  const images = await scanImages(folder)
-  const dates = getLibraryIndex().reconcile(folder, images)
-  return images.map((image) => withAddedAt(image, dates.get(image.path) ?? image.addedAt))
+function markWrite(path: string): void {
+  const now = Date.now()
+  for (const [knownPath, writtenAt] of recentWrites) {
+    if (now - writtenAt >= WRITE_ECHO_MS) {
+      recentWrites.delete(knownPath)
+    }
+  }
+  recentWrites.set(path, now)
+}
+
+function isRecentWrite(path: string): boolean {
+  const writtenAt = recentWrites.get(path)
+  if (writtenAt === undefined) {
+    return false
+  }
+  if (Date.now() - writtenAt < WRITE_ECHO_MS) {
+    return true
+  }
+  recentWrites.delete(path)
+  return false
+}
+
+// La surveillance peut produire plusieurs événements rapprochés : l'index est
+// un cache, on regroupe ses écritures au lieu de réécrire le JSON à chaque
+// fichier.
+function scheduleIndexFlush(): void {
+  if (indexFlushTimer) {
+    return
+  }
+  indexFlushTimer = setTimeout(() => {
+    indexFlushTimer = null
+    getLibraryIndex().flush()
+  }, 100)
+}
+
+function toIndexedFile(image: ScannedImage): IndexedFile {
+  return {
+    id: image.id,
+    path: image.path,
+    size: image.size,
+    mtimeMs: image.mtimeMs,
+    birthtimeMs: image.birthtimeMs
+  }
+}
+
+// Un scan partiel ne peut pas reconstruire les dimensions des fichiers d'un
+// sous-dossier illisible, mais il peut garder leur place dans la galerie.
+function preservedImages(folder: string, images: ScannedImage[]): ScannedImage[] {
+  const seen = new Set(images.map((image) => image.path))
+  const preserved: ScannedImage[] = []
+  for (const entry of getLibraryIndex().entries(folder)) {
+    if (seen.has(entry.path)) {
+      continue
+    }
+    const id = entry.id ?? stableId(relative(folder, entry.path))
+    preserved.push({
+      id,
+      path: entry.path,
+      name: basename(entry.path, extname(entry.path)),
+      width: 0,
+      height: 0,
+      thumbUrl: `thumb://${id}`,
+      fullUrl: `image://${id}`,
+      addedAt: entry.addedAt,
+      size: entry.size,
+      mtimeMs: entry.mtimeMs,
+      birthtimeMs: entry.addedAt
+    })
+  }
+  return preserved
+}
+
+async function scanFolder(folder: string): Promise<ScannedImage[]> {
+  const { images, complete } = await scanImagesDetailed(folder)
+  const dates = getLibraryIndex().reconcile(folder, images, Date.now(), complete)
+  const scanned = images.map((image) =>
+    withAddedAt(image, dates.get(image.path) ?? image.addedAt)
+  )
+  if (complete) {
+    return scanned
+  }
+  return [...scanned, ...preservedImages(folder, scanned)]
 }
 
 function getFavoriteCache(): FavoriteCache {
@@ -148,6 +248,165 @@ function broadcastCatalog(folder: string, entries: CatalogUpdate['entries']): vo
       win.webContents.send(IPC.catalogUpdated, update)
     }
   }
+}
+
+function broadcastLibrary(update: LibraryUpdate): void {
+  if (
+    update.upserted.length === 0 &&
+    update.removed.length === 0 &&
+    update.moved.length === 0
+  ) {
+    return
+  }
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.libraryUpdated, update)
+    }
+  }
+}
+
+// Le watcher ne fait qu'un constat de disque : il ignore ses propres échos et
+// laisse l'index décider de l'identité et de la date d'ajout.
+async function handleWatchedUpsert(
+  folder: string,
+  path: string,
+  kind: 'add' | 'change'
+): Promise<void> {
+  if (isRecentWrite(path)) {
+    return
+  }
+  let image = await scanFile(folder, path)
+  if (!image) {
+    // Le fichier a disparu entre l'événement et la lecture : le prochain
+    // événement de suppression fera le ménage. Surtout, ne pas annuler la
+    // grâce ici : un `change` retardé après un vrai `unlink` réactiverait
+    // sinon une œuvre qui n'existe plus.
+    return
+  }
+  // Le fichier existe : un `add` ou un `change` après un `unlink` peut être un
+  // déplacement (nouveau chemin) ou une réapparition au même chemin.
+  removalGrace.cancel(path)
+
+  let movedFrom: StoredEntry | null = null
+  if (!getLibraryIndex().findByPath(folder, path)) {
+    const candidate = getLibraryIndex().findByFingerprint(
+      folder,
+      image.size,
+      image.mtimeMs,
+      path
+    )
+    // Une copie laisse l'original en place : seule l'absence de l'ancien chemin
+    // autorise à parler d'un déplacement.
+    if (candidate?.id && !existsSync(candidate.path)) {
+      movedFrom = candidate
+      getLibraryIndex().move(folder, candidate.path, path, image.id)
+    }
+  }
+
+  let metadata: ImageMetadata | undefined
+  // Un repli de lecture ne prouve pas que le backfill a réussi : le fichier
+  // sera relu au prochain passage plutôt que marqué comme traité.
+  let backfilled = false
+  try {
+    if (kind === 'add') {
+      // Un ajout bénéficie du remplissage depuis le nom. Une modification
+      // externe, elle, se contente d'être relue : l'app ne réécrit pas une
+      // métadonnée que quelqu'un vient volontairement de changer.
+      const result = await writeMissingFromFilename(path)
+      metadata = result.metadata
+      backfilled = true
+      if (result.wrote) {
+        markWrite(path)
+        const refreshed = await scanFile(folder, path)
+        if (refreshed) {
+          image = refreshed
+        }
+      }
+    } else {
+      metadata = await readImageMetadata(path)
+    }
+  } catch (error) {
+    console.warn(`Métadonnées non complétées : ${path}`, error)
+    try {
+      metadata = await readImageMetadata(path)
+    } catch (readError) {
+      // Fichier illisible : on garde ce que l'app sait déjà de l'œuvre.
+      console.warn(`Métadonnées illisibles : ${path}`, readError)
+    }
+  }
+
+  const { id, addedAt } = getLibraryIndex().rememberWatched(
+    folder,
+    toIndexedFile(image),
+    metadata,
+    Date.now(),
+    backfilled
+  )
+  if (movedFrom?.id && movedFrom.id !== id) {
+    unregisterSource(movedFrom.id)
+    moveFavorite(folder, movedFrom.id, id)
+  }
+  registerSource(id, path)
+  if (metadata) {
+    rememberFavorite(folder, id, metadata.favorite)
+    rememberVocabulary(folder, metadata)
+    broadcastCatalog(folder, [{ id, metadata }])
+  }
+  scheduleIndexFlush()
+
+  const entry: ImageEntry = { ...toImageEntry(image), id, addedAt }
+  broadcastLibrary({
+    folder,
+    upserted: [entry],
+    removed: [],
+    moved: movedFrom?.id ? [{ from: movedFrom.id, to: id }] : []
+  })
+}
+
+function removeWatchedNow(folder: string, path: string): void {
+  removalGrace.cancel(path)
+  if (isRecentWrite(path)) {
+    return
+  }
+  const id = getLibraryIndex().removeByPath(folder, path)
+  if (!id) {
+    return
+  }
+  unregisterSource(id)
+  try {
+    // Sans cela, un fichier recréé au même chemin hériterait d'un cœur
+    // fantôme au prochain démarrage.
+    getFavoriteCache().remember(folder, id, false)
+  } catch (error) {
+    console.warn(`Favori non retiré du cache : ${id}`, error)
+  }
+  scheduleIndexFlush()
+  broadcastLibrary({ folder, upserted: [], removed: [id], moved: [] })
+}
+
+function handleWatchedRemove(folder: string, path: string): void {
+  removalGrace.schedule(path, () => {
+    removeWatchedNow(folder, path)
+  })
+}
+
+function stopWatching(): void {
+  removalGrace.clear()
+  const watcher = libraryWatcher
+  libraryWatcher = null
+  if (watcher) {
+    void watcher.close().catch((error) => {
+      console.warn('Arrêt de la surveillance impossible', error)
+    })
+  }
+}
+
+function startWatching(folder: string): void {
+  stopWatching()
+  libraryWatcher = watchLibrary(folder, {
+    upsert: (path, kind) => handleWatchedUpsert(folder, path, kind),
+    remove: (path) => handleWatchedRemove(folder, path)
+  })
 }
 
 // L'index garde les métadonnées lues, avec l'empreinte du fichier au moment de
@@ -394,6 +653,7 @@ app.whenReady().then(() => {
     abortCatalogWarmups()
     saveSettings({ sourceFolder: folder })
     setRegistry(images)
+    startWatching(folder)
     warmCatalogInBackground(folder, images)
     return { cancelled: false, folder, images: images.map(toImageEntry) }
   })
@@ -405,6 +665,7 @@ app.whenReady().then(() => {
     }
     const images = await scanFolder(settings.sourceFolder)
     setRegistry(images)
+    startWatching(settings.sourceFolder)
     warmCatalogInBackground(settings.sourceFolder, images)
     return images.map(toImageEntry)
   })
@@ -447,6 +708,7 @@ app.whenReady().then(() => {
       if (!source) {
         throw new Error(`Image inconnue dans le dossier courant : ${written.id}`)
       }
+      markWrite(source)
 
       let result: MetadataWriteResult = {
         id: written.id,
@@ -467,6 +729,7 @@ app.whenReady().then(() => {
           const renamed = await renameToMatchMetadata(source, written.metadata)
           if (renamed && folder) {
             const newId = stableId(relative(folder, renamed))
+            markWrite(renamed)
             replaceSource(written.id, newId, renamed)
             moveFavorite(folder, written.id, newId)
             getLibraryIndex().move(folder, source, renamed, newId)
@@ -526,6 +789,7 @@ app.whenReady().then(() => {
       rememberFavorite(folder, written.id, written.favorite)
       const source = getSourcePath(written.id)
       if (folder && source) {
+        markWrite(source)
         await refreshCatalogFingerprint(folder, written.id, source, written.favorite)
       }
     }
@@ -554,6 +818,11 @@ app.on('before-quit', (event) => {
     return
   }
   event.preventDefault()
+  stopWatching()
+  if (indexFlushTimer) {
+    clearTimeout(indexFlushTimer)
+    indexFlushTimer = null
+  }
   closeMetadataReader()
     .catch((error) => {
       console.error('Arrêt du lecteur de métadonnées impossible :', error)

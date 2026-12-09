@@ -17,6 +17,7 @@ const MOVEMENT = 'XMP:IntellectualGenre'
 const DATE = 'XMP:Date'
 const SUBJECT = 'XMP:Subject'
 const KEYWORDS = 'IPTC:Keywords'
+const DESCRIPTION = 'XMP:Description'
 // Booléen standard XMP, distinct de `Label` : les étiquettes couleur du
 // système (Finder, Explorateur) ne sont donc ni lues ni modifiées.
 const MARKED = 'XMP:Marked'
@@ -142,7 +143,8 @@ export function toImageMetadata(input: TagBag | GroupedTags): ImageMetadata {
     movements: listFromText(tags[MOVEMENT]),
     year: yearText(tags[DATE]),
     tags: mergeTags(tags[SUBJECT], tags[KEYWORDS]),
-    favorite: flag(tags[MARKED])
+    favorite: flag(tags[MARKED]),
+    comment: text(tags[DESCRIPTION])
   }
 }
 
@@ -219,6 +221,11 @@ async function writeChanges(
     // même liste.
     tags['XMP-dc:Subject'] = tagsValue.length > 0 ? tagsValue : null
     tags['IPTC:Keywords'] = tagsValue.length > 0 ? tagsValue : null
+  }
+  if (changes.comment !== undefined) {
+    // Une seule description, sans version par langue : le champ vidé disparaît
+    // au lieu de laisser une chaîne vide dans le fichier.
+    tags['XMP-dc:Description'] = changes.comment.trim() || null
   }
 
   if (Object.keys(tags).length === 0) {

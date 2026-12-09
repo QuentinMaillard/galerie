@@ -14,7 +14,8 @@ function deps(overrides: Partial<Parameters<typeof writeMetadataFor>[2]> = {}) {
       movements: [],
       year: '',
       tags: [],
-      favorite: false
+      favorite: false,
+      comment: ''
     })),
     ...overrides
   }
@@ -122,7 +123,8 @@ describe('writeMetadataFor', () => {
       movements: [],
       year: '',
       tags: [],
-      favorite: false
+      favorite: false,
+      comment: ''
     })
     expect(written.changes).toEqual({
       title: 'La Tempête',
@@ -137,6 +139,17 @@ describe('writeMetadataFor', () => {
       movements: ['Romantisme'],
       year: '1888',
       tags: ['mer']
+    })
+  })
+
+  it('transmet le commentaire comme un champ texte', async () => {
+    const spies = deps()
+
+    const written = await writeMetadataFor(knownId, { comment: 'Vue à Orsay' }, spies)
+
+    expect(written.changes).toEqual({ comment: 'Vue à Orsay' })
+    expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
+      comment: 'Vue à Orsay'
     })
   })
 

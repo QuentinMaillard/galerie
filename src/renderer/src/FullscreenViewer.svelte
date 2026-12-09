@@ -2,15 +2,19 @@
   import type {
     ImageEntry,
     ImageMetadata,
+    MetadataChanges,
     MetadataWriteResult,
     Vocabulary
   } from '../../shared/types'
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
+  import { resolveCurrentIndex } from './viewer/currentIndex'
   import Heart from './Heart.svelte'
   import TextField from './editing/TextField.svelte'
+  import CommentField from './editing/CommentField.svelte'
   import TagEditor from './editing/TagEditor.svelte'
   import MultiSelect from './editing/MultiSelect.svelte'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
+  import { isSeen, withSeen } from './editing/seen'
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
@@ -20,6 +24,11 @@
   import type { NavigationEdge } from './viewer/edges'
   import { pageTurnGeometry, shouldAnimatePageTurn } from './viewer/pageTurn'
   import type { PageDirection } from './viewer/pageTurn'
+  import {
+    SLIDE_FADE_MS,
+    slideDurationMs,
+    wrapSlideIndex
+  } from './viewer/slideshow'
   import {
     clearSwipeAccumulation,
     interpretSwipe,
@@ -48,7 +57,8 @@
     onclose,
     onfavoritetoggle,
     onfavoriteread,
-    onidentitychange
+    onidentitychange,
+    oncurrentchange
   }: {
     images: ImageEntry[]
     index: number
@@ -66,6 +76,9 @@
     onfavoritetoggle: (id: string) => void
     onfavoriteread: (id: string, favorite: boolean) => void
     onidentitychange: (oldId: string, result: MetadataWriteResult) => void
+    // App suit l'œuvre réellement affichée : un index figé au montage
+    // divergerait dès la première navigation.
+    oncurrentchange: (index: number) => void
   } = $props()
 
   const IDLE_DELAY_MS = DUR_SLEEP_MS
@@ -74,6 +87,10 @@
   // refermée puis remontée à chaque ouverture.
   // svelte-ignore state_referenced_locally
   let current = $state(index)
+  // L'identité de l'œuvre affichée survit à une suppression en amont dans la
+  // série : l'index seul pointerait alors sur sa voisine.
+  // svelte-ignore state_referenced_locally
+  let currentId = $state<string | undefined>(images[index]?.id)
   let scale = $state(1)
   let offsetX = $state(0)
   let offsetY = $state(0)
@@ -106,6 +123,12 @@
   let metadataRequest = 0
   // Compteur de battement : chaque bascule relance l'animation d'opacité.
   let beat = $state(0)
+  // « Vu en vrai » n'est qu'une autre vue du tag réservé : aucune métadonnée
+  // dédiée, aucun booléen à entretenir en parallèle.
+  let seenBusy = $state(false)
+  let seenFailed = $state(false)
+  let seenDraft = $state(false)
+  let seenTarget = $state(false)
   // Valeurs déjà présentes dans la collection, pour l'autocomplétion.
   let vocabulary = $state<Vocabulary>({
     artists: [],
@@ -139,12 +162,26 @@
   let pageAnimations: Animation[] = []
   let dragStart = { x: 0, y: 0 }
   let dragOrigin = { x: 0, y: 0 }
+  // Le diaporama est un mode de la visionneuse, pas une autre visionneuse :
+  // la série reste celle figée à l'ouverture, et sortir rend la vue d'origine.
+  let slideshow = $state(false)
+  // Fondu enchaîné : l'ancienne couche reste peinte sous la nouvelle et
+  // s'efface lentement, sans glissement ni échelle.
+  let crossfade = $state(false)
+  let slideshowTimer: ReturnType<typeof setTimeout> | undefined
+  let crossfadeTimer: ReturnType<typeof setTimeout> | undefined
 
   const image = $derived(images[current])
   // Le favori suit l'œuvre affichée, pas l'œuvre d'entrée : on navigue à
   // l'intérieur de la visionneuse sans remonter l'index à App.
   const favorite = $derived(image !== undefined && favorites.has(image.id))
   const imageMetadata = $derived(metadata?.id === image?.id ? metadata.data : null)
+  const seenInReal = $derived(isSeen(imageMetadata?.tags ?? []))
+  $effect(() => {
+    if (!seenBusy) {
+      seenDraft = seenInReal
+    }
+  })
   const displayTitle = $derived(imageMetadata?.title || image?.name || '')
   // Le repère de période n'a de sens que si l'on vient de la timeline.
   const addedPeriod = $derived(
@@ -157,6 +194,24 @@
   // L'aperçu se tait dès que le regard est occupé ailleurs ; la flèche reste.
   const previewAllowed = $derived(scale === 1 && !panelOpen)
   const previewEdge = $derived(previewAllowed ? hoverEdge : null)
+
+  // Une suppression ou un déplacement externe peut changer la série sous la
+  // visionneuse. L'œuvre regardée garde sa place logique tant qu'elle existe ;
+  // sinon l'index est ramené dans les bornes au lieu de pointer dans le vide.
+  $effect(() => {
+    const ids = images.map((entry) => entry.id)
+    untrack(() => {
+      const resolution = resolveCurrentIndex(ids, currentId, current)
+      if (!resolution) {
+        return
+      }
+      if (resolution.index !== current || resolution.id !== currentId) {
+        current = resolution.index
+        currentId = resolution.id
+        oncurrentchange(resolution.index)
+      }
+    })
+  })
 
   // La sortie part du rectangle réellement affiché : zoom et panneau compris.
   // L'œuvre courante voyage avec le rectangle, car App ne connaît pas l'index
@@ -188,7 +243,84 @@
       animation.cancel()
     }
     pageAnimations = []
+    clearTimeout(crossfadeTimer)
+    crossfadeTimer = undefined
+    crossfade = false
     outgoing = null
+  }
+
+  function playCrossfade(): void {
+    if (prefersReducedMotion()) {
+      crossfade = false
+      outgoing = null
+      return
+    }
+    const token = pageToken
+    crossfade = true
+    crossfadeTimer = setTimeout(() => {
+      crossfadeTimer = undefined
+      if (token !== pageToken) {
+        return
+      }
+      crossfade = false
+      outgoing = null
+    }, SLIDE_FADE_MS)
+  }
+
+  function clearSlideshowTimer(): void {
+    clearTimeout(slideshowTimer)
+    slideshowTimer = undefined
+  }
+
+  // La durée court à partir du moment où l'œuvre est posée : un changement
+  // manuel relance une durée pleine.
+  function scheduleSlideshow(): void {
+    clearSlideshowTimer()
+    if (!slideshow || images.length <= 1) {
+      return
+    }
+    slideshowTimer = setTimeout(() => {
+      slideshowTimer = undefined
+      if (!slideshow) {
+        return
+      }
+      move(1, { fade: true, loop: true })
+      scheduleSlideshow()
+    }, slideDurationMs())
+  }
+
+  function startSlideshow(): void {
+    if (!image) {
+      return
+    }
+    // Le panneau se referme sans écrire : ses brouillons sont abandonnés,
+    // comme à toute fermeture.
+    panelOpen = false
+    editEpoch += 1
+    panelOpener = undefined
+    renameNotice = null
+    seenFailed = false
+    seenTarget = false
+    cancelPageTransition()
+    resetView()
+    slideshow = true
+    // Le focus quitte le panneau refermé : sans cela, Espace resterait capté
+    // par un champ devenu inerte.
+    viewerEl?.focus()
+    scheduleSlideshow()
+  }
+
+  // Quitter le diaporama ne quitte pas la visionneuse : Échap et Espace rendent
+  // l'interface et laissent l'œuvre affichée sous les yeux.
+  function stopSlideshow(): void {
+    if (!slideshow) {
+      return
+    }
+    clearSlideshowTimer()
+    cancelPageTransition()
+    slideshow = false
+    wake()
+    viewerEl?.focus()
   }
 
   async function playPageTransition(direction: PageDirection): Promise<void> {
@@ -243,11 +375,23 @@
     }
   })
 
-  function move(delta: number): void {
+  $effect(() => {
+    return () => {
+      clearSlideshowTimer()
+      clearTimeout(crossfadeTimer)
+    }
+  })
+
+  function move(
+    delta: number,
+    options: { fade?: boolean; loop?: boolean } = {}
+  ): void {
     if (transitioning || exiting) {
       return
     }
-    const next = moveIndex(current, delta, images.length)
+    const next = options.loop
+      ? wrapSlideIndex(current, delta, images.length)
+      : moveIndex(current, delta, images.length)
     if (next === current) {
       return
     }
@@ -266,11 +410,20 @@
     metadata = null
     metadataStatus = 'idle'
     renameNotice = null
+    // Un échec de « Vu en vrai » appartient à l'œuvre quittée : sa cible ne
+    // doit jamais être reportée sur la suivante.
+    seenFailed = false
+    seenTarget = false
     beat = 0
     current = next
+    currentId = images[next]?.id
+    oncurrentchange(next)
     resetView()
 
-    if (animate) {
+    if (options.fade && previous !== undefined) {
+      outgoing = previous
+      playCrossfade()
+    } else if (animate) {
       outgoing = previous
       void playPageTransition(delta > 0 ? 'next' : 'previous')
     }
@@ -321,6 +474,10 @@
   }
 
   function onWheel(event: WheelEvent): void {
+    // Pendant le diaporama, la molette ne zoome pas et ne réveille rien.
+    if (slideshow) {
+      return
+    }
     wake()
     // Pendant l'entrée ou la sortie, la visionneuse ne répond pas au geste.
     if (transitioning || exiting) {
@@ -398,6 +555,8 @@
     // cet epoch, donc les composants sont remontés à la prochaine ouverture.
     editEpoch += 1
     renameNotice = null
+    seenFailed = false
+    seenTarget = false
     wake()
     // Le focus revient à celui qui a ouvert le panneau ; au clavier, c'est la
     // visionneuse qui le portait déjà. Il faut attendre que la classe `.idle`
@@ -416,7 +575,7 @@
   }
 
   function toggleFavorite(): void {
-    if (!image) {
+    if (!image || slideshow) {
       return
     }
     noteToggle(image.id)
@@ -439,28 +598,29 @@
   }
 
   // L'écriture ne met à jour l'état local qu'après succès : en cas d'échec, le
-  // champ garde sa saisie et affiche son bouton de réessai.
+  // champ garde sa saisie et affiche son bouton de réessai. Tous les champs
+  // passent par ici, pour qu'aucun n'oublie renommage ni vocabulaire.
+  async function applyWrite(id: string, changes: MetadataChanges): Promise<void> {
+    const result = await window.api.writeMetadata(id, changes)
+    if (image?.id === id && imageMetadata) {
+      metadata = { id: result.id, data: result.metadata }
+    }
+    renameNotice = result.renameError ?? null
+    if (result.id !== id) {
+      onidentitychange(id, result)
+    }
+    void loadVocabulary(true)
+  }
+
   async function commitField(
-    field: 'title' | 'artist' | 'year',
+    field: 'title' | 'artist' | 'year' | 'comment',
     value: string
   ): Promise<void> {
     const id = image?.id
     if (!id || !imageMetadata) {
       return
     }
-    const result = await window.api.writeMetadata(id, { [field]: value })
-    if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: result.metadata }
-    }
-    if (result.renameError) {
-      renameNotice = result.renameError
-    } else {
-      renameNotice = null
-    }
-    if (result.id !== id) {
-      onidentitychange(id, result)
-    }
-    void loadVocabulary(true)
+    await applyWrite(id, { [field]: value })
   }
 
   async function commitTags(tags: string[]): Promise<void> {
@@ -470,20 +630,25 @@
     }
     // L'état Svelte est un proxy : il faut une copie simple pour le clone
     // structuré d'Electron.
-    const next = [...tags]
-    const result = await window.api.writeMetadata(id, { tags: next })
-    if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: result.metadata }
+    await applyWrite(id, { tags: [...tags] })
+  }
+
+  async function commitSeen(checked: boolean): Promise<void> {
+    if (!imageMetadata || seenBusy) {
+      return
     }
-    if (result.renameError) {
-      renameNotice = result.renameError
-    } else {
-      renameNotice = null
+    seenDraft = checked
+    seenTarget = checked
+    seenBusy = true
+    seenFailed = false
+    try {
+      await commitTags(withSeen(imageMetadata.tags, checked))
+    } catch (error) {
+      console.error('Vu en vrai non enregistré', error)
+      seenFailed = true
+    } finally {
+      seenBusy = false
     }
-    if (result.id !== id) {
-      onidentitychange(id, result)
-    }
-    void loadVocabulary(true)
   }
 
   async function commitList(
@@ -495,20 +660,7 @@
       return
     }
     // Même précaution que pour les tags : l'état Svelte est un proxy.
-    const next = [...values]
-    const result = await window.api.writeMetadata(id, { [field]: next })
-    if (image?.id === id && imageMetadata) {
-      metadata = { id: result.id, data: result.metadata }
-    }
-    if (result.renameError) {
-      renameNotice = result.renameError
-    } else {
-      renameNotice = null
-    }
-    if (result.id !== id) {
-      onidentitychange(id, result)
-    }
-    void loadVocabulary(true)
+    await applyWrite(id, { [field]: [...values] })
   }
 
   const typeOptions = $derived(mergeOptions(TYPE_OPTIONS, vocabulary.types))
@@ -522,6 +674,9 @@
   // L'ouvreur est transmis explicitement : le bouton le fournit, le clavier
   // retombe sur la visionneuse.
   async function toggleInfo(opener?: HTMLElement): Promise<void> {
+    if (slideshow) {
+      return
+    }
     if (panelOpen) {
       void closePanel()
       return
@@ -539,6 +694,9 @@
   }
 
   function onPointerDown(event: PointerEvent): void {
+    if (slideshow) {
+      return
+    }
     wake()
     if (event.button !== 0 || !event.isPrimary) {
       return
@@ -570,6 +728,11 @@
   // second déclencheur ; la croix et le bouton d'informations, qui vivent dans
   // la même marge, ne doivent pas faire surgir l'aperçu.
   function updateEdgeHover(event: PointerEvent): void {
+    // Le pointeur ne rallume ni curseur, ni commandes, ni aperçu.
+    if (slideshow) {
+      hoverEdge = null
+      return
+    }
     if (!previewAllowed || !viewerEl) {
       hoverEdge = null
       wake()
@@ -675,7 +838,13 @@
     // Précharge les voisines : la flèche doit être instantanée. Les requêtes
     // sont relâchées quand on change d'image, sinon une navigation rapide
     // empile des décodages inutiles.
-    const preloads = [images[current - 1], images[current + 1]]
+    const neighbours = slideshow
+      ? [
+          images[wrapSlideIndex(current, -1, images.length)],
+          images[wrapSlideIndex(current, 1, images.length)]
+        ]
+      : [images[current - 1], images[current + 1]]
+    const preloads = neighbours
       .filter((neighbour) => neighbour !== undefined)
       .map((neighbour) => {
         const preload = new Image()
@@ -718,6 +887,27 @@
     return () => clearTimeout(timer)
   })
 
+  // Une modification externe arrive par le catalogue : le panneau ouvert suit
+  // sans relire exiftool. Les champs non modifiés se resynchronisent ; un
+  // brouillon local garde sa saisie.
+  $effect(() => {
+    const id = image?.id
+    if (
+      !id ||
+      !panelOpen ||
+      metadataStatus !== 'loaded' ||
+      !metadata ||
+      metadata.id !== id
+    ) {
+      return
+    }
+    const fresh = catalog.get(id)
+    if (!fresh || fresh === metadata.data) {
+      return
+    }
+    metadata = { id, data: fresh }
+  })
+
   $effect(() => {
     if (panelOpen) {
       void loadVocabulary()
@@ -741,7 +931,11 @@
         return
       }
 
-      wake()
+      // Pendant le diaporama, l'interface reste éteinte : aucune touche ne
+      // rallume les commandes.
+      if (!slideshow) {
+        wake()
+      }
       // Pendant l'entrée ou la sortie, la visionneuse ne répond pas : le ghost
       // vole et l'interface doit rester stable.
       if (transitioning || exiting) {
@@ -758,6 +952,21 @@
       if (event.repeat) {
         return
       }
+
+      if (slideshow) {
+        // Seuls Espace, les flèches et Échap répondent ; I, F et le reste
+        // sont ignorés sans bruit.
+        if (intent === 'toggle-slideshow') {
+          stopSlideshow()
+        } else if (intent === 'close') {
+          stopSlideshow()
+        } else if (intent === 'previous' || intent === 'next') {
+          move(intent === 'previous' ? -1 : 1, { fade: true, loop: true })
+          scheduleSlideshow()
+        }
+        return
+      }
+
       if (intent === 'close-panel') {
         void closePanel()
       } else if (intent === 'close') {
@@ -766,6 +975,8 @@
         void toggleInfo()
       } else if (intent === 'toggle-favorite') {
         toggleFavorite()
+      } else if (intent === 'toggle-slideshow') {
+        startSlideshow()
       } else {
         move(intent === 'previous' ? -1 : 1)
       }
@@ -790,6 +1001,7 @@
   class="viewer"
   class:idle
   class:panel-open={panelOpen}
+  class:slideshow
   class:transitioning
   class:exiting
   role="dialog"
@@ -815,7 +1027,11 @@
       onpointermove={onPointerMove}
       onpointerup={stopDragging}
       onpointercancel={stopDragging}
-      ondblclick={toggleFavorite}
+      ondblclick={() => {
+        if (!slideshow) {
+          toggleFavorite()
+        }
+      }}
     >
       <div
         bind:this={incomingEl}
@@ -841,6 +1057,7 @@
         <div
           bind:this={outgoingEl}
           class="page outgoing"
+          class:crossfade
           aria-hidden="true"
         >
           <img
@@ -934,6 +1151,33 @@
             suggestions={vocabulary.tags}
             listId="tag-options"
             onchange={commitTags}
+          />
+
+          <div class="field">
+            <label class="seen">
+              <input
+                type="checkbox"
+                checked={seenDraft}
+                disabled={metadataStatus !== 'loaded' || seenBusy}
+                onchange={(event) => void commitSeen(event.currentTarget.checked)}
+              />
+              Vu en vrai
+            </label>
+            {#if seenFailed}
+              <button
+                type="button"
+                class="retry"
+                onclick={() => void commitSeen(seenTarget)}
+              >
+                non enregistré
+              </button>
+            {/if}
+          </div>
+
+          <CommentField
+            value={imageMetadata?.comment ?? ''}
+            disabled={metadataStatus !== 'loaded'}
+            oncommit={(value) => commitField('comment', value)}
           />
         {/key}
 
@@ -1234,6 +1478,45 @@
     font-size: 12px;
   }
 
+  .seen {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .seen input {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+
+  .seen:has(input:focus-visible) {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .retry {
+    align-self: flex-start;
+    padding: 0;
+    color: var(--muted);
+    font-size: 11px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .retry:hover {
+    color: var(--ink);
+  }
+
+  .retry:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
   .favorite-toggle {
     display: inline-flex;
     width: 28px;
@@ -1485,5 +1768,41 @@
     border-radius: 4px;
     outline: 1px solid rgb(58 54 48 / 12%);
     outline-offset: -1px;
+  }
+
+  /* Le diaporama ne montre que l'œuvre : aucune commande, aucun repère, et
+     surtout aucun curseur qui trahirait l'interface. */
+  .viewer.slideshow {
+    background: #2b2926;
+    cursor: none;
+  }
+
+  .viewer.slideshow .controls,
+  .viewer.slideshow .panel,
+  .viewer.slideshow .added-period,
+  .viewer.slideshow .favorite-flash {
+    display: none;
+  }
+
+  /* Seule exception à la grammaire des animations : le fondu enchaîné lent
+     du diaporama. L'ancienne œuvre reste sous la nouvelle et s'efface. */
+  .page.outgoing.crossfade {
+    animation: slideshow-fade var(--dur-slide) var(--ease-settle) both;
+  }
+
+  @keyframes slideshow-fade {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page.outgoing.crossfade {
+      animation: none;
+      opacity: 0;
+    }
   }
 </style>

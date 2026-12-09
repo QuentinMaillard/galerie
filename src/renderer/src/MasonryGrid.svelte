@@ -6,15 +6,19 @@
     images,
     metadata,
     favorites,
+    selected,
     onopen,
     onfavoritetoggle,
+    onselecttoggle,
     emptyLabel = 'Aucune image trouvée dans ce dossier.'
   }: {
     images: ImageEntry[]
     metadata: ReadonlyMap<string, ImageMetadata>
     favorites: ReadonlySet<string>
+    selected: ReadonlySet<string>
     onopen: (index: number, trigger: HTMLElement) => void
     onfavoritetoggle: (id: string) => void
+    onselecttoggle: (id: string) => void
     emptyLabel?: string
   } = $props()
 </script>
@@ -25,8 +29,10 @@
       {image}
       metadata={metadata.get(image.id)}
       favorite={favorites.has(image.id)}
+      selected={selected.has(image.id)}
       onopen={(trigger) => onopen(index, trigger)}
       {onfavoritetoggle}
+      {onselecttoggle}
     />
   {/each}
 </div>

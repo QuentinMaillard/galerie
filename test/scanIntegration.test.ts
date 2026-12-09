@@ -67,7 +67,8 @@ describe('readImageMetadata', () => {
       movements: ['Portrait', 'Baroque'],
       year: '1888',
       tags: ['mer', 'nuit', 'orage'],
-      favorite: true
+      favorite: true,
+      comment: ''
     })
   })
 

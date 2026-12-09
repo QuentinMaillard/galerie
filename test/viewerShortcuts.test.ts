@@ -25,8 +25,13 @@ describe('viewerIntent', () => {
     expect(viewerIntent('F', true)).toBe('toggle-favorite')
   })
 
+  it('réserve Espace au diaporama', () => {
+    expect(viewerIntent(' ', false)).toBe('toggle-slideshow')
+    expect(viewerIntent('Spacebar', false)).toBe('toggle-slideshow')
+  })
+
   it('ignore les autres touches', () => {
     expect(viewerIntent('ArrowUp', false)).toBeNull()
-    expect(viewerIntent(' ', false)).toBeNull()
+    expect(viewerIntent('Enter', false)).toBeNull()
   })
 })

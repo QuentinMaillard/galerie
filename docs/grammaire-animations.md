@@ -178,6 +178,15 @@ On ne supprime pas des gestes au hasard : on supprime le mouvement, pas l'état.
 - Le panneau s'ouvre et se ferme instantanément ; le reclamp du zoom s'exécute
   quand même, sans attendre un `transitionend` qui ne viendra pas.
 
+## L'exception du diaporama
+
+Le diaporama (F9) est hors de cette grammaire pour un seul geste : le passage
+d'une œuvre à l'autre est un fondu enchaîné de 1,5 s, qu'il soit automatique ou
+demandé par une flèche. Ce n'est pas un geste d'interface, c'est le temps de la
+contemplation ; il est l'unique exception assumée aux quatre durées ci-dessus.
+Les autres gestes de la visionneuse sont suspendus pendant le diaporama, et
+`Échap` en sort avec le geste de sortie de 280 ms.
+
 ## Critère de constat
 
 Le tour manuel qui dit « c'est cohérent et fluide » sans juger au goût :

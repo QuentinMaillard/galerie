@@ -74,6 +74,23 @@ describe('writeMetadata', () => {
     expect(await readdir(root)).not.toContain('oeuvre.jpg_original')
   })
 
+  it('écrit puis efface le commentaire dans la description XMP', async () => {
+    await writeMetadata(file, { comment: 'Vue à Orsay, plus grande que prévu' })
+
+    await expect(readImageMetadata(file)).resolves.toMatchObject({
+      comment: 'Vue à Orsay, plus grande que prévu'
+    })
+
+    await writeMetadata(file, { comment: '' })
+
+    await expect(readImageMetadata(file)).resolves.toMatchObject({ comment: '' })
+    const raw = (await exiftool.read(file, {
+      groupNames: true,
+      readArgs: []
+    })) as Record<string, unknown>
+    expect(raw['XMP:Description']).toBeUndefined()
+  })
+
   it('vide un champ sans perdre les autres', async () => {
     await writeMetadata(file, { title: '', types: [], movements: [], year: '', tags: [] })
 

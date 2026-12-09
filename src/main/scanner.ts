@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, extname, relative } from 'node:path'
 import sharp from 'sharp'
-import { discoverImageFiles, stableId } from './files'
+import { discoverImageFilesDetailed, stableId } from './files'
 import { addedAtFromTimes } from './dates'
 import type { ImageEntry } from '../shared/types'
 
@@ -31,7 +31,7 @@ async function readDimensions(file: string): Promise<{ width: number; height: nu
   return { width: 0, height: 0 }
 }
 
-async function scanFile(root: string, file: string): Promise<ScannedImage | null> {
+export async function scanFile(root: string, file: string): Promise<ScannedImage | null> {
   // Fichier disparu entre le parcours et la lecture : on l'ignore, mais on le
   // dit plutôt que de faire comme s'il n'avait jamais existé.
   let stats
@@ -60,8 +60,15 @@ async function scanFile(root: string, file: string): Promise<ScannedImage | null
   }
 }
 
-export async function scanImages(root: string): Promise<ScannedImage[]> {
-  const files = await discoverImageFiles(root)
+export interface ImageScan {
+  images: ScannedImage[]
+  // Faux quand un sous-dossier n'a pas pu être parcouru : l'index doit alors
+  // conserver les œuvres absentes de ce scan partiel.
+  complete: boolean
+}
+
+export async function scanImagesDetailed(root: string): Promise<ImageScan> {
+  const { files, complete } = await discoverImageFilesDetailed(root)
   const entries: ScannedImage[] = []
 
   for (let start = 0; start < files.length; start += SCAN_CONCURRENCY) {
@@ -74,7 +81,11 @@ export async function scanImages(root: string): Promise<ScannedImage[]> {
     }
   }
 
-  return entries
+  return { images: entries, complete }
+}
+
+export async function scanImages(root: string): Promise<ScannedImage[]> {
+  return (await scanImagesDetailed(root)).images
 }
 
 // Le chemin reste dans le processus principal : le renderer n'en a plus besoin
