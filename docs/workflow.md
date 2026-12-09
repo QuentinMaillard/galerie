@@ -95,6 +95,12 @@ suggestions : la valeur tient-elle, le périmètre est-il clos, le critère se
 constate-t-il à la main ? Cette relecture est un passage obligé, pas une
 formalité.
 
+Elle comporte toujours un nettoyage et une reformulation du ticket : la note
+d'origine devient une story au format `docs/templates/ticket.md`, les ambiguïtés
+sont tranchées, les répétitions et les questions sans réponse disparaissent.
+Cette passe est systématique à l'attaque de chaque ticket, même s'il semble déjà
+prêt ; aucun code ne commence avant.
+
 Si la story ne respecte pas `docs/templates/ticket.md`, il propose de la
 réécrire et pose ses questions dans le même mouvement : l'implémenteur n'a pas
 à deviner la structure attendue.
@@ -105,6 +111,10 @@ clos : ni l'implémenteur ni le reviewer n'auront à inventer une décision prod
 en cours de route. C'est le product-owner qui ouvre cette porte.
 
 ### En cours — *qu'est-ce qui se construit ?*
+
+Ouvrir cette porte suppose que la passe de reformulation du product-owner a eu
+lieu : le ticket est propre, la story est au format, les ambiguïtés sont
+tranchées. Sans elle, on redescend en `Prête`.
 
 Avant la première ligne de code, on contrôle les dépendances. Si le ticket
 dépend de tickets déjà livrés, le product-owner vérifie que la story est
@@ -210,6 +220,7 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 ## Ce que le workflow interdit
 
 - Ouvrir `Prête` sans la relecture du product-owner.
+- Attaquer un ticket sans que le product-owner l'ait nettoyé et reformulé.
 - Démarrer un ticket sans contrôler que ses dépendances amont n'ont pas changé.
 - Lancer le reviewer à la fin de l'implémentation, sans validation humaine.
 - Passer en `Code review` un ticket dont le critère observable n'a pas été

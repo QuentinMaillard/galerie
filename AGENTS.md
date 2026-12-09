@@ -46,6 +46,11 @@ statuses, in order, are exactly:
 `type` dit la nature du ticket, sans changer le parcours : `feature`,
 `management`, `bug`, `refacto`, `other`. Les valeurs admises sont closes.
 
+- **Aucun ticket ne s'attaque sans une passe de reformulation du product-owner.**
+  À l'ouverture, il relit, nettoie et reformule systématiquement le ticket — sans
+  exception, même s'il paraît déjà prêt : valeur, story, particularités, critère
+  observable, dépendances. L'implémenteur ne passe `En cours` qu'une fois cette
+  passe faite ; le code ne commence jamais avant.
 - **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
   jour le kanban** (le `status` du fichier de ticket), dans la même foulée que
   le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
