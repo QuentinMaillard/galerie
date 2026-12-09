@@ -32,7 +32,11 @@ function fakeIndex(missing: IndexedFile[]) {
     rememberMetadataBatch: vi.fn(
       (
         _folder: string,
-        records: ReadonlyArray<{ file: IndexedFile; metadata: ImageMetadata }>
+        records: ReadonlyArray<{
+          file: IndexedFile
+          metadata: ImageMetadata
+          backfilled: boolean
+        }>
       ) => {
         for (const record of records) {
           stored.set(record.file.id, record.metadata)
@@ -160,15 +164,18 @@ describe('warmCatalog', () => {
     }
   })
 
-  it('complète chaque œuvre lue depuis son nom avant de l’indexer', async () => {
+  it('complète chaque œuvre depuis son nom sans double lecture', async () => {
     const read = vi.fn(async () => metadata(''))
-    const current = metadata('')
     const completed = metadata('Van Gogh')
     const refreshed = { ...file('a'), size: 1200 }
     const index = fakeIndex([file('a')])
     const vocabulary = fakeVocabulary()
     const batches: Array<Array<{ id: string; metadata: ImageMetadata }>> = []
-    const backfill = vi.fn(async () => ({ metadata: completed, file: refreshed }))
+    const backfill = vi.fn(async () => ({
+      metadata: completed,
+      file: refreshed,
+      backfilled: true
+    }))
 
     await warmCatalog('/art', [file('a')], {
       read,
@@ -178,33 +185,81 @@ describe('warmCatalog', () => {
       onProgress: (batch) => batches.push(batch)
     })
 
-    expect(backfill).toHaveBeenCalledWith(file('a'), current)
+    // Le backfill atomique a lu lui-même : le warmup ne relit pas avant.
+    expect(backfill).toHaveBeenCalledWith(file('a'))
+    expect(read).not.toHaveBeenCalled()
     expect(index.refreshFile).toHaveBeenCalledWith('/art', refreshed, false)
     expect(index.rememberMetadataBatch).toHaveBeenCalledWith('/art', [
-      { file: refreshed, metadata: completed }
+      { file: refreshed, metadata: completed, backfilled: true }
     ])
     expect(batches.flat().map((entry) => entry.metadata)).toEqual([completed])
   })
 
-  it('indexe l’état lu quand le remplissage échoue', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const read = vi.fn(async () => metadata('Zorn'))
+  it('marque la lecture comme complète quand aucun backfill n’est fourni', async () => {
     const index = fakeIndex([file('a')])
     const vocabulary = fakeVocabulary()
-    const backfill = vi.fn(async () => {
-      throw new Error('lecture seule')
+    const read = vi.fn(async () => metadata('Zorn'))
+
+    await warmCatalog('/art', [file('a')], { read, index, vocabulary })
+
+    expect(read).toHaveBeenCalledWith('/art/a.jpg')
+    expect(index.rememberMetadataBatch).toHaveBeenCalledWith('/art', [
+      { file: file('a'), metadata: metadata('Zorn'), backfilled: true }
+    ])
+  })
+
+  it('retente un remplissage échoué au préchauffage suivant', async () => {
+    const stored = new Map<string, { metadata: ImageMetadata; backfilled: boolean }>()
+    const index = {
+      missingMetadata: vi.fn((_folder: string, entries: readonly IndexedFile[]) =>
+        entries.filter((entry) => !stored.get(entry.path)?.backfilled)
+      ),
+      rememberMetadataBatch: vi.fn(
+        (
+          _folder: string,
+          records: ReadonlyArray<{
+            file: IndexedFile
+            metadata: ImageMetadata
+            backfilled: boolean
+          }>
+        ) => {
+          for (const record of records) {
+            stored.set(record.file.path, {
+              metadata: record.metadata,
+              backfilled: record.backfilled
+            })
+          }
+          return new Set(records.map((record) => record.file.path))
+        }
+      ),
+      flush: vi.fn(),
+      metadataMap: vi.fn(() => new Map<string, ImageMetadata>()),
+      refreshFile: vi.fn()
+    }
+    const vocabulary = fakeVocabulary()
+    const read = vi.fn(async () => metadata(''))
+    let fail = true
+    const backfill = vi.fn(async (current: IndexedFile) => {
+      if (fail) {
+        // Le backfill de production relit l'état intact et rend le drapeau
+        // faux : c'est ce que le warmup doit enregistrer.
+        return { metadata: metadata(''), file: current, backfilled: false }
+      }
+      return { metadata: metadata(''), file: current, backfilled: true }
     })
 
-    try {
-      await warmCatalog('/art', [file('a')], { read, backfill, index, vocabulary })
+    await warmCatalog('/art', [file('a')], { read, backfill, index, vocabulary })
+    expect(backfill).toHaveBeenCalledTimes(1)
+    expect(read).not.toHaveBeenCalled()
+    expect(stored.get('/art/a.jpg')?.backfilled).toBe(false)
 
-      expect(warn).toHaveBeenCalled()
-      expect(index.refreshFile).not.toHaveBeenCalled()
-      expect(index.rememberMetadataBatch).toHaveBeenCalledWith('/art', [
-        { file: file('a'), metadata: metadata('Zorn') }
-      ])
-    } finally {
-      warn.mockRestore()
-    }
+    fail = false
+    await warmCatalog('/art', [file('a')], { read, backfill, index, vocabulary })
+    expect(backfill).toHaveBeenCalledTimes(2)
+    expect(stored.get('/art/a.jpg')?.backfilled).toBe(true)
+
+    // Une fois le succès enregistré, le fichier n'est plus relu.
+    await warmCatalog('/art', [file('a')], { read, backfill, index, vocabulary })
+    expect(backfill).toHaveBeenCalledTimes(2)
   })
 })

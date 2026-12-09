@@ -21,9 +21,10 @@ interface StoredEntry {
   // Absente tant que le warmup n'a pas lu l'œuvre, ou périmée après une
   // modification du fichier.
   metadata?: ImageMetadata
-  // Vrai une fois que le warmup a tenté de compléter les champs manquants
-  // depuis le nom de fichier. Sans cette trace, un fichier dont le nom ne suit
-  // aucune convention serait relu à chaque lancement.
+  // Vrai une fois que le remplissage depuis le nom de fichier a réussi (ou
+  // n'a rien eu à écrire). Un échec le laisse faux pour être retenté au
+  // prochain warmup, et sans cette trace un nom hors convention serait relu à
+  // chaque lancement.
   backfilled?: boolean
 }
 
@@ -243,8 +244,8 @@ export class LibraryIndex {
   }
 
   // Le warmup relit ce qui n'a pas encore de métadonnées, et ce dont le
-  // remplissage depuis le nom de fichier n'a jamais été tenté (index écrit
-  // avant l'introduction de cette étape, par exemple).
+  // remplissage depuis le nom de fichier n'a pas encore réussi (index écrit
+  // avant l'introduction de cette étape, échec précédent, par exemple).
   missingMetadata(folder: string, files: readonly IndexedFile[]): IndexedFile[] {
     const known = new Map(
       (this.data.folders[folder] ?? []).map((entry) => [entry.path, entry])
@@ -269,13 +270,26 @@ export class LibraryIndex {
   // des chemins une fois par lot évite un parcours quadratique de la collection.
   rememberMetadataBatch(
     folder: string,
-    records: ReadonlyArray<{ file: IndexedFile; metadata: ImageMetadata }>
+    records: ReadonlyArray<{
+      file: IndexedFile
+      metadata: ImageMetadata
+      backfilled: boolean
+    }>
   ): Set<string> {
     const entries = this.data.folders[folder] ?? (this.data.folders[folder] = [])
     const byPath = new Map(entries.map((entry) => [entry.path, entry]))
     const accepted = new Set<string>()
     for (const record of records) {
-      if (this.storeMetadata(entries, byPath, record.file, record.metadata, true, true)) {
+      if (
+        this.storeMetadata(
+          entries,
+          byPath,
+          record.file,
+          record.metadata,
+          true,
+          record.backfilled
+        )
+      ) {
         accepted.add(record.file.path)
       }
     }

@@ -12,10 +12,10 @@ import {
   closeMetadataReader,
   readImageMetadata,
   writeFavorite,
-  writeMetadata
+  writeMetadata,
+  writeMissingFromFilename
 } from './metadata'
 import { backfillMetadataFor } from './metadataBackfillRequest'
-import { backfillFilenameMetadata } from './filenameBackfill'
 import { writeMetadataFor } from './metadataWriteRequest'
 import { setFavoriteFor } from './favoriteRequest'
 import { FavoriteCache } from './favoriteCache'
@@ -156,21 +156,30 @@ async function rememberCatalogEntry(
   folder: string,
   id: string,
   path: string,
-  metadata: ImageMetadata
+  metadata: ImageMetadata,
+  backfilled = false
 ): Promise<void> {
   try {
     const stats = await stat(path)
-    getLibraryIndex().rememberMetadata(
-      folder,
-      {
-        id,
-        path,
-        size: stats.size,
-        mtimeMs: stats.mtimeMs,
-        birthtimeMs: stats.birthtimeMs
-      },
-      metadata
-    )
+    const file: IndexedFile = {
+      id,
+      path,
+      size: stats.size,
+      mtimeMs: stats.mtimeMs,
+      birthtimeMs: stats.birthtimeMs
+    }
+    if (backfilled) {
+      // Le remplissage vient d'être fait (ou constaté) : on le marque pour que
+      // le préchauffage ne relise pas ce fichier à chaque lancement. L'empreinte
+      // est d'abord alignée sur le stat, sinon la garde anti-périmé du lot
+      // rejetterait notre propre écriture.
+      getLibraryIndex().refreshFile(folder, file, metadata.favorite)
+      getLibraryIndex().rememberMetadataBatch(folder, [
+        { file, metadata, backfilled: true }
+      ])
+    } else {
+      getLibraryIndex().rememberMetadata(folder, file, metadata)
+    }
     getLibraryIndex().flush()
   } catch (error) {
     console.warn(`Catalogue non mis à jour : ${id}`, error)
@@ -209,7 +218,8 @@ async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
     isValidId: isValidImageId,
     sourcePath: getSourcePath,
     read: readImageMetadata,
-    write: writeMetadata
+    write: writeMetadata,
+    backfill: writeMissingFromFilename
   })
   if (writeError) {
     console.warn(`Remplissage depuis le nom de fichier échoué : ${imageId}`, writeError)
@@ -222,7 +232,7 @@ async function backfillAndRemember(id: unknown): Promise<ImageMetadata> {
   if (folder) {
     const source = getSourcePath(imageId)
     if (source) {
-      await rememberCatalogEntry(folder, imageId, source, metadata)
+      await rememberCatalogEntry(folder, imageId, source, metadata, !writeError)
     }
     broadcastCatalog(folder, [{ id: imageId, metadata }])
   }
@@ -248,28 +258,45 @@ function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]
     entries,
     {
       read: readImageMetadata,
-      backfill: async (file, current) => {
+      backfill: async (file) => {
         try {
-          const metadata = await backfillFilenameMetadata(file.path, current, writeMetadata)
+          // Lecture, calcul et écriture atomiques : une édition utilisateur
+          // concurrente ne peut pas être écrasée par un état lu plus tôt.
+          const { metadata, wrote } = await writeMissingFromFilename(file.path)
           // Une écriture change la taille du fichier : l'index doit garder
           // l'empreinte réelle, sinon le prochain scan jetterait le cache.
-          if (metadata === current) {
-            return { metadata, file }
+          if (!wrote) {
+            return { metadata, file, backfilled: true }
           }
-          const stats = await stat(file.path)
-          return {
-            metadata,
-            file: {
-              ...file,
-              size: stats.size,
-              mtimeMs: stats.mtimeMs,
-              birthtimeMs: stats.birthtimeMs
+          try {
+            const stats = await stat(file.path)
+            return {
+              metadata,
+              file: {
+                ...file,
+                size: stats.size,
+                mtimeMs: stats.mtimeMs,
+                birthtimeMs: stats.birthtimeMs
+              },
+              backfilled: true
             }
+          } catch (error) {
+            // L'écriture a réussi : perdre l'empreinte ne doit pas faire perdre
+            // les métadonnées écrites. Le prochain scan corrigera la taille.
+            console.warn(`Empreinte non relue après remplissage : ${file.path}`, error)
+            return { metadata, file, backfilled: true }
           }
         } catch (error) {
-          // Le fichier reste catalogueable avec ce qu'il porte déjà.
+          // L'opération atomique a échoué : on relit une seule fois l'état
+          // intact pour indexer le fichier, sans le marquer comme rempli.
           console.warn(`Remplissage depuis le nom de fichier échoué : ${file.path}`, error)
-          return { metadata: current, file }
+          try {
+            const metadata = await readImageMetadata(file.path)
+            return { metadata, file, backfilled: false }
+          } catch {
+            // Même la lecture de repli échoue : le warmup ne peut rien indexer.
+            throw error
+          }
         }
       },
       index: getLibraryIndex(),
@@ -392,16 +419,17 @@ app.whenReady().then(() => {
     return Object.fromEntries(getLibraryIndex().metadataMap(folder))
   })
 
-  // Les métadonnées ne sont lues qu'à l'ouverture du panneau : le premier
-  // rendu ne paie pas exiftool pour toute la collection. La lecture complète
-  // les champs absents depuis le nom de fichier, une seule fois.
+  // La lecture complète à l'ouverture du panneau reste utile pour refléter une
+  // modification faite hors de l'app. Les champs absents ont déjà été dérivés
+  // au préchauffage ; l'opération atomique évite d'écraser une édition
+  // concurrente si ce n'est pas encore le cas.
   ipcMain.handle(IPC.readMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
     return backfillAndRemember(id)
   })
 
   // À l'ouverture d'une œuvre, le nom de fichier peut compléter les champs
-  // absents sans attendre l'ouverture du panneau. Le fichier déjà renseigné
-  // n'est jamais réécrit.
+  // absents sans attendre l'ouverture du panneau. Lecture et écriture vivent
+  // dans la même file : le titre déjà saisi n'est jamais écrasé.
   ipcMain.handle(IPC.backfillMetadata, (_event, id: unknown): Promise<ImageMetadata> => {
     return backfillAndRemember(id)
   })

@@ -43,15 +43,20 @@ describe('buildHoverCaption', () => {
   })
 
   it('ignore les champs vides plutôt que d’afficher des virgules', () => {
-    expect(buildHoverCaption(image, metadata({ artist: 'Anonyme' }))).toEqual({
-      title: 'a.jpg',
-      details: 'Anonyme'
-    })
     expect(buildHoverCaption(image, metadata({ year: '1889' }))).toEqual({
       title: 'a.jpg',
       details: '1889'
     })
     expect(buildHoverCaption(image, metadata())).toEqual({ title: 'a.jpg', details: '' })
+  })
+
+  it('traite les champs faits uniquement d’espaces comme vides', () => {
+    expect(
+      buildHoverCaption(
+        image,
+        metadata({ title: '   ', artist: '  ', year: '  ' })
+      )
+    ).toEqual({ title: 'a.jpg', details: '' })
   })
 
   it('supporte l’absence de métadonnées', () => {

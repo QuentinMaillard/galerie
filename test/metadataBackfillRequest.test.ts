@@ -92,4 +92,37 @@ describe('backfillMetadataFor', () => {
       writeError: writeFailure
     })
   })
+
+  it('privilégie l’opération atomique quand elle est fournie', async () => {
+    const backfill = vi.fn(async () => ({
+      metadata: { ...empty, title: 'Impression Sunrise' },
+      wrote: true
+    }))
+    const spies = deps({ backfill })
+
+    await expect(backfillMetadataFor(knownId, spies)).resolves.toMatchObject({
+      id: knownId,
+      metadata: { title: 'Impression Sunrise' },
+      wrote: true
+    })
+    expect(backfill).toHaveBeenCalledWith(
+      '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg'
+    )
+    expect(spies.read).not.toHaveBeenCalled()
+    expect(spies.write).not.toHaveBeenCalled()
+  })
+
+  it('relit l’état intact quand l’opération atomique échoue', async () => {
+    const writeFailure = new Error('écriture refusée')
+    const spies = deps({
+      backfill: vi.fn(async () => Promise.reject(writeFailure))
+    })
+
+    await expect(backfillMetadataFor(knownId, spies)).resolves.toMatchObject({
+      id: knownId,
+      metadata: empty,
+      writeError: writeFailure,
+      wrote: false
+    })
+  })
 })

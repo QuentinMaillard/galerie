@@ -1,6 +1,7 @@
 import { exiftool } from 'exiftool-vendored'
 import type { GroupedTags, WriteTags } from 'exiftool-vendored'
 import type { ImageMetadata, MetadataChanges } from '../shared/types'
+import { missingFilenameFields } from './filenameBackfill'
 
 // Tags bruts d'exiftool, groupés par famille (`XMP:Title`, `IPTC:Keywords`).
 // On ne lit que les champs du modèle de métadonnées ; tout le reste est ignoré.
@@ -183,53 +184,79 @@ export function writeFavorite(file: string, favorite: boolean): Promise<void> {
 // Écrit uniquement les champs fournis. Les groupes sont nommés explicitement
 // pour ne pas laisser exiftool propager un champ vers EXIF, IPTC ou une
 // étiquette système : le modèle de la spec reste la seule surface touchée.
+// Le corps est extrait pour que `writeMissingFromFilename` l'exécute dans sa
+// propre tâche sérialisée sans réenfiler une seconde écriture.
+async function writeChanges(
+  file: string,
+  changes: MetadataChanges
+): Promise<ImageMetadata> {
+  const tags: Record<string, unknown> = {}
+
+  if (changes.title !== undefined) {
+    tags['XMP-dc:Title'] = changes.title.trim() || null
+  }
+  if (changes.artist !== undefined) {
+    tags['XMP-dc:Creator'] = changes.artist.trim() || null
+  }
+  if (changes.types !== undefined) {
+    const values = mergeTags(changes.types)
+    tags['XMP-dc:Type'] = values.length > 0 ? values : null
+  }
+  if (changes.movements !== undefined) {
+    // `IntellectualGenre` est une propriété simple : on y range la liste
+    // lisible séparée par des points-virgules, et la lecture la redécoupe.
+    // C'est le champ le plus proche du mouvement pour les autres outils.
+    const values = mergeTags(changes.movements)
+    tags['XMP-iptcCore:IntellectualGenre'] = values.length > 0 ? values.join('; ') : null
+  }
+  if (changes.year !== undefined) {
+    tags['XMP-dc:Date'] = changes.year.trim() || null
+  }
+  if (changes.tags !== undefined) {
+    const tagsValue = mergeTags(changes.tags)
+    // Les deux sources sont maintenues ensemble : le modèle de lecture les
+    // fusionne, et les outils qui ne lisent qu'IPTC ou que XMP voient la
+    // même liste.
+    tags['XMP-dc:Subject'] = tagsValue.length > 0 ? tagsValue : null
+    tags['IPTC:Keywords'] = tagsValue.length > 0 ? tagsValue : null
+  }
+
+  if (Object.keys(tags).length === 0) {
+    return readImageMetadata(file)
+  }
+
+  // Les noms de groupe complets sont acceptés à l'exécution mais absents du
+  // type `WriteTags` ; le cast documente cette limite du typage.
+  await exiftool.write(file, tags as unknown as WriteTags, { writeArgs: WRITE_ARGS })
+
+  // Relecture dans la même tâche sérialisée : aucune écriture suivante ne
+  // peut s'intercaler, et le renderer reçoit l'état réel du fichier.
+  return readImageMetadata(file)
+}
+
 export function writeMetadata(
   file: string,
   changes: MetadataChanges
 ): Promise<ImageMetadata> {
+  return enqueueWrite(file, () => writeChanges(file, changes))
+}
+
+// Complète depuis le nom de fichier les seuls champs encore vides. La lecture,
+// le calcul et l'écriture vivent dans la même tâche sérialisée : une édition
+// utilisateur en attente est appliquée avant, et son titre ne peut donc pas
+// être écrasé par un état lu plus tôt. Rend l'état relu et indique si une
+// écriture a eu lieu.
+export function writeMissingFromFilename(
+  file: string
+): Promise<{ metadata: ImageMetadata; wrote: boolean }> {
   return enqueueWrite(file, async () => {
-    const tags: Record<string, unknown> = {}
-
-    if (changes.title !== undefined) {
-      tags['XMP-dc:Title'] = changes.title.trim() || null
+    const current = await readImageMetadata(file)
+    const changes = missingFilenameFields(file, current)
+    if (!changes) {
+      return { metadata: current, wrote: false }
     }
-    if (changes.artist !== undefined) {
-      tags['XMP-dc:Creator'] = changes.artist.trim() || null
-    }
-    if (changes.types !== undefined) {
-      const values = mergeTags(changes.types)
-      tags['XMP-dc:Type'] = values.length > 0 ? values : null
-    }
-    if (changes.movements !== undefined) {
-      // `IntellectualGenre` est une propriété simple : on y range la liste
-      // lisible séparée par des points-virgules, et la lecture la redécoupe.
-      // C'est le champ le plus proche du mouvement pour les autres outils.
-      const values = mergeTags(changes.movements)
-      tags['XMP-iptcCore:IntellectualGenre'] = values.length > 0 ? values.join('; ') : null
-    }
-    if (changes.year !== undefined) {
-      tags['XMP-dc:Date'] = changes.year.trim() || null
-    }
-    if (changes.tags !== undefined) {
-      const tagsValue = mergeTags(changes.tags)
-      // Les deux sources sont maintenues ensemble : le modèle de lecture les
-      // fusionne, et les outils qui ne lisent qu'IPTC ou que XMP voient la
-      // même liste.
-      tags['XMP-dc:Subject'] = tagsValue.length > 0 ? tagsValue : null
-      tags['IPTC:Keywords'] = tagsValue.length > 0 ? tagsValue : null
-    }
-
-    if (Object.keys(tags).length === 0) {
-      return readImageMetadata(file)
-    }
-
-    // Les noms de groupe complets sont acceptés à l'exécution mais absents du
-    // type `WriteTags` ; le cast documente cette limite du typage.
-    await exiftool.write(file, tags as unknown as WriteTags, { writeArgs: WRITE_ARGS })
-
-    // Relecture dans la même tâche sérialisée : aucune écriture suivante ne
-    // peut s'intercaler, et le renderer reçoit l'état réel du fichier.
-    return readImageMetadata(file)
+    const metadata = await writeChanges(file, changes)
+    return { metadata, wrote: true }
   })
 }
 

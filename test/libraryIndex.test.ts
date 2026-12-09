@@ -249,9 +249,9 @@ describe('LibraryIndex', () => {
   it('ne relit que les fichiers sans métadonnées', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])
-    // `rememberMetadataBatch` marque le remplissage comme tenté, comme le
+    // `rememberMetadataBatch` marque le remplissage comme réussi, comme le
     // warmup : seul le fichier jamais traité doit être relu.
-    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata, backfilled: true }])
 
     expect(index.missingMetadata(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])).toEqual([
       entry('/art/b.jpg')
@@ -261,7 +261,7 @@ describe('LibraryIndex', () => {
   it('ne retraite pas un fichier dont le remplissage a déjà été tenté', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/a.jpg')])
-    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata, backfilled: true }])
 
     expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
   })
@@ -276,14 +276,33 @@ describe('LibraryIndex', () => {
       entry('/art/a.jpg')
     ])
 
-    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata, backfilled: true }])
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
+  })
+
+  it('ne marque pas un remplissage échoué et le retente', () => {
+    const index = new LibraryIndex(file)
+    index.reconcile(folder, [entry('/art/a.jpg')])
+
+    index.rememberMetadataBatch(folder, [
+      { file: entry('/art/a.jpg'), metadata, backfilled: false }
+    ])
+
+    expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([
+      entry('/art/a.jpg')
+    ])
+
+    index.rememberMetadataBatch(folder, [
+      { file: entry('/art/a.jpg'), metadata, backfilled: true }
+    ])
+
     expect(index.missingMetadata(folder, [entry('/art/a.jpg')])).toEqual([])
   })
 
   it('conserve la trace de remplissage au rechargement', () => {
     const index = new LibraryIndex(file)
     index.reconcile(folder, [entry('/art/a.jpg')])
-    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata }])
+    index.rememberMetadataBatch(folder, [{ file: entry('/art/a.jpg'), metadata, backfilled: true }])
     index.flush()
 
     const reloaded = new LibraryIndex(file)
@@ -359,8 +378,8 @@ describe('LibraryIndex', () => {
     index.reconcile(folder, [entry('/art/a.jpg'), entry('/art/b.jpg')])
 
     const accepted = index.rememberMetadataBatch(folder, [
-      { file: entry('/art/a.jpg'), metadata },
-      { file: entry('/art/b.jpg'), metadata: { ...metadata, title: 'Autre' } }
+      { file: entry('/art/a.jpg'), metadata, backfilled: true },
+      { file: entry('/art/b.jpg'), metadata: { ...metadata, title: 'Autre' }, backfilled: true }
     ])
 
     expect(accepted).toEqual(new Set(['/art/a.jpg', '/art/b.jpg']))
@@ -383,7 +402,7 @@ describe('LibraryIndex', () => {
     const accepted = index.rememberMetadataBatch(folder, [
       {
         file: entry('/art/a.jpg', { id: 'id-a', size: 1000 }),
-        metadata: { ...metadata, title: 'Périmé' }
+        metadata: { ...metadata, title: 'Périmé' }, backfilled: true
       }
     ])
 

@@ -50,6 +50,30 @@ describe('missingFilenameFields', () => {
     expect(missingFilenameFields('/tmp/Half-Mast.jpg', empty)).toBeNull()
   })
 
+  it('ignore un nom de copie numérique ou textuelle', () => {
+    expect(
+      missingFilenameFields(
+        '/tmp/Claude_Monet_Impression-Sunrise_1872 (1).jpg',
+        empty
+      )
+    ).toBeNull()
+    expect(
+      missingFilenameFields('/tmp/Claude_Monet_Impression-Sunrise copie.jpg', empty)
+    ).toBeNull()
+    expect(
+      missingFilenameFields('/tmp/Claude_Monet_Impression-Sunrise copy.jpg', empty)
+    ).toBeNull()
+  })
+
+  it('ignore un suffixe de copie collé par `_` sur un autre segment', () => {
+    expect(
+      missingFilenameFields('/tmp/Artiste_Titre_1872_copie.jpg', empty)
+    ).toBeNull()
+    expect(
+      missingFilenameFields('/tmp/Artiste_Titre_(1).jpg', empty)
+    ).toBeNull()
+  })
+
   it('ne remplit pas l’année quand le nom n’en porte pas', () => {
     expect(missingFilenameFields('/tmp/Derek_Fordjour_Half-Mast.webp', empty)).toEqual({
       title: 'Half Mast',
@@ -88,6 +112,23 @@ describe('backfillFilenameMetadata', () => {
       { ...empty, title: 'Titre', artist: 'Artiste', year: '1872' },
       write
     )
+
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('n’écrit rien pour un nom de copie ambigu', async () => {
+    const write = vi.fn(async (_file: string, changes: MetadataChanges) => ({
+      ...empty,
+      ...changes
+    }))
+
+    await backfillFilenameMetadata(
+      '/tmp/Claude_Monet_Impression-Sunrise_1872 (1).jpg',
+      empty,
+      write
+    )
+    await backfillFilenameMetadata('/tmp/Artiste_Titre_1872_copie.jpg', empty, write)
+    await backfillFilenameMetadata('/tmp/Artiste_Titre_(1).jpg', empty, write)
 
     expect(write).not.toHaveBeenCalled()
   })

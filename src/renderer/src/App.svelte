@@ -595,6 +595,7 @@
     <FullscreenViewer
       images={viewerImages}
       {favorites}
+      catalog={metadata}
       index={viewerIndex}
       showAddedPeriod={viewerSource === 'timeline'}
       transitioning={transition?.direction === 'enter'}

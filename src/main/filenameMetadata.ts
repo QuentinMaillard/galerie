@@ -5,6 +5,23 @@ export interface FilenameMetadata {
 }
 
 const YEAR = /^\d{4}$/
+// Suffixes ajoutés par les systèmes de fichiers lors d'une copie : ils ne font
+// pas partie du nom conventionnel et rendraient l'artiste ou le titre faux.
+// Le suffixe peut être collé à un autre champ par `_` (`1872_copie`), d'où le
+// contrôle sur chaque segment et non sur le seul segment final.
+const COPY_NUMBER = /^(\(\d+\)|.* \(\d+\))$/
+const COPY_WORD = /^(copie|copy|.* (copie|copy))$/i
+
+function copySegment(segment: string): boolean {
+  return COPY_NUMBER.test(segment) || COPY_WORD.test(segment)
+}
+
+// Un nom ambigu ne doit rien inventer : ni un segment final qui commence par
+// quatre chiffres sans être exactement une année, ni un suffixe de copie sur
+// n'importe quel segment.
+function ambiguousFinalSegment(segment: string): boolean {
+  return /^\d{4}/.test(segment) && !YEAR.test(segment)
+}
 
 // Convention de nommage : `Artiste_Nom_Oeuvre_Annee`.
 // Le tiret bas sépare les champs. Dans le titre, le tiret du 6 représente un
@@ -25,8 +42,17 @@ export function metadataFromFilename(stem: string): FilenameMetadata | null {
     return null
   }
 
+  // Un suffixe de copie sur n'importe quel segment condamne le nom entier :
+  // après découpe, `1872_copie` et `Titre_(1)` sont des segments distincts.
+  if (segments.some(copySegment)) {
+    return null
+  }
+
   let year: string | undefined
   const last = segments.at(-1)
+  if (last !== undefined && ambiguousFinalSegment(last)) {
+    return null
+  }
   if (last !== undefined && /^\d+$/.test(last)) {
     // Un suffixe numérique doit être une année à quatre chiffres ; sinon le
     // nom ne respecte pas la convention et ne doit rien remplir.

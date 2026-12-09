@@ -27,7 +27,7 @@
     type="button"
     class="open"
     data-artwork-id={image.id}
-    aria-label={`Ouvrir ${image.name}`}
+    aria-label={`Ouvrir ${caption.title}${caption.details ? `, ${caption.details}` : ''}`}
     onclick={(event) => onopen(event.currentTarget)}
   >
     <img

@@ -111,6 +111,11 @@ img {
   font-family: var(--serif);
   font-size: 13px;
   line-height: 1.25;
+  /* Deux lignes au total : une pour le titre, une pour artiste et année. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
 }
 
 .item .caption-details {
@@ -118,6 +123,10 @@ img {
   letter-spacing: 0.04em;
   line-height: 1.3;
   opacity: 0.82;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
 }
 
 /* Le cœur n'existe qu'au survol ; une œuvre favorite le garde, très pâle.

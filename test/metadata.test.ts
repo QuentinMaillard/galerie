@@ -4,7 +4,8 @@ import {
   toImageMetadata,
   readImageMetadata,
   writeFavorite,
-  writeMetadata
+  writeMetadata,
+  writeMissingFromFilename
 } from '../src/main/metadata'
 import { exiftool } from 'exiftool-vendored'
 
@@ -270,6 +271,105 @@ describe('writeMetadata', () => {
     vi.mocked(exiftool.write).mockRejectedValue(failure)
 
     await expect(writeMetadata(file, { title: 'A' })).rejects.toBe(failure)
+  })
+})
+
+describe('writeMissingFromFilename', () => {
+  const file = '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg'
+  const writeArgs = { writeArgs: ['-overwrite_original', '-P'] }
+
+  it('relit, complète les champs absents et signale l’écriture', async () => {
+    vi.mocked(exiftool.read)
+      .mockResolvedValueOnce({} as never)
+      .mockResolvedValueOnce({
+        'XMP:Title': 'Impression Sunrise',
+        'XMP:Creator': 'Claude Monet',
+        'XMP:Date': '1872'
+      } as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    const result = await writeMissingFromFilename(file)
+
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      {
+        'XMP-dc:Title': 'Impression Sunrise',
+        'XMP-dc:Creator': 'Claude Monet',
+        'XMP-dc:Date': '1872'
+      },
+      writeArgs
+    )
+    expect(result.wrote).toBe(true)
+    expect(result.metadata).toMatchObject({
+      title: 'Impression Sunrise',
+      artist: 'Claude Monet',
+      year: '1872'
+    })
+  })
+
+  it('n’écrit rien quand les champs sont déjà renseignés', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({
+      'XMP:Title': 'Titre',
+      'XMP:Creator': 'Artiste',
+      'XMP:Date': 1872
+    } as never)
+
+    const result = await writeMissingFromFilename(file)
+
+    expect(exiftool.write).not.toHaveBeenCalled()
+    expect(result.wrote).toBe(false)
+    expect(result.metadata.title).toBe('Titre')
+  })
+
+  it('n’écrase pas un titre écrit juste avant par l’utilisateur', async () => {
+    const state: Record<string, unknown> = {}
+    const readKeys: Record<string, string> = {
+      'XMP-dc:Title': 'XMP:Title',
+      'XMP-dc:Creator': 'XMP:Creator',
+      'XMP-dc:Date': 'XMP:Date'
+    }
+    // Imite exiftool : on écrit des noms de groupe complets, on relit les noms
+    // courts que le modèle de métadonnées consomme.
+    vi.mocked(exiftool.read).mockImplementation((async () => {
+      const tags: Record<string, unknown> = {}
+      for (const [writeKey, readKey] of Object.entries(readKeys)) {
+        if (state[writeKey] !== undefined) {
+          tags[readKey] = state[writeKey]
+        }
+      }
+      return tags
+    }) as never)
+    vi.mocked(exiftool.write).mockImplementation((async (
+      _file: string,
+      tags: Record<string, unknown>
+    ) => {
+      for (const [key, value] of Object.entries(tags)) {
+        if (value === null) {
+          delete state[key]
+        } else {
+          state[key] = value
+        }
+      }
+      return {}
+    }) as never)
+
+    // La file d'écriture applique d'abord l'édition utilisateur, puis la
+    // complétion relit cet état : le titre saisi doit survivre.
+    const userWrite = writeMetadata(file, { title: 'Titre utilisateur' })
+    const completion = writeMissingFromFilename(file)
+    await Promise.all([userWrite, completion])
+
+    expect(state['XMP-dc:Title']).toBe('Titre utilisateur')
+    expect(state['XMP-dc:Creator']).toBe('Claude Monet')
+    expect(state['XMP-dc:Date']).toBe('1872')
+  })
+
+  it('propage l’échec d’écriture', async () => {
+    const failure = new Error('disque plein')
+    vi.mocked(exiftool.read).mockResolvedValue({} as never)
+    vi.mocked(exiftool.write).mockRejectedValue(failure)
+
+    await expect(writeMissingFromFilename(file)).rejects.toBe(failure)
   })
 })
 

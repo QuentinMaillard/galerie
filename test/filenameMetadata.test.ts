@@ -45,6 +45,26 @@ describe('metadataFromFilename', () => {
     expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_72')).toBeNull()
   })
 
+  it('refuse un nom de copie qui rendrait l’artiste et le titre faux', () => {
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_1872 (1)')).toBeNull()
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise (2)')).toBeNull()
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_1872 copie')).toBeNull()
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_1872 copy')).toBeNull()
+  })
+
+  it('refuse un suffixe de copie sur n’importe quel segment, même collé par `_`', () => {
+    expect(metadataFromFilename('Artiste_Titre_1872_copie')).toBeNull()
+    expect(metadataFromFilename('Artiste_Titre_1872_copy')).toBeNull()
+    expect(metadataFromFilename('Artiste_Titre_(1)')).toBeNull()
+    expect(metadataFromFilename('Artiste_Titre copie_1872')).toBeNull()
+    expect(metadataFromFilename('Artiste_(3)_Titre_1872')).toBeNull()
+  })
+
+  it('refuse un segment final qui commence par quatre chiffres sans être une année', () => {
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_1872a')).toBeNull()
+    expect(metadataFromFilename('Claude_Monet_Impression-Sunrise_18720')).toBeNull()
+  })
+
   it('tolère les segments vides', () => {
     expect(metadataFromFilename('Claude__Monet__Impression-Sunrise_1872')).toEqual({
       artist: 'Claude Monet',

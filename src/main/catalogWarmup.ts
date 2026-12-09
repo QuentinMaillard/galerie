@@ -7,14 +7,18 @@ export interface BackfilledEntry {
   // Empreinte relue après une éventuelle écriture : l'index ne doit pas
   // conserver une taille périmée.
   file: IndexedFile
+  // Faux quand le remplissage a échoué : le fichier doit rester reprenable au
+  // prochain préchauffage.
+  backfilled: boolean
 }
 
 export interface CatalogWarmupDeps {
   read: (file: string) => Promise<ImageMetadata>
-  // Complète les champs absents depuis le nom de fichier. Absent, le warmup se
-  // contente de lire. Ne doit pas jeter : un fichier en lecture seule reste
-  // catalogueable.
-  backfill?: (file: IndexedFile, current: ImageMetadata) => Promise<BackfilledEntry>
+  // Complète les champs absents depuis le nom de fichier. La signature ne porte
+  // pas d'état lu : l'opération est atomique et relit elle-même. Absente, le
+  // warmup se contente de lire. Ne doit pas jeter : un fichier en lecture seule
+  // reste catalogueable.
+  backfill?: (file: IndexedFile) => Promise<BackfilledEntry>
   index: Pick<
     LibraryIndex,
     'missingMetadata' | 'rememberMetadataBatch' | 'flush' | 'metadataMap' | 'refreshFile'
@@ -61,7 +65,11 @@ export async function warmCatalog(
   let next = 0
   let sinceFlush = 0
   let pending: Array<{ id: string; path: string; metadata: ImageMetadata }> = []
-  let records: Array<{ file: IndexedFile; metadata: ImageMetadata }> = []
+  let records: Array<{
+    file: IndexedFile
+    metadata: ImageMetadata
+    backfilled: boolean
+  }> = []
 
   const emit = (): void => {
     if (pending.length === 0) {
@@ -99,22 +107,25 @@ export async function warmCatalog(
       }
       const file = missing[next++]
       try {
-        let metadata = await deps.read(file.path)
-        if (aborted()) {
-          return
-        }
-        // Chaque œuvre lue est aussi complétée depuis son nom : le catalogue et
-        // la légende de survol ne dépendent plus de l'ouverture d'une œuvre.
+        // Avec un backfill, le warmup n'ajoute aucune lecture préalable : le
+        // cas nominal tient en la lecture atomique, l'échec en une lecture de
+        // repli faite par le backfill lui-même.
+        let metadata: ImageMetadata
         let indexed = file
+        let backfilled = false
         if (deps.backfill) {
-          try {
-            const backfilled = await deps.backfill(file, metadata)
-            metadata = backfilled.metadata
-            indexed = backfilled.file
-          } catch (error) {
-            // Une écriture refusée ne doit pas empêcher d'indexer l'état lu.
-            console.warn(`Métadonnées non complétées : ${file.path}`, error)
+          if (aborted()) {
+            return
           }
+          const result = await deps.backfill(file)
+          metadata = result.metadata
+          indexed = result.file
+          backfilled = result.backfilled
+        } else {
+          metadata = await deps.read(file.path)
+          // Sans étape de remplissage, la lecture est l'étape complète : la
+          // marquer évite de relire indéfiniment sans converger.
+          backfilled = true
         }
         if (aborted()) {
           return
@@ -124,7 +135,7 @@ export async function warmCatalog(
         if (indexed !== file) {
           deps.index.refreshFile(folder, indexed, metadata.favorite)
         }
-        records.push({ file: indexed, metadata })
+        records.push({ file: indexed, metadata, backfilled })
         deps.vocabulary.remember(folder, metadata, false)
         pending.push({ id: indexed.id, path: indexed.path, metadata })
         sinceFlush += 1

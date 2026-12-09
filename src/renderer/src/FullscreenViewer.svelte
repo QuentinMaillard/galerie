@@ -41,6 +41,7 @@
     images,
     index,
     favorites,
+    catalog,
     showAddedPeriod,
     transitioning = false,
     exiting = false,
@@ -52,6 +53,9 @@
     images: ImageEntry[]
     index: number
     favorites: ReadonlySet<string>
+    // Métadonnées déjà connues du catalogue : une œuvre connue n'a pas besoin
+    // d'être relue et complétée à chaque navigation.
+    catalog: ReadonlyMap<string, ImageMetadata>
     showAddedPeriod: boolean
     // Pendant l'animation d'entrée, l'interface de la visionneuse reste tue.
     transitioning?: boolean
@@ -687,10 +691,11 @@
   })
 
   // Complète les métadonnées absentes dès qu'une œuvre est ouverte, sans
-  // attendre le panneau. Panneau ouvert, la lecture s'en charge déjà.
+  // attendre le panneau. Une œuvre déjà connue du catalogue n'est pas relue :
+  // le préchauffage s'en est chargé.
   $effect(() => {
     const id = image?.id
-    if (!id || panelOpen) {
+    if (!id || panelOpen || catalog.has(id)) {
       return
     }
     void window.api.backfillMetadata(id).catch((error) => {
