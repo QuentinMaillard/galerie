@@ -4,7 +4,7 @@ order: 17
 depends_on:
 epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §6.1
-status: À vérifier
+status: Code review
 ---
 
 # F17 — Légende au survol dans la grille

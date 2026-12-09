@@ -31,7 +31,6 @@ views:
       - À vérifier
       - Code review
       - À merge
-      - Livrée
       - Refusée
     order:
       - file.name

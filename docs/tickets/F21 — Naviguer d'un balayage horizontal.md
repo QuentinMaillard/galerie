@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Code review
 type: feature
 order: 21
 depends_on:

@@ -53,6 +53,7 @@ purement optiques (opacité, visibilité) emploient `leave`.
 | Glyphe et disque de bord | 120 ms `settle` | 120 ms `leave` |
 | Aperçu de la voisine | 400 ms `settle` (2 × `--dur-ui`), échelle 0,98 → 1 | 120 ms `leave`, échelle 1 → 0,98 |
 | Œuvre plein écran | 280 ms `settle` | 280 ms `settle` |
+| Passage d'une œuvre à l'autre | 280 ms `settle`, glissement 24 px + fondu | 280 ms `settle`, glissement 24 px + fondu |
 | Fondu de repli (vignette absente ou hors champ) | 200 ms `settle` | 200 ms `leave` |
 | Passage vignette → pleine résolution | 120 ms `settle` | — |
 | Battement du favori | 560 ms (2 × 280), montée `settle`, retombée `leave` | — |
@@ -95,6 +96,37 @@ Panneau ouvert ou image zoomée : pas d'aperçu, la flèche reste. Aux extrémit
 le bord n'existe pas. Pendant le diaporama, rien. **Au clavier, pas d'aperçu :**
 le focus garde le glyphe et son contour ; l'aperçu est une affordance de
 pointeur, pas une seconde navigation.
+
+## Le feuilletage d'une œuvre à l'autre
+
+Le passage d'une œuvre à sa voisine n'est pas un couloir : c'est une page qu'on
+tourne. L'image ne traverse pas l'écran ; elle se décale d'un doigt et se pose.
+
+1. **Un seul déclencheur, quatre entrées.** Le bouton de flèche, le clavier
+   `←` / `→`, le balayage de trackpad et le clic sur l'aperçu de la voisine
+   empruntent le même chemin. Aucun n'a son mouvement propre, aucun n'arrive
+   d'un coup quand les autres glissent.
+2. **Le sens suit le contenu.** La suivante entre par la droite et se pose vers
+   la gauche ; la précédente entre par la gauche. L'ancienne dérive du côté
+   opposé en s'effaçant. Le balayage suit les doigts.
+3. **280 ms `settle` pour les deux couches.** La nouvelle part à 24 px de son
+   bord d'entrée et à l'opacité 0, puis rejoint sa place et l'opacité 1 ;
+   l'ancienne dérive de 24 px du côté opposé et s'efface. 24 px, un quart de
+   main : assez pour que le regard sente le sens, trop peu pour qu'il suive un
+   objet. Aucune échelle, aucune ombre, aucun rebond, aucune rotation, aucune
+   parallaxe.
+4. **Jamais de scène vide.** L'ancienne reste visible tant que la nouvelle ne
+   s'est pas posée. La nouvelle est d'abord la vignette en cache ; la pleine
+   résolution la raffine en 120 ms, sans déplacement ni échelle ajoutés.
+5. **Une seule transition à la fois.** Une navigation pendant les 280 ms
+   interrompt le geste visible et repart de là : pas de file d'attente, pas de
+   glissement cumulé. Une pression, une œuvre.
+6. **Les exceptions sont muettes.** Image zoomée : passage immédiat, retour à
+   l'échelle 1, on ne fait pas voyager une loupe. Panneau ouvert : le passage
+   se joue dans la scène rétrécie ; le panneau et son contenu ne participent
+   pas. Aux extrémités : rien, pas de demi-geste. Pendant l'entrée ou la sortie
+   de la visionneuse, et pendant le diaporama, rien non plus.
+7. **`prefers-reduced-motion`** : passage instantané, sans glissement ni fondu.
 
 ## Le panneau
 
@@ -155,15 +187,20 @@ Le tour manuel qui dit « c'est cohérent et fluide » sans juger au goût :
    Même tempo dans la timeline.
 2. **Plein écran.** Ouvrir une œuvre : elle se pose en 280 ms, sans rebond.
    `Échap` : elle retourne à sa vignette dans le même geste.
-3. **Bords.** Survoler le bord droit : le disque se dissout, la vignette de la
+3. **Feuilletage.** Cliquer la flèche droite : la suivante entre par la droite
+   d'un court glissement et se pose ; la gauche fait l'inverse. Même geste au
+   clavier, au balayage et par l'aperçu. Enchaîner cinq pressions : rien ne
+   s'empile, la scène ne se vide jamais. À la dernière, la flèche droite ne fait
+   rien. Zoomé : passage immédiat. Réduire le mouvement : instantané.
+4. **Bords.** Survoler le bord droit : le disque se dissout, la vignette de la
    suivante se pose vers l'intérieur, sans saut ni flottement. Quitter : elle se
    retire vivement. Cliquer : on navigue.
-4. **Panneau.** `I` : le tiroir et son contenu sont un seul geste, la flèche
+5. **Panneau.** `I` : le tiroir et son contenu sont un seul geste, la flèche
    droite suit le bord. `I` ou `Échap` : le contenu part, le tiroir se referme.
-5. **Veille.** Ne plus bouger : les commandes s'éteignent lentement. Bouger : elles
+6. **Veille.** Ne plus bouger : les commandes s'éteignent lentement. Bouger : elles
    reviennent vite. Rester sur une commande : elles ne s'éteignent pas.
-6. **Réduction du mouvement.** Activer « Réduire les animations » dans macOS et
-   refaire les cinq gestes : tout arrive instantanément, rien ne glisse, rien ne
+7. **Réduction du mouvement.** Activer « Réduire les animations » dans macOS et
+   refaire les six gestes : tout arrive instantanément, rien ne glisse, rien ne
    bat, et l'application reste entièrement utilisable.
 
 Si un geste dure autre chose que 120, 200, 280 ou 700 ms, ou si une courbe n'est

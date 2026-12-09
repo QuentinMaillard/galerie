@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Code review
 type: feature
 order: 14
 depends_on:
@@ -21,11 +21,11 @@ collection et la contemplation.
 
 **Particularités.**
 - Clic sur une vignette : l'image grandit depuis le rectangle exact de la
-  vignette jusqu'à sa place plein écran, en 200 à 250 ms, ease-out. Pas de
+  vignette jusqu'à sa place plein écran, en 280 ms, ease-out. Pas de
   rebond, pas d'ombre, pas de voile noir : le fond reste le papier.
 - Sortie (`Échap` ou croix) : l'image se réduit vers la vignette de l'œuvre
   affichée à cet instant, même après avoir navigué — c'est la dernière œuvre vue
-  qui compte. La sortie dure 220 ms, ease-out, même geste que l'entrée.
+  qui compte. La sortie dure 280 ms, ease-out, même geste que l'entrée.
 - Si l'œuvre est zoomée au moment de sortir, la réduction part du rectangle
   visible de l'image zoomée, sans repasser par l'échelle 1 : le regard suit ce
   qu'il voit, sans saut préalable.
@@ -106,11 +106,12 @@ contour de focus.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** F14 `À vérifier` ; lot 1 (aperçu) implémenté, non commité. 261 tests verts, `tsc` et build OK ; constat manuel attendu.
+- **État (2026-12-09).** F14 `À vérifier` ; lot 1 (aperçu) commité en `2ea5fde`. 261 tests verts, `tsc` et build OK ; constat manuel attendu.
 - **Tranché.** S2 : la bande de bord (96 px) est l'unique déclencheur, hors croix et bouton d'informations ; le disque et le glyphe se dissolvent en 120 ms, l'aperçu se pose en 400 ms (échelle 0,98 → 1 ancrée au bord extérieur), puis se retire en 120 ms.
 - **Tranché.** Aucune flèche dans la vignette ; le glyphe du disque reste la seule. Pas d'aperçu au clavier. La veille est suspendue dans toute la bande, et se relance en la quittant.
-- **Tranché.** Jetons `--dur-touch`, `--dur-ui`, `--ease-settle`, `--ease-leave` ajoutés à `global.css` ; l'aperçu les consomme. Le reste de la grammaire appartient à [[F20 — Grammaire des animations]], après F14 livrée.
+- **Tranché.** Jetons `--dur-touch`, `--dur-ui`, `--ease-settle`, `--ease-leave` ajoutés à `global.css` ; l'aperçu les consomme. Le reste de la grammaire appartient à [[F20 — Grammaire des animations]], démarrée à la demande de l'utilisateur.
 - **Conservé.** Le survol d'une commande suspend l'effacement d'inactivité ; l'interface ne s'évanouit plus sous le pointeur.
 - **Corrigé pendant le constat.** Coins arrondis (4 px) sur la vignette d'aperçu ; son apparition passe de 200 à 400 ms.
 - **Ouvert.** Constater à la main le survol de la bande, l'immobilité, le clic sur l'aperçu, les extrémités, le panneau et le zoom ; vérifier la zone cliquable de l'aperçu au-delà de 96 px.
-- **Ensuite.** Constater, puis commiter le lot 1. F20 attend F14 livrée.
+- **Écart (2026-12-09).** F20 est `En cours` sur `feat/f20-grammaire-animations`, issue de F14, avant sa livraison ; la vérification de F14 couvrira aussi ce socle.
+- **Ensuite.** Constater F14 à la main, puis livrer ; F20 applique la grammaire au reste de l'application.

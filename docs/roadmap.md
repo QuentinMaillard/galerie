@@ -123,6 +123,24 @@ paragraphe et de la story ; tout le reste du fil peut s'oublier sans dommage.
   `Code review`. On ne dépense pas une revue sur une expérience non validée, et
   rien n'est `Livrée` avant d'être fusionnée. Le détail des portes est dans
   [[docs/workflow.md|le workflow produit]].
+- **Revue groupée du 2026-12-09.** Décision utilisateur : la revue de code
+  n'est pas faite ticket par ticket, mais en une passe juste avant le merge
+  global sur `main`. Les tickets concernés stationnent en `Code review` — jamais
+  en `À merge`, qui exigerait une revue signée. Le risque assumé : plusieurs
+  tickets dans une porte de contrôle au lieu d'un seul.
+- **Une seule grammaire d'animation (2026-12-09).** Trois durées de geste —
+  120 ms (micro), 200 ms (interface), 280 ms (déplacement) — et une veille à
+  700 ms ; deux courbes seulement, `settle` pour ce qui arrive et se déplace,
+  `leave` pour ce qui s'efface. Aucun rebond, aucune ombre, aucun mouvement
+  décoratif ; `prefers-reduced-motion` ramène toutes les durées à zéro. Détail
+  dans [[docs/grammaire-animations.md|la grammaire des animations]]. L'aperçu de
+  la voisine est rouvert dans F14 S2 (lot 1) ; le reste de l'application est
+  porté par [[F20 — Grammaire des animations]], qui dépend de F14.
+- **Passe de tickets du 2026-12-09.** Huit tickets passés `Prête` (F8, F9, F10,
+  F11, F12 raccourcis, F14, F16, REF1), les étiquettes couleur du système
+  refusées, F15, F18 et F19 laissés `À affiner` : `specs.md` §4 doit accueillir
+  « vu en vrai » et le commentaire, EPIC 1 doit définir ses modes, et
+  `EPIC - Features IA` doit être écrit. Aucun code touché.
 
 ---
 

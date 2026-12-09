@@ -1,5 +1,5 @@
 ---
-status: À affiner
+status: Prête
 type: feature
 order: 10
 depends_on:
@@ -9,6 +9,9 @@ spec: §6.1
 ---
 
 # F10 — Sélection multiple dans la grille
+
+**Valeur.** Ranger plusieurs œuvres d'un même geste, sans répéter le même
+formulaire ni perdre le fil de la collection.
 
 ## S1 — Ranger plusieurs œuvres d'un geste
 
@@ -29,4 +32,5 @@ plusieurs œuvres d'un coup, afin de ne pas répéter le même geste.**
 **Critère observable.** Je sélectionne trois œuvres, j'ajoute un tag : les trois
 fichiers le portent, les autres métadonnées sont intactes.
 
-**Dépend de.** F4.
+**Dépend de.** [[F4 — Édition des champs]] (écriture des métadonnées et
+traitement de l'erreur), livré.

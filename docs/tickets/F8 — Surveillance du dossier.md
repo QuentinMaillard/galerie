@@ -1,5 +1,5 @@
 ---
-status: À affiner
+status: Prête
 type: feature
 order: 8
 depends_on:
@@ -9,6 +9,9 @@ spec: §3, §11.5
 ---
 
 # F8 — Surveillance du dossier
+
+**Valeur.** Déposer une image et la voir entrer dans la galerie comme on accroche
+un tableau : sans relancer, sans cérémonie.
 
 ## S1 — Voir arriver une image sans relancer
 
@@ -29,4 +32,5 @@ voir apparaître sans relancer l'application.**
 **Critère observable.** App ouverte, je glisse une image dans le dossier : elle
 apparaît en tête de la timeline en quelques secondes. (Spec §11.5)
 
-**Dépend de.** F6 (index, date d'ajout et timeline).
+**Dépend de.** [[F6 — Index et date d'ajout]] (index, date d'ajout et timeline),
+livré.
