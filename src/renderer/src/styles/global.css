@@ -73,12 +73,13 @@ img {
   width: 100%;
   height: auto;
   background: var(--thumb-bg);
-  transition: opacity 220ms ease;
+  transition: opacity var(--dur-touch) var(--ease-leave);
 }
 
 /* Effet d'approche minimal : l'image se pose, rien ne bouge ni ne s'ombre. */
 .item:hover img {
   opacity: 0.9;
+  transition: opacity var(--dur-ui) var(--ease-settle);
 }
 
 /* Légende de survol : un dégradé sombre très doux porte deux lignes lisibles
@@ -97,12 +98,13 @@ img {
   background: linear-gradient(to top, rgb(20 18 15 / 58%), rgb(20 18 15 / 0%));
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity var(--dur-touch) var(--ease-leave);
 }
 
 .item:hover .caption,
 .item .open:focus-visible .caption {
   opacity: 1;
+  transition: opacity var(--dur-ui) var(--ease-settle);
 }
 
 .item .caption-title {
@@ -139,8 +141,8 @@ img {
   pointer-events: none;
   cursor: pointer;
   transition:
-    opacity 180ms ease,
-    color 180ms ease;
+    opacity var(--dur-touch) var(--ease-settle),
+    color var(--dur-touch) var(--ease-settle);
 }
 
 .item:hover .heart,

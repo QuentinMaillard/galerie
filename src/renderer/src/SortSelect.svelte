@@ -50,6 +50,7 @@
     border: 0;
     border-bottom: 1px solid transparent;
     cursor: pointer;
+    transition: border-bottom-color var(--dur-touch) var(--ease-settle);
   }
 
   select:hover,

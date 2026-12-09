@@ -650,7 +650,7 @@
     background: none;
     border: 0;
     cursor: pointer;
-    transition: color 180ms ease;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .topbar button:hover,

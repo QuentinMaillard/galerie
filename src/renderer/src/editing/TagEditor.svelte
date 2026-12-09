@@ -194,6 +194,7 @@
     border: 0;
     border-radius: 50%;
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .remove:hover:not(:disabled) {
@@ -216,6 +217,7 @@
     border-bottom: 1px solid transparent;
     border-radius: 0;
     outline: none;
+    transition: border-bottom-color var(--dur-touch) var(--ease-settle);
   }
 
   .tag-input::placeholder {
@@ -238,6 +240,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .retry:hover {

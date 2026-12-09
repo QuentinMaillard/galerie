@@ -57,6 +57,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .hint:hover:not(:disabled) {

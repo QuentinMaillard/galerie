@@ -123,6 +123,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .redraw:hover {
@@ -145,6 +146,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .favorites:hover,

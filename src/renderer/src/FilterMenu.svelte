@@ -133,6 +133,9 @@
     border: 0;
     border-bottom: 1px solid transparent;
     cursor: pointer;
+    transition:
+      color var(--dur-touch) var(--ease-settle),
+      border-bottom-color var(--dur-touch) var(--ease-settle);
   }
 
   .trigger:hover,
@@ -181,6 +184,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    transition: background-color var(--dur-touch) var(--ease-settle);
   }
 
   li button:hover,
@@ -220,6 +224,7 @@
     border: 0;
     border-top: 1px solid rgb(58 54 48 / 8%);
     cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
   }
 
   .clear:hover,

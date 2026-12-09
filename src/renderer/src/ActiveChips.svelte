@@ -42,6 +42,9 @@
     border: 0;
     border-radius: 2px;
     cursor: pointer;
+    transition:
+      color var(--dur-touch) var(--ease-settle),
+      background-color var(--dur-touch) var(--ease-settle);
   }
 
   .chip:hover,

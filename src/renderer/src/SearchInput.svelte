@@ -28,6 +28,7 @@
     border: 0;
     border-bottom: 1px solid rgb(139 133 123 / 40%);
     outline: none;
+    transition: border-bottom-color var(--dur-touch) var(--ease-settle);
   }
 
   input:focus {

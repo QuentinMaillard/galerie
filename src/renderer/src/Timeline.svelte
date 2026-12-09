@@ -92,11 +92,12 @@
     width: 100%;
     height: auto;
     background: var(--thumb-bg);
-    transition: opacity 220ms ease;
+    transition: opacity var(--dur-touch) var(--ease-leave);
   }
 
   .thumb:hover img {
     opacity: 0.9;
+    transition: opacity var(--dur-ui) var(--ease-settle);
   }
 
   .thumb:focus-visible {
