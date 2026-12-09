@@ -1,5 +1,5 @@
 ---
-status: À merge
+status: Livrée
 type: feature
 order: 6
 depends_on:
@@ -115,11 +115,11 @@ demande — revient à plan et Igor, pas à ce ticket.
 
 ## Synthèse de session
 
-**2026-12-09 — Fusionnée, en attente du constat sur `main`**
-- **État.** Fusionnée dans `main` sans commit de merge (`089aa2e` feat avec corrections, `c92aeb5` docs), branche `feat/tri-filtres-recherche` supprimée ; 230 tests verts (33 fichiers), types propres, arbre de `main` identique à l'ancienne branche. Ticket encore `À merge` tant que le critère n'est pas constaté sur le tronc.
-- **Tranché.** Critère §11.3 constaté à la main sur la branche : « la feature fonctionne hyper bien ».
+**2026-12-09 — Livrée, constat sur le tronc et archivage**
+- **État.** Ticket `Livrée` ; fusion sur `main` sans commit de merge (`089aa2e` feat, `c92aeb5` docs, `a8c100a` synthèse), branche locale supprimée ; 230 tests verts (33 fichiers), types propres.
+- **Tranché.** Critère §11.3 constaté à la main sur `main` : filtre par tag, tri par artiste, puces, flèche droite dans la même sélection, retour à la collection entière au relancement.
 - **Tranché.** Métadonnées par œuvre dans `LibraryIndex`, `ImageEntry` inchangé, IPC `listMetadata` + `catalog:updated` par lots ; recherche et filtres sur les deux vues, tri sur la grille seule ; cœur favori sans puce doublon ; compteurs figés à l'ouverture d'un menu ; premier lancement silencieux.
 - **Tranché.** Revue signée « aucun bloquant restant » après deux tours : garde d'empreinte réservée au warmup, warmup abandonné après scan réussi, re-tirage aléatoire, catalogue scopé au dossier, favori rafraîchi, rang aléatoire migré au renommage, vocabulaire par lots, backfill relu, flush à la fermeture.
 - **Ouvert.** Suggestions 9 à 11 différées avec justification : déduplication de `FullscreenViewer`, allègement d'`App.svelte`, tests supplémentaires de câblage.
-- **Ensuite.** Constater le §11.3 sur `main` ; si conforme, passer en `Livrée` et déplacer le fichier dans `docs/tickets/Archives/`.
+- **Ensuite.** Ticket clos, rangé dans `docs/tickets/Archives/` ; ne se rouvre pas sans story nouvelle. La feuille de route reprend au ticket suivant.
 - **Pendant le dev (hors story).** Règle « fermer l'app et relancer `npm run dev` à la fin de chaque phase » ajoutée à `AGENTS.md` (`c92aeb5`).
