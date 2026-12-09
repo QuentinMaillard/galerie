@@ -16,6 +16,8 @@
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
   import { formatAddedAt, formatAddedPeriod } from './viewer/format'
   import { loadCurrentMetadata } from './viewer/metadataLoader'
+  import { EDGE_BAND_PX, edgeUnderPointer } from './viewer/edges'
+  import type { NavigationEdge } from './viewer/edges'
   import type { Rect } from './viewer/transition'
   import { displayedRectOf } from './viewer/transition'
 
@@ -57,6 +59,9 @@
   let offsetY = $state(0)
   let dragging = $state(false)
   let idle = $state(false)
+  // Bord survolé pour l'aperçu de navigation. La bande n'existe pas comme
+  // élément : sa largeur est déduite de la position du pointeur.
+  let hoverEdge = $state<NavigationEdge | null>(null)
   let loaded = $state(false)
   let failed = $state(false)
   let panelOpen = $state(false)
@@ -108,6 +113,13 @@
   const addedPeriod = $derived(
     showAddedPeriod && image ? formatAddedPeriod(image.addedAt) : null
   )
+  const previousImage = $derived(current > 0 ? images[current - 1] : undefined)
+  const nextImage = $derived(
+    current < images.length - 1 ? images[current + 1] : undefined
+  )
+  // L'aperçu se tait dès que le regard est occupé ailleurs ; la flèche reste.
+  const previewAllowed = $derived(scale === 1 && !panelOpen)
+  const previewEdge = $derived(previewAllowed ? hoverEdge : null)
 
   // La sortie part du rectangle réellement affiché : zoom et panneau compris.
   // L'œuvre courante voyage avec le rectangle, car App ne connaît pas l'index
@@ -388,6 +400,23 @@
     dragging = false
   }
 
+  // Le pointeur suffit : aucune bande transparente ne capte le geste, donc le
+  // zoom, le glissement et le double-clic restent intacts au bord de l'image.
+  function updateEdgeHover(event: PointerEvent): void {
+    wake()
+    if (!previewAllowed || !viewerEl) {
+      hoverEdge = null
+      return
+    }
+    const bounds = viewerEl.getBoundingClientRect()
+    hoverEdge = edgeUnderPointer(
+      event.clientX - bounds.left,
+      bounds.width,
+      previousImage !== undefined,
+      nextImage !== undefined
+    )
+  }
+
   // Curseur et commandes s'effacent ensemble : en contemplation, l'interface
   // ne doit pas exister.
   function wake(): void {
@@ -517,6 +546,18 @@
   })
 </script>
 
+{#snippet neighborPreview(neighbour: ImageEntry, direction: NavigationEdge)}
+  {@const arrowPath =
+    direction === 'previous' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
+  <span class="preview" aria-hidden="true">
+    <img src={neighbour.thumbUrl} alt="" draggable="false" />
+    <svg class="preview-arrow" viewBox="0 0 24 24">
+      <path class="preview-arrow-halo" d={arrowPath} />
+      <path class="preview-arrow-line" d={arrowPath} />
+    </svg>
+  </span>
+{/snippet}
+
 <div
   bind:this={viewerEl}
   class="viewer"
@@ -524,10 +565,13 @@
   class:panel-open={panelOpen}
   class:transitioning
   class:exiting
+  class:preview-enabled={previewAllowed}
   role="dialog"
   aria-modal="true"
   aria-label="Œuvre en plein écran"
   tabindex="-1"
+  onpointermove={updateEdgeHover}
+  onpointerleave={() => (hoverEdge = null)}
 >
   {#if image}
     <div
@@ -711,30 +755,49 @@
       </svg>
     </button>
 
-    <div class="nav">
-      <button
-        class="control"
-        type="button"
-        aria-label="Œuvre précédente"
-        disabled={current === 0}
-        onclick={() => move(-1)}
-      >
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
-      </button>
-      <button
-        class="control"
-        type="button"
-        aria-label="Œuvre suivante"
-        disabled={current === images.length - 1}
-        onclick={() => move(1)}
-      >
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-    </div>
+    {#if previousImage}
+      <div class="edge previous" class:previewing={previewEdge === 'previous'}>
+        <button
+          class="control"
+          type="button"
+          aria-label="Œuvre précédente"
+          onclick={() => move(-1)}
+        >
+          <svg
+            class="glyph"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          {@render neighborPreview(previousImage, 'previous')}
+        </button>
+      </div>
+    {/if}
+
+    {#if nextImage}
+      <div class="edge next" class:previewing={previewEdge === 'next'}>
+        <button
+          class="control"
+          type="button"
+          aria-label="Œuvre suivante"
+          onclick={() => move(1)}
+        >
+          <svg
+            class="glyph"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+          >
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+          {@render neighborPreview(nextImage, 'next')}
+        </button>
+      </div>
+    {/if}
   </div>
 
   {#if addedPeriod}
@@ -1041,17 +1104,111 @@
     opacity: 0;
   }
 
-  .nav {
+  /* Une flèche par bord, centrée verticalement. Le conteneur ne capte rien :
+     seul le bouton, puis l'aperçu visible, prennent le pointeur. */
+  .edge {
     position: absolute;
-    bottom: 12px;
-    left: 50%;
+    top: 50%;
     display: flex;
-    gap: 18px;
-    transform: translateX(-50%);
-    transition: left 260ms ease;
+    pointer-events: none;
+    transform: translateY(-50%);
   }
 
-  .viewer.panel-open .nav {
-    left: calc((100% - min(340px, 100vw)) / 2);
+  .edge.previous {
+    left: 14px;
+  }
+
+  .edge.next {
+    right: 14px;
+    transition: right 260ms ease;
+  }
+
+  /* Panneau ouvert, la flèche suit le bord de la scène, pas celui de la
+     fenêtre : elle reste collée à l'image. */
+  .viewer.panel-open .edge.next {
+    right: calc(min(340px, 100vw) + 14px);
+  }
+
+  .edge .control {
+    position: relative;
+    overflow: visible;
+    transition:
+      opacity 200ms ease,
+      background-color 120ms ease;
+  }
+
+  .edge .glyph {
+    transition: opacity 120ms ease;
+  }
+
+  .edge.previewing .control,
+  .viewer.preview-enabled .edge:hover .control {
+    background: transparent;
+    opacity: 1;
+  }
+
+  .edge.previewing .glyph,
+  .viewer.preview-enabled .edge:hover .glyph {
+    opacity: 0;
+  }
+
+  /* L'aperçu s'ouvre vers l'intérieur de l'image, jamais hors de la fenêtre. */
+  .preview {
+    position: absolute;
+    top: 50%;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+
+  .edge.previous .preview {
+    left: 0;
+    transform: translateY(-50%);
+  }
+
+  .edge.next .preview {
+    right: 0;
+    transform: translateY(-50%);
+  }
+
+  .edge.previewing .preview,
+  .viewer.preview-enabled .edge:hover .preview {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .preview img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(140px, 38vw);
+    max-height: min(140px, 38vh);
+    outline: 1px solid rgb(58 54 48 / 12%);
+    outline-offset: -1px;
+  }
+
+  /* Un trait de papier doublé d'un halo sombre : lisible sur toute toile,
+     sans ombre ni bord épais. */
+  .preview-arrow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .preview-arrow-halo {
+    stroke: rgb(58 54 48 / 45%);
+    stroke-width: 3;
+  }
+
+  .preview-arrow-line {
+    stroke: var(--paper);
+    stroke-width: 1.25;
   }
 </style>

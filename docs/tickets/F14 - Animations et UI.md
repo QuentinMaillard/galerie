@@ -1,5 +1,5 @@
 ---
-status: En cours
+status: À vérifier
 type: feature
 order: 14
 depends_on:
@@ -83,10 +83,10 @@ image zoomée, la vignette ne s'affiche pas ; la flèche reste.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** S1 implémentée, constatée à la main puis commitée ; 255 tests verts, `tsc` et build OK.
+- **État (2026-12-09).** S1 et S2 implémentées, constat manuel de S2 attendu.
 - **Tranché.** Ghost en overlay WAAPI (220 ms ease-out, fondu 180 ms), géométrie pure dans `viewer/transition.ts` ; la visionneuse reste montée transparente et inerte pendant la sortie, démontée à la fin.
 - **Tranché.** La sortie part du rectangle réellement affiché (zoom et panneau compris) et transporte l'œuvre courante, car `App` ignore l'index après navigation.
 - **Tranché.** Une transition en vol bloque toute nouvelle sortie ; `Échap` pendant l'entrée ne fait rien. `prefers-reduced-motion` passe outre les durées.
-- **Tranché.** `.viewer.transitioning` cache aussi `.stage` : l'image plein écran n'apparaît plus derrière le ghost qui grandit.
-- **Tranché.** Le bouton de vignette porte une image en `aspect-ratio`, sans padding : le ghost part du même rectangle.
-- **Ensuite.** S2 : flèches aux bords, bande de survol et aperçu de la voisine.
+- **Tranché.** S2 : une flèche par bord, centrée ; la bande de survol est déduite du pointeur (96 px), sans overlay, donc zoom, glissement et double-clic restent intacts.
+- **Tranché.** L'aperçu (140 px, fondu 120 ms) remplace le glyphe et se tait panneau ouvert ou zoomé ; la flèche reste. Aux extrémités, aucun bord n'est rendu.
+- **Ensuite.** Constater S2 à la main, puis commit et revue.
