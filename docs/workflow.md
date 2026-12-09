@@ -194,6 +194,9 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 - **Le reviewer n'est jamais lancé automatiquement.** Il entre en scène quand
   l'utilisateur a validé `À vérifier` ; c'est cette validation qui ouvre
   `Code review`.
+- **À la fin de chaque phase, l'application se relance.** L'implémenteur ferme
+  toute instance encore ouverte, puis lance `npm run dev` et constate que la
+  fenêtre s'ouvre. Un démarrage qui échoue est un signal, pas un détail.
 - **Un seul ticket en `En cours`.** Un ticket `En pause` ne compte pas dans
   cette limite : c'est précisément sa fonction. Les états de contrôle —
   `Code review`, `À merge` — ne sont pas des files d'attente : on n'ouvre pas le
@@ -220,7 +223,8 @@ rediscute pas tous les trois mois. C'est le product-owner qui range.
 
 Décisions du 2026-12-08 (portes `Code review` et `À merge`) et du 2026-12-09
 (relecture du product-owner à l'entrée de `Prête`, contrôle des dépendances à
-la création d'une story et au démarrage d'un ticket, renommage des features en
-tickets et introduction du `type`). Les colonnes correspondantes vivent dans
-`docs/tickets.base` ; toute évolution de ce parcours se fait ici d'abord, puis
-se répercute dans `AGENTS.md` et `docs/roadmap.md`.
+la création d'une story et au démarrage d'un ticket, relance de l'application à
+la fin de chaque phase, renommage des features en tickets et introduction du
+`type`). Les colonnes correspondantes vivent dans `docs/tickets.base` ; toute
+évolution de ce parcours se fait ici d'abord, puis se répercute dans `AGENTS.md`
+et `docs/roadmap.md`.

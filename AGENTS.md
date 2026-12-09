@@ -103,6 +103,8 @@ No dark theme, no accounts, no cloud sync, no sharing, no image editing, no manu
 
 # Règles
 - Commande de lancement : npm run dev. Tests : npm test.
+- À la fin de chaque phase, fermer toute instance de l'application encore
+  ouverte, puis lancer `npm run dev` pour vérifier l'application.
 - Version packagée macOS : npm run package:mac, puis npm run open:mac (ou le
   `.app` dans `release/Galerie-darwin-arm64/`). Une seule instance peut tourner :
   relancer ramène la fenêtre existante au premier plan.
