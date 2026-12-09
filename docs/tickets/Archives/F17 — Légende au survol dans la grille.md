@@ -4,7 +4,7 @@ order: 17
 depends_on:
 epic: "[[EPIC 0 — La galerie contemplative]]"
 spec: §6.1
-status: Code review
+status: Livrée
 ---
 
 # F17 — Légende au survol dans la grille
@@ -41,18 +41,11 @@ virgule ni ligne vide.
 
 ## Synthèse de session
 
-**2026-12-09 — légende au survol et complément des métadonnées**
-- **État.** Implémenté sur `feat/affinages-galerie` ; ticket en `À vérifier`, le
-  critère attend le constat manuel.
-- **Tranché.** Dégradé bas en surimpression plutôt qu'une légende sous l'image :
-  la grille ne se décale pas.
-- **Tranché.** Titre depuis `XMP-dc:Title`, à défaut le nom du fichier ; artiste
-  et année sur la seconde ligne, champs vides omis.
-- **Tranché.** Le préchauffage écrit les champs absents depuis
-  `Artiste_Titre_Année` et marque l'index (`backfilled`) ; hors convention, rien
-  n'est inventé.
-- **Tranché.** `specs.md` §6.1 est amendée : la grille reste sans légende
-  permanente, mais autorise la légende au survol et au clavier.
+**2026-12-09 — légende au survol et remplissage atomique**
+- **État.** Revue signée, 306 tests verts, tsc et build OK ; livré sur `main`.
+- **Tranché.** Correction atomique lecture/écriture, parseur durci (suffixes de
+  copie, segment final ambigu) et reprise des échecs via `backfilled`.
+- **Tranché.** Légende bornée à deux lignes, exposée au clavier et aux lecteurs
+  d'écran.
 - **Ouvert.** Rien.
-- **Ensuite.** Constater le survol dans l'app, puis ouvrir `Code review`
-  (product-owner).
+- **Ensuite.** Rien.
