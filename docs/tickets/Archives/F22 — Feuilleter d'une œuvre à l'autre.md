@@ -86,9 +86,9 @@ chemin de navigation ; [[F20 — Grammaire des animations]] pour les jetons.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** F22 implémenté sur `feat/f22-feuillement` (issue de
-  F21 `282307b`) : 289 tests, `tsc` et build OK, constat utilisateur validé ;
-  revue et merge à faire.
+- **État (2026-12-09).** F22 livré sur `main` (`fbe65ef`) : revue groupée sans
+  bloquant, 291 tests verts, `tsc` et build OK, constat utilisateur validé ;
+  correctifs de revue en `0adb2d4`.
 - **Tranché.** Ticket séparé : F21 livre la navigation instantanée, F22 le
   passage animé ; la transition entre deux œuvres était hors périmètre de F14.
 - **Tranché.** Glissement court de 24 px + fondu, 280 ms `settle` sur les deux
@@ -106,4 +106,6 @@ chemin de navigation ; [[F20 — Grammaire des animations]] pour les jetons.
   balayage = une œuvre » de F21.
 - **Ouvert.** L'amplitude de 24 px est une intention ; elle peut être ajustée au
   constat sans rouvrir le périmètre, tant qu'elle reste courte.
-- **Ensuite.** Revue groupée de la session, correctifs, puis merge sur `main`.
+- **Ensuite.** Aucune. Réserve mineure acceptée : une interruption du feuilletage
+  peut repartir d'une opacité 1, non constatée à l'usage ; à traiter dans un
+  ticket dédié si elle devient visible.

@@ -122,7 +122,7 @@ toujours, et l'image reste dans la scène quand j'ouvre le panneau.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** F20 `Code review` sur `feat/f20-grammaire-animations` ; implémentation en quatre commits (`f9ba865`, `1778c65`, `b21fa6f`, `bfaaba3`) plus le test `bee42e3`. 267 tests verts, `tsc` et build OK. Constat manuel fait : l'utilisateur a jugé le résultat « parfait ».
+- **État (2026-12-09).** F20 livré sur `main` (`fbe65ef`) ; implémentation en quatre commits (`f9ba865`, `1778c65`, `b21fa6f`, `bfaaba3`) plus le test `bee42e3`, docs `38ad383`. 291 tests verts, `tsc` et build OK ; constat utilisateur « parfait ».
 - **Tranché.** La doctrine de `docs/grammaire-animations.md` fait foi : 120/200/280 ms, veille 700 ms, `settle`/`leave`, réduction de mouvement réactive à zéro.
 - **Tranché.** `motion.ts` porte les durées, courbes et la lecture réactive ; `global.css` les duplique en jetons verrouillés par un test de parité.
 - **Tranché.** Survols grille/timeline/barre à 120/200 ; panneau 280 et contenu 200/120 sans délai ; commandes 200/700 ; transition d'œuvre 280/280 et fondu 200 ; battement 560 en opacité seule.
@@ -130,4 +130,4 @@ toujours, et l'image reste dans la scène quand j'ouvre le panneau.
 - **Ouvert.** La revue de code reste groupée avec F14 et F17 avant la fusion sur `main` ; aucune correction d'implémentation identifiée à ce jour.
 - **Écart.** F14 et F17 restent `À vérifier` ; F21 « Naviguer d'un balayage horizontal » est `En cours`, débloquée par la clôture de F20.
 - **Écart (2026-12-09).** Le passage d'une œuvre à l'autre, demandé pour F21, est cadré dans [[F22 — Feuilleter d'une œuvre à l'autre]] : la grammaire gagne une ligne et une section, F20 n'est pas rouvert.
-- **Ensuite.** Revue de code du lot, corrections éventuelles, puis « À merge » et fusion.
+- **Ensuite.** Aucune ; F22 a repris la grammaire pour le feuilletage.

@@ -106,7 +106,7 @@ contour de focus.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** F14 `À vérifier` ; lot 1 (aperçu) commité en `2ea5fde`. 261 tests verts, `tsc` et build OK ; constat manuel attendu.
+- **État (2026-12-09).** F14 livré sur `main` (`fbe65ef`) ; S1 `041cf9a`, S2 `9b0d3d3`, aperçu `2ea5fde`. 291 tests verts, `tsc` et build OK, constat utilisateur validé.
 - **Tranché.** S2 : la bande de bord (96 px) est l'unique déclencheur, hors croix et bouton d'informations ; le disque et le glyphe se dissolvent en 120 ms, l'aperçu se pose en 400 ms (échelle 0,98 → 1 ancrée au bord extérieur), puis se retire en 120 ms.
 - **Tranché.** Aucune flèche dans la vignette ; le glyphe du disque reste la seule. Pas d'aperçu au clavier. La veille est suspendue dans toute la bande, et se relance en la quittant.
 - **Tranché.** Jetons `--dur-touch`, `--dur-ui`, `--ease-settle`, `--ease-leave` ajoutés à `global.css` ; l'aperçu les consomme. Le reste de la grammaire appartient à [[F20 — Grammaire des animations]], démarrée à la demande de l'utilisateur.
@@ -114,4 +114,4 @@ contour de focus.
 - **Corrigé pendant le constat.** Coins arrondis (4 px) sur la vignette d'aperçu ; son apparition passe de 200 à 400 ms.
 - **Ouvert.** Constater à la main le survol de la bande, l'immobilité, le clic sur l'aperçu, les extrémités, le panneau et le zoom ; vérifier la zone cliquable de l'aperçu au-delà de 96 px.
 - **Écart (2026-12-09).** F20 est `En cours` sur `feat/f20-grammaire-animations`, issue de F14, avant sa livraison ; la vérification de F14 couvrira aussi ce socle.
-- **Ensuite.** Constater F14 à la main, puis livrer ; F20 applique la grammaire au reste de l'application.
+- **Ensuite.** Aucune ; F20 a appliqué la grammaire au reste de l'application.

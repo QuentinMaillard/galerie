@@ -87,7 +87,7 @@ passage, sans dépendance technique.
 
 ## Synthèse de session
 
-- **État (2026-12-09).** Implémenté sur `feat/f21-balayage-horizontal` : module pur, intégration `FullscreenViewer`, 17 tests ciblés verts, 284 tests au total, `tsc` et build OK ; app relancée, constat trackpad attendu.
+- **État (2026-12-09).** F21 livré sur `main` (`fbe65ef`) : module pur, intégration `FullscreenViewer`, 17 tests ciblés, 291 tests au total, `tsc` et build OK, constat trackpad et enchaînement validés.
 - **Tranché.** Seuil 50 px accumulés, dominance horizontale 1,5, une œuvre par geste, silence de 150 ms ; `deltaX` positif = suivante en défilement naturel, sans compensation du réglage macOS.
 - **Tranché.** Image zoomée : aucune navigation ni déplacement ; panneau et commandes absorbent leurs gestes ; entrée/sortie de la visionneuse ignorées ; clavier inchangé.
 - **Tranché.** Une pause de plus de 150 ms oublie l'accumulation partielle ; un changement d'axe vide l'accumulation sans lever la garde.
@@ -97,4 +97,4 @@ passage, sans dépendance technique.
 - **Corrigé pendant le constat.** Un seul balayage sautait plusieurs œuvres : la garde de 150 ms est redevenue prioritaire sur le spike, qui ne peut plus déclencher avant sa fin. Test de non-répétition ajouté.
 - **Ouvert.** Sens réel de `deltaX` au trackpad, à confirmer au constat. F9 devra ignorer explicitement le geste pendant le diaporama.
 - **Tranché (2026-12-09).** L'animation de navigation demandée est cadrée dans [[F22 — Feuilleter d'une œuvre à l'autre]] (`Prête`), ticket séparé : F21 reste instantané et ne l'attend pas pour être constaté et commité.
-- **Ensuite.** Faire constater gauche/droite, enchaînement, seuil, zoom et panneau, puis passer en revue ; F22 suivra pour l'animation.
+- **Ensuite.** Aucune ; l'animation de navigation est livrée dans F22.

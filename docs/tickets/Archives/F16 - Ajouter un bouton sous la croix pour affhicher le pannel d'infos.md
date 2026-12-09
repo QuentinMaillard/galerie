@@ -44,9 +44,9 @@ même chose.
 ## Synthèse de session
 
 **2026-12-09 — constaté, revue différée avant le merge global**
-- **État.** Critère constaté à la main par l'utilisateur (« c'est très bien ») ;
-  ticket porté en `Code review`, 239 tests verts, `tsc --noEmit` et
-  `npm run build` passent.
+- **État (2026-12-09).** F16 livré sur `main` (`fbe65ef`) ; critère constaté à
+  la main par l'utilisateur (« c'est très bien »), 291 tests verts, `tsc --noEmit`
+  et `npm run build` passent.
 - **Tranché.** Pas de revue isolée maintenant et pas de passage `À merge` :
   cette porte exigerait une revue signée, ce qui serait un mensonge.
 - **Tranché.** Bouton « i » sous la croix dans `.controls`, `aria-expanded` /
@@ -55,5 +55,4 @@ même chose.
 - **Ouvert.** Commit sur `feat/f16-bouton-panneau`, empilée sur
   `feat/affinages-galerie` (`15e2a81`) ; à rebaser sur `main` après fusion de la
   branche de docs.
-- **Ensuite.** Revue groupée avec F17/affinages juste avant le merge global sur
-  `main`, corrections, puis `À merge`.
+- **Ensuite.** Aucune ; revue groupée faite, corrections et merge sur `main`.
