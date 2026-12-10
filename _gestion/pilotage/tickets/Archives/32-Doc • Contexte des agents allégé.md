@@ -1,5 +1,5 @@
 ---
-status: En cours
+status: Livrée
 top_prio: false
 depends_on: []
 epic:
@@ -65,19 +65,19 @@ et plus aucun ne dit seulement « lis l'AGENTS.md ».
 
 ## À vérifier
 
-- [ ] `AGENTS.md` fait 60 lignes ou moins et route vers `docs/WORKFLOW.md` et `docs/engineering/CONTEXT.md`.
-- [ ] `docs/engineering/CONTEXT.md` contient les Engineering Guidelines, les règles Git et la Definition of Done, sans perte.
-- [ ] `npm test` passe, dont les trois contrôles de `test/docs.test.ts`.
-- [ ] Aucun ticket vivant ne porte un `status` hors de `groupOrder`.
-- [ ] Chaque wikilink de `docs/` résout vers un fichier existant.
-- [ ] Les quatre agents nomment leurs fichiers d'entrée exacts.
-- [ ] `docs/WORKFLOW.md` est condensé sans perte normative : états, propriétaires, DoR, packet, archive et commit restent lisibles.
+- [x] `AGENTS.md` fait 60 lignes ou moins et route vers `docs/WORKFLOW.md` et `docs/engineering/CONTEXT.md`.
+- [x] `docs/engineering/CONTEXT.md` contient les Engineering Guidelines, les règles Git et la Definition of Done, sans perte.
+- [x] `npm test` passe, dont les contrôles de `test/docs.test.ts`.
+- [x] Aucun ticket vivant ne porte un `status` hors de `groupOrder`.
+- [x] Chaque wikilink de `docs/` résout vers un fichier existant.
+- [x] Les quatre agents nomment leurs fichiers d'entrée exacts.
+- [x] `docs/WORKFLOW.md` est condensé sans perte normative : états, propriétaires, DoR, packet, archive et commit restent lisibles.
 
 ## Synthèse de session
 
 **2026-12-10 — Allègement du contexte des agents**
-- **État.** Branche `doc/context-lean` : `AGENTS.md` (router), `docs/PRODUIT.md` (spec), `docs/WORKFLOW.md` (parcours), pilotage dans `_gestion/` ; liens, bases et test réalignés, 394 tests verts.
+- **État.** Livrée le 2026-12-10 : `AGENTS.md` (router), `docs/PRODUIT.md` (spec), `docs/WORKFLOW.md` (parcours), pilotage dans `_gestion/` ; liens, bases et test réalignés, 394 tests verts.
 - **Tranché.** Le router reste en anglais ; le détail français vit dans `docs/`. Le workflow garde toutes ses règles, seule la répétition tombe.
 - **Pendant le dev (hors story).** Refacto `docs/` faite par l'utilisateur : archives séparées, `_templates` et bases sous `_gestion/pilotage/` ; chemins hérités corrigés et test anti-legacy ajouté ; `.obsidian/templates.json` local réaligné.
 - **Ouvert.** `.obsidian/workspace.json` garde des onglets morts.
-- **Ensuite.** Relire, ouvrir un ticket de gestion pour la refacto `docs/`, puis autoriser la poussée.
+- **Ensuite.** Clos ; prochaine rétro après cinq tickets livrés depuis cette date.
