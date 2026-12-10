@@ -48,8 +48,14 @@ describe('SettingsStore', () => {
   it('isole les réglages par coffre', () => {
     const store = new SettingsStore(file)
     store.set(VAULT, { imageWidth: 400 })
+    store.set('/art/autre', { imageWidth: 220 })
 
-    expect(store.get('/art/autre')).toEqual(DEFAULT_VAULT_SETTINGS)
+    expect(store.get(VAULT)).toEqual({ ...DEFAULT_VAULT_SETTINGS, imageWidth: 400 })
+    expect(store.get('/art/autre')).toEqual({ ...DEFAULT_VAULT_SETTINGS, imageWidth: 220 })
+    expect(new SettingsStore(file).get(VAULT)).toEqual({
+      ...DEFAULT_VAULT_SETTINGS,
+      imageWidth: 400
+    })
   })
 
   it('tolère un fichier corrompu sans échouer', () => {

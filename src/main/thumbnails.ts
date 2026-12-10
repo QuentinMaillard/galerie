@@ -39,10 +39,15 @@ const pending = new Map<string, Promise<string>>()
 // que le dossier soit vidé et recréé pour ne pas écrire dans un cache jeté.
 let rebuilding: Promise<void> | null = null
 
+// Une requête déjà lancée mais pas encore inscrite dans `pending` échapperait
+// à cette attente : la génération lui fait recommencer après la purge.
+let generation = 0
+
 export async function rebuildThumbnailCache(): Promise<void> {
   if (rebuilding) {
     return rebuilding
   }
+  generation += 1
   rebuilding = (async () => {
     await Promise.allSettled([...pending.values()])
     clearCacheDir(thumbnailsDir())
@@ -55,9 +60,27 @@ export async function rebuildThumbnailCache(): Promise<void> {
 }
 
 export async function getOrCreateThumbnail(id: string): Promise<string> {
-  if (rebuilding) {
-    await rebuilding
+  for (;;) {
+    if (rebuilding) {
+      await rebuilding
+    }
+    const startedAt = generation
+    try {
+      const path = await createThumbnail(id)
+      if (startedAt === generation) {
+        return path
+      }
+    } catch (error) {
+      // Une reconstruction a pu vider le dossier sous nos pieds : on réessaie.
+      // Toute autre erreur remonte telle quelle.
+      if (startedAt === generation) {
+        throw error
+      }
+    }
   }
+}
+
+async function createThumbnail(id: string): Promise<string> {
   ensureCache()
 
   const source = getSourcePath(id)

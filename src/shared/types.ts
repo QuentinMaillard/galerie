@@ -143,8 +143,9 @@ export interface RendererApi {
   getVaultSettings(vaultPath: string): Promise<VaultSettings>
   setVaultSettings(vaultPath: string, patch: VaultSettingsPatch): Promise<VaultSettings>
   // Vide le cache dérivé des vignettes et le recrée : aucun fichier source
-  // n'est touché.
-  rebuildThumbnailCache(): Promise<void>
+  // n'est touché. Le coffre doit être celui qui est ouvert ; le cache, lui,
+  // est commun à tous les coffres.
+  rebuildThumbnailCache(vaultPath: string): Promise<void>
   onCatalogUpdated(listener: (update: CatalogUpdate) => void): () => void
   onLibraryUpdated(listener: (update: LibraryUpdate) => void): () => void
   onVaultUnavailable(listener: (update: VaultAvailability) => void): () => void

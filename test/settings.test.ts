@@ -67,11 +67,15 @@ describe('mergeVaultSettings', () => {
     })
   })
 
-  it('ignore un patch invalide et conserve l’état courant', () => {
+  it('revient au défaut quand le patch nomme une valeur invalide', () => {
     expect(mergeVaultSettings(current, { imageWidth: 'large' })).toEqual({
       slideshowSeconds: 5,
       imageWidth: DEFAULT_IMAGE_WIDTH
     })
+  })
+
+  it('conserve l’état courant quand le patch ne nomme aucun champ connu', () => {
+    expect(mergeVaultSettings(current, { theme: 'sombre' })).toEqual(current)
     expect(mergeVaultSettings(current, null)).toEqual(current)
   })
 

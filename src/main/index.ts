@@ -758,7 +758,8 @@ app.whenReady()
     }
   )
 
-  ipcMain.handle(IPC.rebuildThumbnailCache, (): Promise<void> => {
+  ipcMain.handle(IPC.rebuildThumbnailCache, (_event, vaultPath: unknown): Promise<void> => {
+    requireCurrentVault(vaultPath)
     return rebuildThumbnailCache()
   })
 

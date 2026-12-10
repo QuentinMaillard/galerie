@@ -38,7 +38,8 @@ const api: RendererApi = {
     ipcRenderer.invoke(IPC.getVaultSettings, vaultPath),
   setVaultSettings: (vaultPath: string, patch: VaultSettingsPatch) =>
     ipcRenderer.invoke(IPC.setVaultSettings, vaultPath, patch),
-  rebuildThumbnailCache: () => ipcRenderer.invoke(IPC.rebuildThumbnailCache),
+  rebuildThumbnailCache: (vaultPath: string) =>
+    ipcRenderer.invoke(IPC.rebuildThumbnailCache, vaultPath),
   onCatalogUpdated: (listener: (update: CatalogUpdate) => void) => {
     const handler = (_event: unknown, update: CatalogUpdate): void => listener(update)
     ipcRenderer.on(IPC.catalogUpdated, handler)

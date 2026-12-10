@@ -1,6 +1,7 @@
 import type { VaultSettings, VaultSettingsPatch } from '../shared/settings'
 import {
   DEFAULT_VAULT_SETTINGS,
+  isRecord,
   mergeVaultSettings,
   normalizeVaultSettings
 } from '../shared/settings'
@@ -12,10 +13,6 @@ interface SettingsFile {
 
 function emptyFile(): SettingsFile {
   return { vaults: {} }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function parseSettingsFile(parsed: unknown, file: string): SettingsFile | null {

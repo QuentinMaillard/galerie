@@ -16,6 +16,7 @@
   import ActiveChips from './ActiveChips.svelte'
   import ShortcutSheet from './ShortcutSheet.svelte'
   import SettingsSheet from './settings/SettingsSheet.svelte'
+  import { shortcutModifier } from './shortcuts'
   import {
     DEFAULT_VAULT_SETTINGS,
     normalizeImageWidth,
@@ -85,6 +86,9 @@
   // Copie figée à l'ouverture : aucune œuvre ne doit s'évaporer sous le regard
   // parce qu'un filtre ou une édition a changé la sélection.
   let viewerImages = $state<ImageEntry[]>([])
+  // Version appliquée à toutes les URL de vignette : incrémentée après une
+  // reconstruction du cache, elle survit aux mises à jour de la bibliothèque.
+  let thumbnailVersion = $state(0)
   let error = $state<string | null>(null)
   // État affiché (optimiste) et dernier état connu du fichier : une bascule
   // échouée revient à ce dernier, pas à l'inverse du clic.
@@ -198,9 +202,17 @@
   const bulkAllFavorites = $derived(
     selectedIds.size > 0 && [...selectedIds].every((id) => favorites.has(id))
   )
-  const timelineFiltered = $derived(filterImages(images, context, filters, query))
+  const versionedImages = $derived(
+    thumbnailVersion === 0
+      ? images
+      : images.map((image) => ({
+          ...image,
+          thumbUrl: `${image.thumbUrl.split('?')[0]}?v=${thumbnailVersion}`
+        }))
+  )
+  const timelineFiltered = $derived(filterImages(versionedImages, context, filters, query))
   const gridImages = $derived(
-    selectImages(images, context, { query, filters, sort, randomRanks })
+    selectImages(versionedImages, context, { query, filters, sort, randomRanks })
   )
   const timeline = $derived(buildTimeline(timelineFiltered))
   const selectionActive = $derived(query.trim() !== '' || hasActiveFilters(filters))
@@ -661,7 +673,7 @@
     settingsError = null
     try {
       const saved = await window.api.setVaultSettings(vaultPath, patch)
-      if (sourceFolder !== vaultPath || token !== settingsIntents) {
+      if (sourceFolder !== vaultPath) {
         return
       }
       persistedSettings = saved
@@ -686,28 +698,35 @@
 
   function openSettings(): void {
     settingsError = null
-    cacheState = 'idle'
+    // Une reconstruction en cours garde son état : la rouvrir ne doit pas
+    // faire croire qu'elle est terminée.
+    if (cacheState !== 'working') {
+      cacheState = 'idle'
+    }
     settingsOpen = true
   }
 
   async function rebuildCache(): Promise<void> {
-    if (cacheState === 'working') {
+    const vaultPath = sourceFolder
+    if (!vaultPath || cacheState === 'working') {
       return
     }
     cacheState = 'working'
     try {
-      await window.api.rebuildThumbnailCache()
+      await window.api.rebuildThumbnailCache(vaultPath)
+      if (sourceFolder !== vaultPath) {
+        return
+      }
       // Les URL de vignette n'ont pas changé : une version dans la requête
       // force Chromium à relire le cache reconstruit au lieu de sa copie.
-      const version = Date.now()
-      images = images.map((image) => ({
-        ...image,
-        thumbUrl: `${image.thumbUrl.split('?')[0]}?v=${version}`
-      }))
+      // Elle est portée par l'état, donc les mises à jour suivantes la gardent.
+      thumbnailVersion = Date.now()
       cacheState = 'done'
     } catch (cause) {
       console.error('Reconstruction du cache impossible', cause)
-      cacheState = 'failed'
+      if (sourceFolder === vaultPath) {
+        cacheState = 'failed'
+      }
     }
   }
 
@@ -1276,7 +1295,6 @@
   const revealLabel = navigator.userAgent.includes('Windows')
     ? 'Afficher le dossier dans l’Explorateur'
     : 'Afficher le dossier dans le Finder'
-  const shortcutModifier = navigator.userAgent.includes('Windows') ? 'Ctrl' : '⌘'
 </script>
 
 <div class="stage" inert={shortcutSheetOpen || settingsOpen}>
@@ -1714,6 +1732,7 @@
     class="write-failure"
     aria-live="polite"
     title="Réessayer l’enregistrement"
+    inert={settingsOpen || shortcutSheetOpen}
     onclick={retryFavorite}
   >
     non enregistré

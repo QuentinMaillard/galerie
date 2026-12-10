@@ -26,7 +26,7 @@ export const DEFAULT_VAULT_SETTINGS: VaultSettings = {
   imageWidth: DEFAULT_IMAGE_WIDTH
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

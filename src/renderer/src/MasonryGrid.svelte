@@ -1,12 +1,10 @@
 <script lang="ts">
   import MasonryItem from './MasonryItem.svelte'
   import type { ImageEntry, ImageMetadata } from '../../shared/types'
+  import { gridLayout } from './library/gridLayout'
 
-  // La grille doit honorer une largeur d'image réelle : `column-width` seul est
-  // une préférence que le navigateur étire pour remplir la fenêtre, ce qui rend
-  // le curseur muet entre deux paliers. On calcule donc le nombre de colonnes,
-  // puis on donne à la grille une largeur exacte (colonnes × largeur + gouttières).
-  const GAP = 28
+  // La grille doit honorer une largeur d'image réelle : le calcul des colonnes
+  // et de la largeur exacte vit dans `library/gridLayout.ts`, avec ses tests.
   const FRAME_PADDING = 32
 
   let {
@@ -49,8 +47,9 @@
     return () => observer.disconnect()
   })
 
-  const columns = $derived(Math.max(1, Math.floor((available + GAP) / (imageWidth + GAP))))
-  const gridWidth = $derived(Math.min(available, columns * imageWidth + (columns - 1) * GAP))
+  const layout = $derived(gridLayout(available, imageWidth))
+  const columns = $derived(layout.columns)
+  const gridWidth = $derived(layout.width)
 </script>
 
 <div class="frame" bind:this={frame}>
