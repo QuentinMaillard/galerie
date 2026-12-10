@@ -72,8 +72,11 @@ apparaissent sous les réglages, dans le même écran, sans personnalisation.
 
 ## Synthèse de session
 
-**État** — 10/12/2026 : les deux sections et les ajustements d'interface sont
-implémentés sur `feat/reglages` ; `npm run build`, `npm test` (432 tests) passent.
+**État** — 10/12/2026 : ticket en `À vérifier`, deux commits sur `feat/reglages`
+(`feat(reglages): régler le diaporama, les images et le cache`,
+`docs(pilotage): cadrer les réglages, la structure et les raccourcis`) ; build et
+432 tests verts. Revue indépendante rendue : aucun bloquant, corrections en cours
+(race de reconstruction, version des vignettes durable, `persistedSettings`).
 **Tranché** — réglages par coffre dans `userData/settings.json` (`SettingsStore`) ;
 curseur continu 180–960 px (une œuvre par ligne au maximum), pas de 10, grille et
 timeline (moitié) sans relance ; durée radios 3,5/5/10/20/30 s ; icône en haut à
@@ -81,7 +84,6 @@ droite, feuille unique, défilement bloqué, croix et Échap ; raccourcis listé
 suite des réglages (source partagée avec ⌘H) ; « Cache reconstruit. » ; aperçu de
 l'œuvre voisine au survol des flèches même panneau ouvert ; personnalisation des
 raccourcis reportée au ticket 34.
-**Ouvert** — le signalement « Échap ferme la visionneuse au lieu du panneau » ne
-se reproduit pas sur l'app fraîche (premier Échap ferme le panneau, second la
-visionneuse) ; à reconfirmer après merge.
-**Ensuite** — commits, review, merge.
+**Ouvert** — Échap non reproduit sur app fraîche (panneau puis visionneuse) ; à
+reconfirmer. Corrections de revue à finir, puis re-review ciblée.
+**Ensuite** — relancer tests, fusion fast-forward sur `main`, archiver le ticket.
