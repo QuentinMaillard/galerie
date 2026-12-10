@@ -1,10 +1,9 @@
 ---
-status: À vérifier
+status: Livrée
 top_prio: false
 depends_on: []
 epic:
 branch: refactor/audit-refacto-bornes
-branch_url:
 ---
 
 # 23-Refacto • Audit et refacto bornés
@@ -67,12 +66,10 @@ et `npm test` passe ; le diff ne contient que le lot annoncé.
 
 ## Synthèse de session
 
-**2026-12-10 — tous les lots livrés.** État : L1 persistance JSON, L2 empreinte
-d'index, L3 broadcasts, L4 handlers jumeaux et déclencheur de renommage, L10
-code mort, L5 re-clé du rendu, L6 brouillon des champs, L7 tri par date, L9
-erreurs silencieuses, L8 tests mutualisés et nettoyés ; dix commits sur
-`refactor/audit-refacto-bornes`, `npm test` 414/414, build vert, app relancée
-après chaque lot. Tranché : `indexedFileFromStat` dans `libraryIndex.ts` ; la
-garde `view !== 'grid'` de `selectAllVisible` est atteignable et conservée ;
-pas de `requestDeps` partagé, aucun doublon réel. Ouvert : revue non demandée.
-Ensuite : vérification manuelle, puis revue sur demande explicite.
+**2026-12-10 — livré.** État : ticket fusionné dans `main` en fast-forward
+(`66f472a`) puis poussé ; dix lots d'audit exécutés, `npm test` 414/414, build
+vert, app relancée après chaque lot. Tranché : `indexedFileFromStat` dans
+`libraryIndex.ts` ; garde `view !== 'grid'` de `selectAllVisible` conservée car
+atteignable ; pas de `requestDeps` partagé, aucun doublon réel. Ouvert : rien.
+Ensuite : aucun travail sur ce ticket ; la branche est supprimée, la trace reste
+dans `branch`.
