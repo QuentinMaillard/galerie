@@ -1,0 +1,2 @@
+- Liens entre peintures comme dans obsidian
+- Pouvoir creer moodboards à partir d'un tag, une collection sauvegardée selon un critère en somme, avec une vue canva pour disposer les oeuvres à sa guise
