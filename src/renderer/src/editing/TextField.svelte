@@ -6,6 +6,7 @@
   import { tick } from 'svelte'
   import KeyHints from './KeyHints.svelte'
   import SuggestionHint from './SuggestionHint.svelte'
+  import { EditableDraft } from './editableDraft.svelte'
   import type { FieldSuggestion } from './suggestion'
 
   let {
@@ -31,32 +32,26 @@
   } = $props()
 
   const id = `editable-${++nextId}`
-  // Le brouillon ne suit la valeur du parent qu'à l'initialisation et quand le
-  // champ n'est ni focalisé ni modifié.
-  // svelte-ignore state_referenced_locally
-  let draft = $state(value)
-  let focused = $state(false)
-  let failed = $state(false)
-  // Tant qu'une saisie diffère du fichier, une lecture tardive ne doit pas
-  // l'écraser ; après succès, la valeur du parent rattrape le brouillon.
-  let dirty = $state(false)
   let titleEl = $state<HTMLTextAreaElement>()
   let inputEl = $state<HTMLInputElement>()
-  const hintsVisible = $derived(focused || dirty || failed)
 
+  const editable = new EditableDraft({
+    value: () => value,
+    disabled: () => disabled,
+    oncommit: (next) => oncommit(next),
+    blur: () => (titleEl ?? inputEl)?.blur(),
+    errorLabel: 'Champ non enregistré'
+  })
+
+  // Le brouillon ne suit la valeur du parent que tant que rien n'a été saisi.
   $effect(() => {
-    // Si les métadonnées arrivent après le montage du champ, le titre doit
-    // apparaître même si l'utilisateur a déjà cliqué dedans : seule une saisie
-    // réelle (dirty) protège le brouillon.
-    if (!dirty) {
-      draft = value
-    }
+    editable.sync()
   })
 
   // Un titre long doit rester entièrement lisible : le textarea grandit avec
   // son contenu au lieu de défiler horizontalement.
   $effect(() => {
-    draft
+    editable.draft
     void tick().then(() => {
       if (!titleEl) {
         return
@@ -65,52 +60,6 @@
       titleEl.style.height = `${titleEl.scrollHeight}px`
     })
   })
-
-  async function commit(force = false): Promise<void> {
-    if (disabled || (!force && draft === value)) {
-      return
-    }
-    const submitted = draft
-    failed = false
-    try {
-      await oncommit(submitted)
-      if (draft === submitted) {
-        dirty = false
-      }
-    } catch (error) {
-      console.error('Champ non enregistré', error)
-      failed = true
-    }
-  }
-
-  function blurActive(): void {
-    ;(titleEl ?? inputEl)?.blur()
-  }
-
-  async function validate(): Promise<void> {
-    await commit()
-    if (!failed) {
-      blurActive()
-    }
-  }
-
-  function cancel(): void {
-    draft = value
-    dirty = false
-    failed = false
-    blurActive()
-  }
-
-  function onkeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      void validate()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancel()
-    }
-  }
 </script>
 
 <div class="field" class:title-field={variant === 'title'}>
@@ -121,16 +70,13 @@
       aria-label="Titre"
       rows="1"
       {disabled}
-      bind:value={draft}
+      bind:value={editable.draft}
       bind:this={titleEl}
       {placeholder}
-      onfocus={() => (focused = true)}
-      onblur={() => (focused = false)}
-      oninput={() => {
-        failed = false
-        dirty = draft !== value
-      }}
-      {onkeydown}
+      onfocus={() => (editable.focused = true)}
+      onblur={() => (editable.focused = false)}
+      oninput={editable.touch}
+      onkeydown={editable.onkeydown}
     ></textarea>
   {:else}
     <label class="label" for={id}>{label}</label>
@@ -139,28 +85,30 @@
       class="text-input"
       type="text"
       {disabled}
-      bind:value={draft}
+      bind:value={editable.draft}
       bind:this={inputEl}
       {placeholder}
       list={listId}
-      onfocus={() => (focused = true)}
-      onblur={() => (focused = false)}
-      oninput={() => {
-        failed = false
-        dirty = draft !== value
-      }}
-      {onkeydown}
+      onfocus={() => (editable.focused = true)}
+      onblur={() => (editable.focused = false)}
+      oninput={editable.touch}
+      onkeydown={editable.onkeydown}
     />
   {/if}
 
-  <KeyHints visible={hintsVisible} {disabled} onenter={validate} onescape={cancel} />
+  <KeyHints
+    visible={editable.hintsVisible}
+    {disabled}
+    onenter={editable.validate}
+    onescape={editable.cancel}
+  />
 
-  {#if focused && suggestion}
+  {#if editable.focused && suggestion}
     <SuggestionHint {suggestion} />
   {/if}
 
-  {#if failed}
-    <button type="button" class="retry" onclick={() => void commit(true)}>
+  {#if editable.failed}
+    <button type="button" class="retry" onclick={() => void editable.commit(true)}>
       non enregistré
     </button>
   {/if}

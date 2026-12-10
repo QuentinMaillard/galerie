@@ -1,5 +1,6 @@
 <script lang="ts">
   import KeyHints from './KeyHints.svelte'
+  import { EditableDraft } from './editableDraft.svelte'
 
   let {
     value,
@@ -11,63 +12,20 @@
     oncommit: (value: string) => Promise<void>
   } = $props()
 
-  // Le brouillon ne suit la valeur du parent qu'à l'initialisation et quand le
-  // champ n'est ni focalisé ni modifié.
-  // svelte-ignore state_referenced_locally
-  let draft = $state(value)
-  let focused = $state(false)
-  let failed = $state(false)
-  let dirty = $state(false)
+  let textareaEl = $state<HTMLTextAreaElement>()
 
-  $effect(() => {
-    if (!dirty) {
-      draft = value
-    }
+  const editable = new EditableDraft({
+    value: () => value,
+    disabled: () => disabled,
+    oncommit: (next) => oncommit(next),
+    blur: () => textareaEl?.blur(),
+    errorLabel: 'Commentaire non enregistré'
   })
 
-  async function commit(force = false): Promise<void> {
-    if (disabled || (!force && draft === value)) {
-      return
-    }
-    const submitted = draft
-    failed = false
-    try {
-      await oncommit(submitted)
-      if (draft === submitted) {
-        dirty = false
-      }
-    } catch (error) {
-      console.error('Commentaire non enregistré', error)
-      failed = true
-    }
-  }
-
-  async function validate(): Promise<void> {
-    await commit()
-    if (!failed) {
-      textareaEl?.blur()
-    }
-  }
-
-  function cancel(): void {
-    draft = value
-    dirty = false
-    failed = false
-    textareaEl?.blur()
-  }
-
-  function onkeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      void validate()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancel()
-    }
-  }
-
-  let textareaEl = $state<HTMLTextAreaElement>()
+  // Le brouillon ne suit la valeur du parent que tant que rien n'a été saisi.
+  $effect(() => {
+    editable.sync()
+  })
 </script>
 
 <div class="field">
@@ -75,26 +33,28 @@
   <textarea
     id="viewer-comment"
     bind:this={textareaEl}
-    bind:value={draft}
+    bind:value={editable.draft}
     rows="3"
     {disabled}
     placeholder={disabled ? '…' : 'Ce que l’œuvre laisse'}
-    onfocus={() => (focused = true)}
+    onfocus={() => (editable.focused = true)}
     onblur={() => {
-      focused = false
-      void commit()
+      editable.focused = false
+      void editable.commit()
     }}
-    oninput={() => {
-      failed = false
-      dirty = draft !== value
-    }}
-    {onkeydown}
+    oninput={editable.touch}
+    onkeydown={editable.onkeydown}
   ></textarea>
 
-  <KeyHints visible={focused || dirty || failed} {disabled} onenter={validate} onescape={cancel} />
+  <KeyHints
+    visible={editable.hintsVisible}
+    {disabled}
+    onenter={editable.validate}
+    onescape={editable.cancel}
+  />
 
-  {#if failed}
-    <button type="button" class="retry" onclick={() => void commit(true)}>
+  {#if editable.failed}
+    <button type="button" class="retry" onclick={() => void editable.commit(true)}>
       non enregistré
     </button>
   {/if}
