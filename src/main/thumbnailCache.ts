@@ -22,6 +22,13 @@ export function prepareCacheDir(dir: string, spec: string): void {
   writeFileSync(marker, spec)
 }
 
+// Vide un dossier de cache et le recrée vide. Utilisé pour reconstruire les
+// vignettes sans toucher aux fichiers source.
+export function clearCacheDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+}
+
 // Clé du fichier de vignette : le cache doit suivre le fichier source (chemin,
 // taille, mtime), pas l'identité de l'œuvre. Deux racines différentes ne
 // partagent donc jamais une vignette, et un remplacement externe invalide

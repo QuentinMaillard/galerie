@@ -1,4 +1,6 @@
 // Le dossier est l'identité d'un coffre ; le nom n'est qu'une étiquette.
+import type { VaultSettings, VaultSettingsPatch } from './settings'
+
 export interface Vault {
   path: string
   name: string
@@ -138,6 +140,11 @@ export interface RendererApi {
   getVocabulary(vaultPath: string): Promise<Vocabulary>
   listFavorites(vaultPath: string): Promise<string[]>
   setFavorite(vaultPath: string, id: string, favorite: boolean): Promise<void>
+  getVaultSettings(vaultPath: string): Promise<VaultSettings>
+  setVaultSettings(vaultPath: string, patch: VaultSettingsPatch): Promise<VaultSettings>
+  // Vide le cache dérivé des vignettes et le recrée : aucun fichier source
+  // n'est touché.
+  rebuildThumbnailCache(): Promise<void>
   onCatalogUpdated(listener: (update: CatalogUpdate) => void): () => void
   onLibraryUpdated(listener: (update: LibraryUpdate) => void): () => void
   onVaultUnavailable(listener: (update: VaultAvailability) => void): () => void
@@ -164,5 +171,8 @@ export const IPC = {
   writeMetadata: 'metadata:write',
   getVocabulary: 'vocabulary:get',
   listFavorites: 'favorites:list',
-  setFavorite: 'favorite:set'
+  setFavorite: 'favorite:set',
+  getVaultSettings: 'settings:get',
+  setVaultSettings: 'settings:set',
+  rebuildThumbnailCache: 'thumbnails:rebuild'
 } as const

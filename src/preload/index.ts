@@ -9,6 +9,7 @@ import type {
   VaultAvailability,
   Vocabulary
 } from '../shared/types'
+import type { VaultSettingsPatch } from '../shared/settings'
 
 const api: RendererApi = {
   getVaults: () => ipcRenderer.invoke(IPC.getVaults),
@@ -33,6 +34,11 @@ const api: RendererApi = {
   listFavorites: (vaultPath: string) => ipcRenderer.invoke(IPC.listFavorites, vaultPath),
   setFavorite: (vaultPath: string, id: string, favorite: boolean) =>
     ipcRenderer.invoke(IPC.setFavorite, vaultPath, id, favorite),
+  getVaultSettings: (vaultPath: string) =>
+    ipcRenderer.invoke(IPC.getVaultSettings, vaultPath),
+  setVaultSettings: (vaultPath: string, patch: VaultSettingsPatch) =>
+    ipcRenderer.invoke(IPC.setVaultSettings, vaultPath, patch),
+  rebuildThumbnailCache: () => ipcRenderer.invoke(IPC.rebuildThumbnailCache),
   onCatalogUpdated: (listener: (update: CatalogUpdate) => void) => {
     const handler = (_event: unknown, update: CatalogUpdate): void => listener(update)
     ipcRenderer.on(IPC.catalogUpdated, handler)

@@ -4,7 +4,7 @@ import { existsSync, renameSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import sharp from 'sharp'
 import { getSourcePath } from './registry'
-import { prepareCacheDir, thumbnailCacheKey } from './thumbnailCache'
+import { prepareCacheDir, thumbnailCacheKey, clearCacheDir } from './thumbnailCache'
 
 // 960 px couvre une colonne de 300 px CSS sur un écran 2x, avec de la marge.
 const THUMB_WIDTH = 960
@@ -35,7 +35,29 @@ function cachePath(key: string): string {
 
 const pending = new Map<string, Promise<string>>()
 
+// Une reconstruction en cours bloque les nouvelles demandes : elles attendent
+// que le dossier soit vidé et recréé pour ne pas écrire dans un cache jeté.
+let rebuilding: Promise<void> | null = null
+
+export async function rebuildThumbnailCache(): Promise<void> {
+  if (rebuilding) {
+    return rebuilding
+  }
+  rebuilding = (async () => {
+    await Promise.allSettled([...pending.values()])
+    clearCacheDir(thumbnailsDir())
+    prepared = false
+    ensureCache()
+  })().finally(() => {
+    rebuilding = null
+  })
+  return rebuilding
+}
+
 export async function getOrCreateThumbnail(id: string): Promise<string> {
+  if (rebuilding) {
+    await rebuilding
+  }
   ensureCache()
 
   const source = getSourcePath(id)

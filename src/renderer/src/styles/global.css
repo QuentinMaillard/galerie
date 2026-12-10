@@ -67,9 +67,7 @@ img {
 }
 
 .masonry {
-  column-width: 300px;
   column-gap: 28px;
-  padding: 32px;
 }
 
 .item {

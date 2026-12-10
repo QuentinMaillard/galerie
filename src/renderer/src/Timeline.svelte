@@ -81,7 +81,7 @@
   }
 
   .thumb {
-    width: 150px;
+    width: calc(var(--image-width, 300px) / 2);
     padding: 0;
     background: none;
     border: 0;

@@ -15,6 +15,13 @@
   import VaultMenu from './VaultMenu.svelte'
   import ActiveChips from './ActiveChips.svelte'
   import ShortcutSheet from './ShortcutSheet.svelte'
+  import SettingsSheet from './settings/SettingsSheet.svelte'
+  import {
+    DEFAULT_VAULT_SETTINGS,
+    normalizeImageWidth,
+    normalizeSlideSeconds
+  } from '../../shared/settings'
+  import type { VaultSettings, VaultSettingsPatch } from '../../shared/settings'
   import { buildTimeline } from './timeline/grouping'
   import { bulkChanges } from './library/bulkEdit'
   import type { BulkAction } from './library/bulkEdit'
@@ -61,6 +68,17 @@
   let metadata = $state(new SvelteMap<string, ImageMetadata>())
   let view = $state<'grid' | 'timeline'>('grid')
   let shortcutSheetOpen = $state(false)
+  // Réglages du coffre : préférences d'affichage, jamais une donnée de l'œuvre.
+  // `settings` est l'état affiché (le curseur le bouge sans écrire), et
+  // `persistedSettings` le dernier état réellement enregistré.
+  let settingsOpen = $state(false)
+  let settings = $state<VaultSettings>({ ...DEFAULT_VAULT_SETTINGS })
+  let persistedSettings = $state<VaultSettings>({ ...DEFAULT_VAULT_SETTINGS })
+  let settingsError = $state<string | null>(null)
+  // Une réponse d'enregistrement plus ancienne qu'une autre ne doit ni écraser
+  // l'état courant ni restaurer un réglage déjà remplacé.
+  let settingsIntents = 0
+  let cacheState = $state<'idle' | 'working' | 'done' | 'failed'>('idle')
   let viewerIndex = $state<number | null>(null)
   // La visionneuse suit l'ordre de la vue qui l'a ouverte : grille ou timeline.
   let viewerSource = $state<'grid' | 'timeline'>('grid')
@@ -220,6 +238,19 @@
     favoritesOnly
     sourceFolder
     untrack(() => selectedIds.clear())
+  })
+
+  // Les feuilles couvrent la vue : la galerie derrière ne défile plus tant
+  // qu'elles sont ouvertes.
+  $effect(() => {
+    if (!settingsOpen && !shortcutSheetOpen) {
+      return
+    }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
   })
 
   // Une œuvre qui quitte la grille (filtre, édition, suppression) quitte aussi
@@ -393,6 +424,15 @@
         event.preventDefault()
         event.stopImmediatePropagation()
         shortcutSheetOpen = false
+      }
+      return
+    }
+
+    if (settingsOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        settingsOpen = false
       }
       return
     }
@@ -582,6 +622,93 @@
     dismissedSuggestions.clear()
     clearSelection()
     clearBulkFailure()
+  }
+
+  function resetSettings(): void {
+    settings = { ...DEFAULT_VAULT_SETTINGS }
+    persistedSettings = { ...DEFAULT_VAULT_SETTINGS }
+    settingsError = null
+    cacheState = 'idle'
+  }
+
+  async function loadVaultSettings(vaultPath: string): Promise<void> {
+    try {
+      const loaded = await window.api.getVaultSettings(vaultPath)
+      if (sourceFolder !== vaultPath) {
+        return
+      }
+      settings = loaded
+      persistedSettings = loaded
+      settingsError = null
+    } catch (cause) {
+      // Les réglages sont une commodité : leur échec ne bloque jamais la
+      // galerie, on repart simplement des valeurs par défaut.
+      console.error('Réglages illisibles', cause)
+      if (sourceFolder === vaultPath) {
+        resetSettings()
+      }
+    }
+  }
+
+  // L'interface bouge d'abord, le disque suit à la fin du geste. Un échec
+  // ramène à la dernière valeur connue plutôt que de laisser croire au succès.
+  async function saveSettings(patch: VaultSettingsPatch): Promise<void> {
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      return
+    }
+    const token = ++settingsIntents
+    settingsError = null
+    try {
+      const saved = await window.api.setVaultSettings(vaultPath, patch)
+      if (sourceFolder !== vaultPath || token !== settingsIntents) {
+        return
+      }
+      persistedSettings = saved
+    } catch (cause) {
+      if (sourceFolder !== vaultPath || token !== settingsIntents) {
+        return
+      }
+      console.error('Réglage non enregistré', cause)
+      settings = persistedSettings
+      settingsError = 'Réglage non enregistré.'
+    }
+  }
+
+  function previewImageWidth(width: number): void {
+    settings = { ...settings, imageWidth: normalizeImageWidth(width) }
+  }
+
+  function chooseSlideshow(seconds: number): void {
+    settings = { ...settings, slideshowSeconds: normalizeSlideSeconds(seconds) }
+    void saveSettings({ slideshowSeconds: seconds })
+  }
+
+  function openSettings(): void {
+    settingsError = null
+    cacheState = 'idle'
+    settingsOpen = true
+  }
+
+  async function rebuildCache(): Promise<void> {
+    if (cacheState === 'working') {
+      return
+    }
+    cacheState = 'working'
+    try {
+      await window.api.rebuildThumbnailCache()
+      // Les URL de vignette n'ont pas changé : une version dans la requête
+      // force Chromium à relire le cache reconstruit au lieu de sa copie.
+      const version = Date.now()
+      images = images.map((image) => ({
+        ...image,
+        thumbUrl: `${image.thumbUrl.split('?')[0]}?v=${version}`
+      }))
+      cacheState = 'done'
+    } catch (cause) {
+      console.error('Reconstruction du cache impossible', cause)
+      cacheState = 'failed'
+    }
   }
 
   // Rechoisir « aléatoire » re-tire ; tout le reste conserve les rangs déjà
@@ -917,6 +1044,9 @@
       vault = result.vault
       missingVaultPath = null
       vaultMissing = false
+      // Chargés avant la grille pour que la largeur soit déjà la bonne, sans
+      // reflow visible à l'arrivée des images.
+      await loadVaultSettings(result.vault.path)
       images = result.images
       window.scrollTo({ top: 0 })
 
@@ -1119,6 +1249,7 @@
       pending.clear()
       intents.clear()
       resetLibrary()
+      resetSettings()
     } catch (cause) {
       console.error('Retrait du coffre impossible', cause)
       error = 'Impossible de retirer ce coffre.'
@@ -1148,7 +1279,7 @@
   const shortcutModifier = navigator.userAgent.includes('Windows') ? 'Ctrl' : '⌘'
 </script>
 
-<div class="stage" inert={shortcutSheetOpen}>
+<div class="stage" inert={shortcutSheetOpen || settingsOpen}>
   {#if loading}
     <div class="screen" in:screen out:screen>
       <div class="state">Chargement…</div>
@@ -1179,7 +1310,11 @@
   <!-- La vue reste montée pour conserver le défilement, mais elle est inerte
        tant que la visionneuse est ouverte : ni tabulation ni clic ne doivent
        l'atteindre par-dessous. -->
-  <div class="library" inert={viewerIndex !== null}>
+  <div
+    class="library"
+    style:--image-width={`${settings.imageWidth}px`}
+    inert={viewerIndex !== null}
+  >
     <nav class="topbar" aria-label="Vues">
       <button
         type="button"
@@ -1277,6 +1412,19 @@
             />
           </svg>
         </button>
+        <button
+          type="button"
+          class="settings"
+          title="Réglages"
+          aria-label="Réglages"
+          onclick={openSettings}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 5h12M2 11h12" fill="none" stroke="currentColor" stroke-width="1" />
+            <circle cx="6" cy="5" r="1.6" fill="currentColor" />
+            <circle cx="10.5" cy="11" r="1.6" fill="currentColor" />
+          </svg>
+        </button>
       </div>
     </nav>
 
@@ -1324,6 +1472,7 @@
         {metadata}
         {favorites}
         selected={selectedIds}
+        imageWidth={settings.imageWidth}
         {emptyLabel}
         onopen={(index, element) => openViewer('grid', index, element)}
         onfavoritetoggle={toggleFavorite}
@@ -1516,6 +1665,7 @@
       catalog={metadata}
       index={viewerIndex}
       showAddedPeriod={viewerSource === 'timeline'}
+      slideSeconds={settings.slideshowSeconds}
       folderFilter={folder}
       dismissedSuggestions={dismissedSuggestions}
       transitioning={transition?.direction === 'enter'}
@@ -1542,6 +1692,19 @@
     {/key}
   {/if}
 </div>
+
+<SettingsSheet
+  open={settingsOpen}
+  {settings}
+  error={settingsError}
+  {cacheState}
+  inert={shortcutSheetOpen}
+  onclose={() => (settingsOpen = false)}
+  onslideshow={chooseSlideshow}
+  onwidthinput={previewImageWidth}
+  onwidthcommit={(width) => void saveSettings({ imageWidth: width })}
+  onrebuild={() => void rebuildCache()}
+/>
 
 <ShortcutSheet open={shortcutSheetOpen} onclose={() => (shortcutSheetOpen = false)} />
 
@@ -1702,7 +1865,7 @@
     grid-template-columns: 1fr auto 1fr;
     gap: 18px;
     align-items: center;
-    padding: 14px 32px 6px;
+    padding: 22px 32px 10px;
     background: var(--paper);
   }
 
@@ -1829,9 +1992,14 @@
     outline-offset: 2px;
   }
 
-  .topbar .finder {
+  .topbar .finder,
+  .topbar .settings {
     display: inline-flex;
     align-items: center;
+  }
+
+  .topbar .settings {
+    padding: 2px;
   }
 
   .topbar .finder:disabled {

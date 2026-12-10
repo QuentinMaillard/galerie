@@ -3,6 +3,8 @@ import { basename, extname, join, relative, sep } from 'node:path'
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { VaultStore } from './vaultStore'
+import { SettingsStore } from './settingsStore'
+import { rebuildThumbnailCache } from './thumbnails'
 import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
 import type { ScannedImage } from './scanner'
 import { LibraryIndex, indexedFileFromStat, type IndexedFile, type StoredEntry } from './libraryIndex'
@@ -39,6 +41,7 @@ import { VocabularyCache } from './vocabularyCache'
 import { warmCatalog } from './catalogWarmup'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
+import type { VaultSettings, VaultSettingsPatch } from '../shared/settings'
 import type {
   Vault,
   VaultSetup,
@@ -78,6 +81,7 @@ function defaultVaultFolder(): string {
 let favoriteCache: FavoriteCache | null = null
 let vocabularyCache: VocabularyCache | null = null
 let vaultStore: VaultStore | null = null
+let settingsStore: SettingsStore | null = null
 // Le coffre ouvert gouverne toutes les lectures et écritures. Les identifiants
 // d'œuvre sont relatifs à la racine : deux coffres peuvent porter le même id,
 // d'où la vérification du chemin à chaque demande.
@@ -109,6 +113,11 @@ function getLibraryIndex(): LibraryIndex {
 function getVaultStore(): VaultStore {
   vaultStore ??= new VaultStore(join(app.getPath('userData'), 'vaults.json'))
   return vaultStore
+}
+
+function getSettingsStore(): SettingsStore {
+  settingsStore ??= new SettingsStore(join(app.getPath('userData'), 'settings.json'))
+  return settingsStore
 }
 
 // Une demande d'écriture ou de lecture porte le coffre qu'elle visait. Si
@@ -735,6 +744,22 @@ app.whenReady()
   ipcMain.handle(IPC.getVaults, (): VaultSetup => {
     const store = getVaultStore()
     return { vaults: store.list(), lastVaultPath: store.lastOpenedPath() }
+  })
+
+  ipcMain.handle(IPC.getVaultSettings, (_event, vaultPath: unknown): VaultSettings => {
+    return getSettingsStore().get(requireCurrentVault(vaultPath))
+  })
+
+  ipcMain.handle(
+    IPC.setVaultSettings,
+    (_event, vaultPath: unknown, patch: unknown): VaultSettings => {
+      const folder = requireCurrentVault(vaultPath)
+      return getSettingsStore().set(folder, patch as VaultSettingsPatch)
+    }
+  )
+
+  ipcMain.handle(IPC.rebuildThumbnailCache, (): Promise<void> => {
+    return rebuildThumbnailCache()
   })
 
   ipcMain.handle(IPC.chooseVaultFolder, async (): Promise<ChooseVaultResult> => {

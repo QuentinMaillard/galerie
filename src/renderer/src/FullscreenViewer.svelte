@@ -60,6 +60,7 @@
     favorites,
     catalog,
     showAddedPeriod,
+    slideSeconds,
     folderFilter = null,
     dismissedSuggestions,
     transitioning = false,
@@ -79,6 +80,8 @@
     // d'être relue et complétée à chaque navigation.
     catalog: ReadonlyMap<string, ImageMetadata>
     showAddedPeriod: boolean
+    // Durée d'une œuvre en diaporama, choisie dans les réglages du coffre.
+    slideSeconds: number
     // Le filtre dossier actif est le lieu de la vue d'où l'on a ouvert l'œuvre.
     // À défaut, la suggestion vient du dossier parent immédiat du fichier.
     folderFilter?: string | null
@@ -269,7 +272,9 @@
     current < images.length - 1 ? images[current + 1] : undefined
   )
   // L'aperçu se tait dès que le regard est occupé ailleurs ; la flèche reste.
-  const previewAllowed = $derived(scale === 1 && !panelOpen)
+  // L'aperçu reste offert panneau ouvert : la flèche est déjà décalée au bord de
+  // la scène, l'aperçu se pose donc à gauche du panneau, jamais dessus.
+  const previewAllowed = $derived(scale === 1)
   const previewEdge = $derived(previewAllowed ? hoverEdge : null)
 
   // Une suppression ou un déplacement externe peut changer la série sous la
@@ -363,7 +368,7 @@
       }
       move(1, { fade: true, loop: true })
       scheduleSlideshow()
-    }, slideDurationMs())
+    }, slideDurationMs(slideSeconds))
   }
 
   function startSlideshow(): void {
@@ -859,6 +864,13 @@
       return
     }
     const target = event.target
+    // Le panneau occupe le bord droit : le survoler ne doit pas allumer la
+    // flèche « suivante » cachée derrière lui.
+    if (target instanceof Element && target.closest('#viewer-info-panel')) {
+      hoverEdge = null
+      wake()
+      return
+    }
     if (
       target instanceof Element &&
       target.closest('.control') &&
@@ -868,10 +880,10 @@
       wake()
       return
     }
-    // L'aperçu déborde de la bande : tant que le pointeur est dessus, le bord
-    // reste actif et le clic peut naviguer.
+    // L'aperçu déborde de la bande : tant que le pointeur est sur la flèche ou
+    // sur l'aperçu lui-même, le bord reste actif et le clic peut naviguer.
     if (target instanceof Element) {
-      const edge = target.closest('.preview')?.closest('.edge')
+      const edge = target.closest('.edge')
       if (edge) {
         hoverEdge = edge.classList.contains('previous') ? 'previous' : 'next'
         wake()
@@ -931,8 +943,8 @@
     return () => clearTimeout(panelClampTimer)
   })
 
-  // Panneau ouvert ou image zoomée : l'aperçu disparaît et la bande ne retient
-  // plus l'interface. Le minuteur reprend son cours.
+  // Image zoomée : l'aperçu disparaît et la bande ne retient plus l'interface.
+  // Le minuteur reprend son cours. Panneau ouvert, l'aperçu reste offert.
   $effect(() => {
     if (!previewAllowed && hoverEdge !== null) {
       hoverEdge = null
