@@ -144,6 +144,27 @@ function fingerprint(size: number, mtimeMs: number): string {
   return `${size}:${Math.round(mtimeMs)}`
 }
 
+// Champs qu'une entrée recopie du fichier scanné. Les dimensions ne sont
+// reportées que lorsqu'elles sont connues : un scan sans dimensions ne doit pas
+// effacer celles déjà mémorisées.
+function fileFields(
+  file: IndexedFile
+): Pick<StoredEntry, 'id' | 'size' | 'mtimeMs' | 'width' | 'height'> {
+  const fields: Pick<
+    StoredEntry,
+    'id' | 'size' | 'mtimeMs' | 'width' | 'height'
+  > = {
+    id: file.id,
+    size: file.size,
+    mtimeMs: Math.round(file.mtimeMs)
+  }
+  if (file.width !== undefined && file.height !== undefined) {
+    fields.width = file.width
+    fields.height = file.height
+  }
+  return fields
+}
+
 // L'index fait deux choses indissociables : retrouver la date de première
 // détection d'un fichier, y compris après un déplacement, et garder les
 // métadonnées déjà lues pour ne pas repayer exiftool à chaque lancement. Le
@@ -234,16 +255,10 @@ export class LibraryIndex {
 
     const reconciled = files.map((file) => {
       const entry: StoredEntry = {
-        id: file.id,
+        ...fileFields(file),
         path: file.path,
-        size: file.size,
-        mtimeMs: Math.round(file.mtimeMs),
         addedAt:
           dates.get(file.path) ?? addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
-      }
-      if (file.width !== undefined && file.height !== undefined) {
-        entry.width = file.width
-        entry.height = file.height
       }
       const metadata = preserved.get(file.path)
       if (metadata) {
@@ -395,13 +410,7 @@ export class LibraryIndex {
       ) {
         return false
       }
-      existing.id = file.id
-      existing.size = file.size
-      existing.mtimeMs = Math.round(file.mtimeMs)
-      if (file.width !== undefined && file.height !== undefined) {
-        existing.width = file.width
-        existing.height = file.height
-      }
+      Object.assign(existing, fileFields(file))
       existing.metadata = metadata
       if (markBackfilled) {
         existing.backfilled = true
@@ -410,16 +419,10 @@ export class LibraryIndex {
     }
 
     const entry: StoredEntry = {
-      id: file.id,
+      ...fileFields(file),
       path: file.path,
-      size: file.size,
-      mtimeMs: Math.round(file.mtimeMs),
       addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, Date.now()),
       metadata
-    }
-    if (file.width !== undefined && file.height !== undefined) {
-      entry.width = file.width
-      entry.height = file.height
     }
     if (markBackfilled) {
       entry.backfilled = true
@@ -440,13 +443,7 @@ export class LibraryIndex {
     if (!entry) {
       return
     }
-    entry.id = file.id
-    entry.size = file.size
-    entry.mtimeMs = Math.round(file.mtimeMs)
-    if (file.width !== undefined && file.height !== undefined) {
-      entry.width = file.width
-      entry.height = file.height
-    }
+    Object.assign(entry, fileFields(file))
     if (favorite !== undefined && entry.metadata) {
       entry.metadata = { ...entry.metadata, favorite }
     }
@@ -491,13 +488,7 @@ export class LibraryIndex {
     const entries = this.data.folders[folder] ?? (this.data.folders[folder] = [])
     const existing = entries.find((entry) => entry.path === file.path)
     if (existing) {
-      existing.id = file.id
-      existing.size = file.size
-      existing.mtimeMs = Math.round(file.mtimeMs)
-      if (file.width !== undefined && file.height !== undefined) {
-        existing.width = file.width
-        existing.height = file.height
-      }
+      Object.assign(existing, fileFields(file))
       if (metadata) {
         existing.metadata = metadata
         // Une lecture de repli ne doit pas rétrograder un backfill déjà réussi.
@@ -509,15 +500,9 @@ export class LibraryIndex {
     }
 
     const entry: StoredEntry = {
-      id: file.id,
+      ...fileFields(file),
       path: file.path,
-      size: file.size,
-      mtimeMs: Math.round(file.mtimeMs),
       addedAt: addedAtFromTimes(file.birthtimeMs, file.mtimeMs, now)
-    }
-    if (file.width !== undefined && file.height !== undefined) {
-      entry.width = file.width
-      entry.height = file.height
     }
     if (metadata) {
       entry.metadata = metadata
