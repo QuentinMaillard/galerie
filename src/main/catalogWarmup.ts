@@ -36,6 +36,16 @@ const WARMUP_CONCURRENCY = 2
 // pas le payer à chaque fichier.
 const FLUSH_BATCH = 50
 
+// Un cache d'autocomplétion en panne ne doit jamais interrompre l'indexation :
+// il se reconstruira, le catalogue, lui, doit avancer.
+function withVocabulary(action: () => void): void {
+  try {
+    action()
+  } catch (error) {
+    console.warn('Vocabulaire non enregistré', error)
+  }
+}
+
 export async function warmCatalog(
   folder: string,
   entries: readonly IndexedFile[],
@@ -53,12 +63,12 @@ export async function warmCatalog(
       for (const metadata of known) {
         deps.vocabulary.remember(folder, metadata, false)
       }
-      deps.vocabulary.flush()
+      withVocabulary(() => deps.vocabulary.flush())
     }
   }
 
   if (missing.length === 0) {
-    deps.vocabulary.markWarmed(folder)
+    withVocabulary(() => deps.vocabulary.markWarmed(folder))
     return
   }
 
@@ -93,7 +103,7 @@ export async function warmCatalog(
       // le renderer recevra l'état frais par l'écriture elle-même.
       pending = pending.filter((entry) => accepted.has(entry.path))
       deps.index.flush()
-      deps.vocabulary.flush()
+      withVocabulary(() => deps.vocabulary.flush())
     }
     emit()
   }
@@ -155,5 +165,5 @@ export async function warmCatalog(
   if (aborted()) {
     return
   }
-  deps.vocabulary.markWarmed(folder)
+  withVocabulary(() => deps.vocabulary.markWarmed(folder))
 }

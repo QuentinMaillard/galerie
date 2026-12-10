@@ -165,6 +165,30 @@ describe('warmCatalog', () => {
     }
   })
 
+  it('poursuit malgré un cache de vocabulaire en échec', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const index = fakeIndex([file('a')])
+    const vocabulary = fakeVocabulary()
+    vocabulary.flush.mockImplementation(() => {
+      throw new Error('disque plein')
+    })
+    vocabulary.markWarmed.mockImplementation(() => {
+      throw new Error('disque plein')
+    })
+    const read = vi.fn(async () => metadata('Zorn'))
+
+    try {
+      await expect(
+        warmCatalog('/art', [file('a')], { read, index, vocabulary })
+      ).resolves.toBeUndefined()
+
+      expect(index.rememberMetadataBatch).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith('Vocabulaire non enregistré', expect.any(Error))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('complète chaque œuvre depuis son nom sans double lecture', async () => {
     const read = vi.fn(async () => metadata(''))
     const completed = metadata('Van Gogh')

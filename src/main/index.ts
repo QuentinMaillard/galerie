@@ -124,7 +124,12 @@ function requireCurrentVault(path: unknown): string {
 async function isDirectory(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isDirectory()
-  } catch {
+  } catch (error) {
+    // Seul un dossier absent est banal ; une permission refusée ou une panne
+    // disque doit être signalée plutôt que présentée comme un coffre manquant.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.warn(`Dossier inaccessible : ${path}`, error)
+    }
     return false
   }
 }
@@ -718,7 +723,8 @@ app.on('second-instance', () => {
   win.focus()
 })
 
-app.whenReady().then(() => {
+app.whenReady()
+  .then(() => {
   if (!hasSingleInstanceLock) {
     return
   }
@@ -947,6 +953,12 @@ app.whenReady().then(() => {
       createWindow()
     }
   })
+})
+.catch((error) => {
+  // Sans cette garde, une erreur d'initialisation laissait un processus vivant
+  // sans fenêtre et sans explication.
+  console.error('Démarrage de l’application impossible :', error)
+  app.quit()
 })
 
 app.on('window-all-closed', () => {
