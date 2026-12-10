@@ -1,3 +1,4 @@
+import type { Stats } from 'node:fs'
 import type { ImageMetadata } from '../shared/types'
 import { addedAtFromTimes } from './dates'
 import { readJsonFile, writeJsonAtomic } from './jsonFile'
@@ -12,6 +13,18 @@ export interface IndexedFile {
   // lorsqu'on revient sur un coffre chaud.
   width?: number
   height?: number
+}
+
+// Forme d'`IndexedFile` dérivée d'un `stat` : les sites qui relisent un fichier
+// après écriture partagent cette construction.
+export function indexedFileFromStat(id: string, path: string, stats: Stats): IndexedFile {
+  return {
+    id,
+    path,
+    size: stats.size,
+    mtimeMs: stats.mtimeMs,
+    birthtimeMs: stats.birthtimeMs
+  }
 }
 
 export interface StoredEntry {

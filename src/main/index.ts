@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises'
 import { VaultStore } from './vaultStore'
 import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
 import type { ScannedImage } from './scanner'
-import { LibraryIndex, type IndexedFile, type StoredEntry } from './libraryIndex'
+import { LibraryIndex, indexedFileFromStat, type IndexedFile, type StoredEntry } from './libraryIndex'
 import { stableId } from './files'
 import {
   setRegistry,
@@ -28,6 +28,12 @@ import {
 import { backfillMetadataFor } from './metadataBackfillRequest'
 import { writeMetadataFor } from './metadataWriteRequest'
 import { setFavoriteFor } from './favoriteRequest'
+import {
+  broadcastCatalog,
+  broadcastLibrary,
+  broadcastLibraryReload,
+  broadcastVaultAvailability
+} from './broadcast'
 import { FavoriteCache } from './favoriteCache'
 import { VocabularyCache } from './vocabularyCache'
 import { warmCatalog } from './catalogWarmup'
@@ -39,12 +45,8 @@ import type {
   ChooseVaultResult,
   OpenVaultResult,
   ImageCatalog,
-  CatalogUpdate,
   ImageEntry,
   ImageMetadata,
-  LibraryUpdate,
-  LibraryReload,
-  VaultAvailability,
   MetadataWriteResult,
   Vocabulary
 } from '../shared/types'
@@ -132,22 +134,6 @@ function abortCatalogWarmup(folder: string): void {
   if (running) {
     running.controller.abort()
     catalogWarmups.delete(folder)
-  }
-}
-
-function broadcastVaultAvailability(update: VaultAvailability): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send(IPC.vaultUnavailable, update)
-    }
-  }
-}
-
-function broadcastLibraryReload(update: LibraryReload): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send(IPC.libraryReloaded, update)
-    }
   }
 }
 
@@ -300,35 +286,6 @@ function rememberVocabulary(
     // Le cache d'autocomplétion ne doit jamais faire échouer une lecture ni une
     // écriture de métadonnées.
     console.warn('Vocabulaire non enregistré', error)
-  }
-}
-
-// Le catalogue est poussé par lots pendant le préchauffage : une seule
-// émission par lot, jamais une par fichier, pour ne pas noyer le renderer.
-function broadcastCatalog(folder: string, entries: CatalogUpdate['entries']): void {
-  if (entries.length === 0) {
-    return
-  }
-  const update: CatalogUpdate = { folder, entries }
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send(IPC.catalogUpdated, update)
-    }
-  }
-}
-
-function broadcastLibrary(update: LibraryUpdate): void {
-  if (
-    update.upserted.length === 0 &&
-    update.removed.length === 0 &&
-    update.moved.length === 0
-  ) {
-    return
-  }
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send(IPC.libraryUpdated, update)
-    }
   }
 }
 
@@ -567,13 +524,7 @@ async function rememberCatalogEntry(
 ): Promise<void> {
   try {
     const stats = await stat(path)
-    const file: IndexedFile = {
-      id,
-      path,
-      size: stats.size,
-      mtimeMs: stats.mtimeMs,
-      birthtimeMs: stats.birthtimeMs
-    }
+    const file = indexedFileFromStat(id, path, stats)
     if (backfilled) {
       // Le remplissage vient d'être fait (ou constaté) : on le marque pour que
       // le préchauffage ne relise pas ce fichier à chaque lancement. L'empreinte
@@ -604,13 +555,7 @@ async function refreshCatalogFingerprint(
     const stats = await stat(path)
     getLibraryIndex().refreshFile(
       folder,
-      {
-        id,
-        path,
-        size: stats.size,
-        mtimeMs: stats.mtimeMs,
-        birthtimeMs: stats.birthtimeMs
-      },
+      indexedFileFromStat(id, path, stats),
       favorite
     )
     getLibraryIndex().flush()
