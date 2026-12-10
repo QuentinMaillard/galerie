@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Livrée
 top_prio: false
 depends_on:
   - "[[11-Feature • Diaporama]]"
@@ -72,11 +72,9 @@ apparaissent sous les réglages, dans le même écran, sans personnalisation.
 
 ## Synthèse de session
 
-**État** — 10/12/2026 : ticket en `À vérifier`, deux commits sur `feat/reglages`
-(`feat(reglages): régler le diaporama, les images et le cache`,
-`docs(pilotage): cadrer les réglages, la structure et les raccourcis`) ; build et
-432 tests verts. Revue indépendante rendue : aucun bloquant, corrections en cours
-(race de reconstruction, version des vignettes durable, `persistedSettings`).
+**État** — 10/12/2026, livrée : quatre commits fusionnés en avance rapide dans
+`main` (réglages, cadrage des tickets, corrections de revue, synthèse). `npm run
+build` et `npm test` verts (59 fichiers, 437 tests).
 **Tranché** — réglages par coffre dans `userData/settings.json` (`SettingsStore`) ;
 curseur continu 180–960 px (une œuvre par ligne au maximum), pas de 10, grille et
 timeline (moitié) sans relance ; durée radios 3,5/5/10/20/30 s ; icône en haut à
@@ -84,6 +82,6 @@ droite, feuille unique, défilement bloqué, croix et Échap ; raccourcis listé
 suite des réglages (source partagée avec ⌘H) ; « Cache reconstruit. » ; aperçu de
 l'œuvre voisine au survol des flèches même panneau ouvert ; personnalisation des
 raccourcis reportée au ticket 34.
-**Ouvert** — Échap non reproduit sur app fraîche (panneau puis visionneuse) ; à
-reconfirmer. Corrections de revue à finir, puis re-review ciblée.
-**Ensuite** — relancer tests, fusion fast-forward sur `main`, archiver le ticket.
+**Ouvert** — Échap vérifié une fois la fenêtre visible (panneau puis visionneuse) :
+le signalement venait d'une fenêtre occluse qui gelait la transition d'entrée.
+**Ensuite** — rien : suite dans 33 (structure des dossiers) et 34 (raccourcis).
