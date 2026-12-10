@@ -1,5 +1,5 @@
 import type { ImageEntry } from '../../../shared/types'
-import { isValidTimestamp, monthLabel } from '../dateFormat'
+import { compareTimestampsDesc, isValidTimestamp, monthLabel } from '../dateFormat'
 
 export interface TimelineEntry {
   image: ImageEntry
@@ -29,15 +29,7 @@ function validAddedAt(image: ImageEntry): number | null {
 // La date inconnue passe en dernier : elle ne doit pas se mêler aux découvertes
 // datées, mais l'œuvre reste visible.
 function compareByAddedAt(a: ImageEntry, b: ImageEntry): number {
-  const timeA = validAddedAt(a)
-  const timeB = validAddedAt(b)
-  if (timeA === null) {
-    return timeB === null ? 0 : 1
-  }
-  if (timeB === null) {
-    return -1
-  }
-  return timeB - timeA
+  return compareTimestampsDesc(a.addedAt, b.addedAt)
 }
 
 export function sortByAddedAt(images: readonly ImageEntry[]): ImageEntry[] {

@@ -1,5 +1,5 @@
 import type { ImageEntry, ImageMetadata } from '../../../shared/types'
-import { isValidTimestamp } from '../dateFormat'
+import { compareTimestampsDesc } from '../dateFormat'
 import { visibleTitle } from './search'
 import { compareText } from './normalize'
 
@@ -55,15 +55,7 @@ function primaryText(
 }
 
 function compareAddedAt(a: ImageEntry, b: ImageEntry): number {
-  const timeA = isValidTimestamp(a.addedAt) ? a.addedAt : null
-  const timeB = isValidTimestamp(b.addedAt) ? b.addedAt : null
-  if (timeA === null) {
-    return timeB === null ? 0 : 1
-  }
-  if (timeB === null) {
-    return -1
-  }
-  return timeB - timeA
+  return compareTimestampsDesc(a.addedAt, b.addedAt)
 }
 
 function compareRank(
