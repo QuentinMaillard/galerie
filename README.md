@@ -93,10 +93,10 @@ d'abord les fichiers dans un dossier temporaire.
 
 ## Documentation
 
-- `docs/workflow.md` — le parcours d'un ticket, les portes et leurs raisons.
-- `docs/tickets.base` — le tableau de bord du travail vivant.
+- `docs/WORKFLOW.md` — le parcours d'un ticket, les portes et leurs raisons.
+- `_gestion/pilotage/tickets.base` — le tableau de bord du travail vivant.
 - `AGENTS.md` — les règles de travail des agents.
-- `specs.md` — la référence fonctionnelle, à lire sur demande explicite.
+- `docs/PRODUIT.md` — la référence fonctionnelle, à lire sur demande explicite.
 
 Ce README est une présentation stable. Il n'est pas mis à jour à chaque ticket
 et ne change que sur demande explicite.

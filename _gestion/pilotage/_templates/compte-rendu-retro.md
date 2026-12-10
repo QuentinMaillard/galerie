@@ -1,6 +1,6 @@
 <!--
 Modèle d'un compte rendu de rétrospective lean. Une note par rétro, dans
-`docs/comptes-rendus/`, nommée `AAAA-MM-JJ — <thème>.md`. Dix lignes au plus,
+`_gestion/comptes-rendus/`, nommée `AAAA-MM-JJ — <thème>.md`. Dix lignes au plus,
 hors tableau éventuel. Les propositions sont soumises à l'utilisateur ; lui
 seul les valide et modifie ensuite la documentation.
 -->

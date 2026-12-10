@@ -41,7 +41,7 @@ contempler sans geste.**
 - Passage automatique : fondu enchaîné de 1,5 s, l'ancienne s'efface pendant
   que la nouvelle apparaît, sans glissement ni échelle. C'est l'unique
   exception assumée à la grammaire des animations, consignée dans
-  `docs/grammaire-animations.md`.
+  `docs/PRODUIT.md`.
 - `←` / `→` changent d'œuvre avec le même fondu de 1,5 s et relancent une durée
   pleine.
 - `Échap` quitte le diaporama et laisse la visionneuse ouverte sur l'œuvre

@@ -1,19 +1,20 @@
 <!--
-Modèle d'un ticket. Un fichier par ticket, dans `docs/tickets/`.
+Modèle d'un ticket. Un fichier par ticket, dans `_gestion/pilotage/tickets/`.
 
 Le nom du fichier porte l'identité du ticket : `<ID>-<Type> • <Nom>`, par
 exemple `13-Feature • Réglages`. L'ID est un entier attribué une seule fois, dans
 l'ordre de création, sans trou et sans réutilisation ; il ne change jamais, même
 si l'ordre de livraison change. Un ticket livré garde son ID dans l'archive.
 
-Le frontmatter est un contrat lu par `docs/tickets.base` : ne pas renommer les
+Le frontmatter est un contrat lu par `_gestion/pilotage/tickets.base` : ne pas renommer les
 propriétés. `status` doit valoir exactement l'un des états du tableau :
 "Backlog", "Next up", "En cours", "En pause", "À vérifier", "À review",
 "À merge", "Livrée", "Refusée".
 Le type vit dans le nom du fichier, pas dans le frontmatter : il doit valoir
 exactement, en minuscules, "feature", "doc", "gestion", "bug" ou "refacto". Une
-feature est une capacité visible de l'app ; doc couvre specs, documentation,
-workflow, modèles, skills et agents ; gestion couvre la tenue du projet
+feature est une capacité visible de l'app ; doc couvre la spec de référence
+(`docs/PRODUIT.md`), la documentation, le workflow, les modèles, les skills et
+les agents ; gestion couvre la tenue du projet
 (tickets, epics, kanban, pilotage, livraisons) ; bug et refacto parlent d'eux-mêmes.
 `top_prio` est une case à cocher : vrai pour un ticket à regarder en premier,
 faux sinon. L'ID identifie ; aucune propriété d'ordre ne double le tableau.
@@ -26,7 +27,7 @@ jamais des identifiants nus ; laisser vide quand il n'y a ni dépendance ni epic
 `branch_url` porte le lien GitHub de cette branche
 (`https://github.com/QuentinMaillard/galerie/tree/<branch>`), rempli dès
 qu'elle est poussée, vidé à `Livrée` quand la branche est supprimée.
-Une fois `Livrée` ou `Refusée`, le fichier rejoint `docs/tickets/Archives/` dans
+Une fois `Livrée` ou `Refusée`, le fichier rejoint `_gestion/pilotage/tickets/Archives/` dans
 la même foulée que la transition : l'archivage n'est pas une tâche séparée.
 
 Definition of Ready, cinq lignes : la valeur, la story et le critère observable

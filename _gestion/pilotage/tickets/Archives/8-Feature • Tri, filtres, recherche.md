@@ -119,5 +119,5 @@ demande — revient à plan et Igor, pas à ce ticket.
 - **Tranché.** Métadonnées par œuvre dans `LibraryIndex`, `ImageEntry` inchangé, IPC `listMetadata` + `catalog:updated` par lots ; recherche et filtres sur les deux vues, tri sur la grille seule ; cœur favori sans puce doublon ; compteurs figés à l'ouverture d'un menu ; premier lancement silencieux.
 - **Tranché.** Revue signée « aucun bloquant restant » après deux tours : garde d'empreinte réservée au warmup, warmup abandonné après scan réussi, re-tirage aléatoire, catalogue scopé au dossier, favori rafraîchi, rang aléatoire migré au renommage, vocabulaire par lots, backfill relu, flush à la fermeture.
 - **Ouvert.** Suggestions 9 à 11 différées avec justification : déduplication de `FullscreenViewer`, allègement d'`App.svelte`, tests supplémentaires de câblage.
-- **Ensuite.** Ticket clos, rangé dans `docs/tickets/Archives/` ; ne se rouvre pas sans story nouvelle. La feuille de route reprend au ticket suivant.
+- **Ensuite.** Ticket clos, rangé dans `_gestion/pilotage/tickets/Archives/` ; ne se rouvre pas sans story nouvelle. La feuille de route reprend au ticket suivant.
 - **Pendant le dev (hors story).** Règle « fermer l'app et relancer `npm run dev` à la fin de chaque phase » ajoutée à `AGENTS.md` (`c92aeb5`).

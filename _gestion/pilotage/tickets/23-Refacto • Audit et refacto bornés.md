@@ -20,9 +20,10 @@ des modules qui débordent et des tests qui ne prouvent rien, **afin de** choisi
 des chantiers précis plutôt qu'une refonte diffuse.
 
 **Particularités.**
-- Le livrable est un document `docs/refacto-audit.md` : chaque constat nomme le
-  fichier, la raison, le risque et un lot de correction borné ; les constats
-  sont classés par valeur et par risque.
+- Le livrable est un compte rendu dans `_gestion/comptes-rendus/`, nommé
+  `AAAA-MM-JJ — Audit et refacto bornés.md` : chaque constat nomme le fichier,
+  la raison, le risque et un lot de correction borné ; les constats sont
+  classés par valeur et par risque.
 - Aucune ligne de production ne change dans cette story ; les tests restent
   verts.
 - On n'invente ni pattern ni dépendance ; on ne touche pas à l'architecture
@@ -31,8 +32,9 @@ des chantiers précis plutôt qu'une refonte diffuse.
   nombre. La refacto des tests vient après celle du code, jamais avant, et une
   seule fois.
 
-**Critère observable.** Le document existe et il est relu : il liste des lots
-assez précis pour qu'un ticket de refacto s'ouvre sans nouvelle exploration.
+**Critère observable.** Le compte rendu existe dans `_gestion/comptes-rendus/`
+et il est relu : il liste des lots assez précis pour qu'un ticket de refacto
+s'ouvre sans nouvelle exploration.
 
 ## S2 — Exécuter un lot
 
@@ -59,6 +61,6 @@ et `npm test` passe ; le diff ne contient que le lot annoncé.
 
 ## À vérifier
 
-- [ ] S1 : `docs/refacto-audit.md` existe, est relu, et chaque lot est assez précis pour ouvrir un ticket sans nouvelle exploration.
+- [ ] S1 : le compte rendu d'audit existe dans `_gestion/comptes-rendus/`, est relu, et chaque lot est assez précis pour ouvrir un ticket sans nouvelle exploration.
 - [ ] S2 : après le lot, l'app se comporte exactement comme avant et `npm test` passe.
 - [ ] Le diff du lot ne contient que le lot annoncé, sans changement de comportement ni dépendance nouvelle.

@@ -13,7 +13,7 @@ apparition, chaque effacement et chaque déplacement obéit au même petit
 vocabulaire, sans à-coup ni effet, pour que le regard reste sur l'œuvre et
 jamais sur le mécanisme.
 
-La référence est [[docs/grammaire-animations.md|la grammaire des animations]].
+La référence est [[PRODUIT#Grammaire des animations|la grammaire des animations]].
 Elle fixe trois durées de geste (120, 200, 280 ms), une veille à 700 ms et deux
 courbes (`settle`, `leave`). Ce ticket applique cette grammaire au reste de
 l'application et remplace les durées dispersées héritées des tickets précédents.
@@ -121,7 +121,7 @@ toujours, et l'image reste dans la scène quand j'ouvre le panneau.
 ## Synthèse de session
 
 - **État (2026-12-09).** F20 livré sur `main` (`fbe65ef`) ; implémentation en quatre commits (`f9ba865`, `1778c65`, `b21fa6f`, `bfaaba3`) plus le test `bee42e3`, docs `38ad383`. 291 tests verts, `tsc` et build OK ; constat utilisateur « parfait ».
-- **Tranché.** La doctrine de `docs/grammaire-animations.md` fait foi : 120/200/280 ms, veille 700 ms, `settle`/`leave`, réduction de mouvement réactive à zéro.
+- **Tranché.** La doctrine de `docs/PRODUIT.md` fait foi : 120/200/280 ms, veille 700 ms, `settle`/`leave`, réduction de mouvement réactive à zéro.
 - **Tranché.** `motion.ts` porte les durées, courbes et la lecture réactive ; `global.css` les duplique en jetons verrouillés par un test de parité.
 - **Tranché.** Survols grille/timeline/barre à 120/200 ; panneau 280 et contenu 200/120 sans délai ; commandes 200/700 ; transition d'œuvre 280/280 et fondu 200 ; battement 560 en opacité seule.
 - **Tranché.** Le reclamp du zoom est planifié après la largeur (`motionDuration(DUR_MOVE_MS)`) et ne dépend plus seul du `transitionend` ; `prefers-reduced-motion` annule durées, battement et échelle.

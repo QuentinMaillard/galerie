@@ -1,6 +1,6 @@
 filters:
   and:
-    - file.inFolder("docs/epics")
+    - file.inFolder("_gestion/pilotage/epics")
 properties:
   note.status:
     displayName: Statut

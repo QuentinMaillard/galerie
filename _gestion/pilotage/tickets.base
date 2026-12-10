@@ -1,6 +1,6 @@
 filters:
   and:
-    - file.inFolder("docs/tickets")
+    - file.inFolder("_gestion/pilotage/tickets")
 properties:
   note.status:
     displayName: Statut
@@ -19,7 +19,7 @@ views:
     name: Tableau
     filters:
       and:
-        - file.folder == "docs/tickets"
+        - file.folder == "_gestion/pilotage/tickets"
     groupBy:
       property: status
       direction: ASC
@@ -45,7 +45,7 @@ views:
     name: Tous les tickets
     filters:
       and:
-        - file.folder == "docs/tickets"
+        - file.folder == "_gestion/pilotage/tickets"
     order:
       - file.name
       - status

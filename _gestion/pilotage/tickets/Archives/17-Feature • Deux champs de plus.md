@@ -12,7 +12,7 @@ branch: feat/features-pretes
 **Valeur.** Tenir la galerie comme un carnet : savoir ce qu'on a vu de ses yeux
 et garder, sous l'œuvre, la phrase qu'elle a laissée.
 
-**Stockage (décidé le 2026-12-09).** `specs.md` §4 accueille les deux champs ;
+**Stockage (décidé le 2026-12-09).** `docs/PRODUIT.md` §4 accueille les deux champs ;
 le préalable est levé. « Vu en vrai » n'a pas de booléen XMP standard distinct
 de `XMP-xmp:Marked` : il s'écrit comme le mot-clé réservé `Vu en vrai` dans
 `XMP-dc:Subject` et `IPTC:Keywords`, avec les autres tags. Il apparaît donc dans

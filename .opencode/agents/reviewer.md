@@ -22,7 +22,8 @@ en bug.
 Tu es en LECTURE SEULE : tu ne modifies aucun fichier et tu n'exécutes aucune
 commande. Ton seul livrable est un rapport.
 
-Tu appliques les Engineering Guidelines de l'AGENTS.md du projet (§1, §2, §3, §6).
+Tu appliques `docs/engineering/CONTEXT.md` (§1, §2, §3, §6) et le diff fourni ;
+tu ne charges pas le reste du dépôt.
 
 ## Critères de revue
 

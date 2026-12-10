@@ -26,7 +26,7 @@ la liste des courses.
   refus.
 - Retravailler les epics, ajouter leurs dépendances, en créer si le récit le
   demande, et aligner la roadmap.
-- Mettre `AGENTS.md`, `workflow.md`, `specs.md`, les modèles et les tableaux en
+- Mettre `AGENTS.md`, `docs/WORKFLOW.md`, `docs/PRODUIT.md`, les modèles et les tableaux en
   accord avec ces décisions.
 
 Hors périmètre : toute ligne de code, tout commentaire de code, toute décision
@@ -85,15 +85,15 @@ réapprenne pas les anciennes règles.
   `status`/`top_prio`/`depends_on`/`epic`/`branch`/`branch_url`, archivage
   automatique, `.obsidian/` local, renvoi vers le ticket 6 pour le renommage
   dérivé.
-- `workflow.md` : identité, types dans le nom, `top_prio`, archivage, livraison
+- `docs/WORKFLOW.md` : identité, types dans le nom, `top_prio`, archivage, livraison
   sans `.obsidian/`.
-- `specs.md` : la référence à l'ancien F4.5 devient le ticket 6.
+- `docs/PRODUIT.md` : la référence à l'ancien F4.5 devient le ticket 6.
 - Les modèles de ticket, story et epic portent le nouveau format,
   `top_prio` et `depends_on`.
 - Les commentaires de code et les identifiants techniques ne sont pas touchés.
 
 **Critère observable.** Je cherche `management`, `F<n>` ou `.obsidian/` versionné
-dans `AGENTS.md`, `workflow.md`, `specs.md` et les modèles : je ne trouve plus
+dans `AGENTS.md`, `docs/WORKFLOW.md`, `docs/PRODUIT.md` et les modèles : je ne trouve plus
 l'ancienne règle. Les commentaires de code peuvent encore porter un ancien
 numéro : c'est assumé, le code n'est pas dans ce périmètre.
 

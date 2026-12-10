@@ -1,9 +1,9 @@
 <!--
-Modèle d'un epic. Un fichier par epic, dans `docs/epics/`.
+Modèle d'un epic. Un fichier par epic, dans `_gestion/pilotage/epics/`.
 
 Un epic est une intention large qui regroupe plusieurs tickets ; il ne se
 découpe pas en stories et ne se constate pas seul : ce sont les tickets qui se
-livrent. Ses colonnes sont celles de `docs/epics.base` :
+livrent. Ses colonnes sont celles de `_gestion/pilotage/epics.base` :
 "Backlog", "Next up", "En cours", "Livrée".
 `order` fixe l'ordre de lecture, sans trous ni doublons.
 `depends_on` porte les epics dont celui-ci hérite, sous forme de liens Obsidian
@@ -29,7 +29,7 @@ frontmatter.>
 
 ## Tickets
 
-<!-- Vue « Liste » de `docs/tickets.base`, filtrée sur les tickets qui portent ce
+<!-- Vue « Liste » de `_gestion/pilotage/tickets.base`, filtrée sur les tickets qui portent ce
 fichier dans leur propriété `epic`. Se remplit d'elle-même ; ne pas y écrire à
 la main. -->
 

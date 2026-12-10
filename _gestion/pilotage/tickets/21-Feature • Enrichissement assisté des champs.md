@@ -3,7 +3,7 @@ status: Backlog
 top_prio: false
 depends_on:
   - "[[8-Feature • Tri, filtres, recherche]]"
-  - "[[13-Feature • Ajouter la possibilité de réglages]]"
+  - "[[13-Feature • Réglages]]"
   - "[[17-Feature • Deux champs de plus]]"
 epic: "[[EPIC 6 — Enrichissement assisté]]"
 branch:
@@ -69,7 +69,7 @@ après validation ; je tape un mot de ce contenu dans la recherche : l'œuvre
 apparaît. Sans clé, l'analyse est indisponible et rien ne part.
 
 **Dépend de.** [[8-Feature • Tri, filtres, recherche]] (recherche libre à
-étendre), [[13-Feature • Ajouter la possibilité de réglages]] (clé API et surface des réglages) et
+étendre), [[13-Feature • Réglages]] (clé API et surface des réglages) et
 [[17-Feature • Deux champs de plus]] (frontière du commentaire), ainsi que
 l'epic [[EPIC 6 — Enrichissement assisté]].
 

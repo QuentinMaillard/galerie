@@ -214,7 +214,7 @@ arbitrages ci-dessous sont rendus. -->
    (simple, mais rupture avec le tableau §4) ; double écriture (lisible partout,
    mais deux sources à réconcilier) ; conservation des propriétés standard et
    tags préfixés seulement pour les champs personnalisés (le plus prudent, le
-   moins conforme à la demande). Le choix engage `specs.md` §4, qui devra être
+   moins conforme à la demande). Le choix engage `docs/PRODUIT.md` §4, qui devra être
    amendé à la passe `Next up` — sans quoi le ticket contredira la spec.
 6. **Les champs standard à conserver.** Titre, artiste, année, favori,
    commentaire restent-ils dans leurs propriétés propres ? La réponse rapide est

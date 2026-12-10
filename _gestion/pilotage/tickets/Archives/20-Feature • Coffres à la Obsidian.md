@@ -148,7 +148,7 @@ pas repayar le scan ni mes réglages.
 
 - Chaque coffre possède son index, ses miniatures et ses réglages : revenir sur
   un coffre retrouve une galerie chaude et ses préférences.
-- Les réglages de [[13-Feature • Ajouter la possibilité de réglages]] (durée du diaporama, taille des images)
+- Les réglages de [[13-Feature • Réglages]] (durée du diaporama, taille des images)
   s'appliquent au coffre ouvert ; les filtres, le tri et la recherche sont des
   états de session et repartent à zéro au changement.
 - Au lancement, l'app rouvre le dernier coffre utilisé.
@@ -160,7 +160,7 @@ pas repayar le scan ni mes réglages.
 **Critère observable.** Je passe de A à B puis reviens à A : la galerie de A
 réapparaît sans rescan visible, en haut de grille, filtres revenus à zéro.
 
-**Dépend de.** [[13-Feature • Ajouter la possibilité de réglages]] pour la partie préférences ; le reste ne
+**Dépend de.** [[13-Feature • Réglages]] pour la partie préférences ; le reste ne
 dépend de rien.
 
 ## Hors périmètre

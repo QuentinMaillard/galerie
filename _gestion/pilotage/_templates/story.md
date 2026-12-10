@@ -1,6 +1,6 @@
 <!--
 Modèle d'une story. À insérer dans un fichier de ticket, à la suite des
-précédentes : `docs/templates` est le dossier de modèles d'Obsidian, on l'appelle
+précédentes : `_gestion/pilotage/_templates` est le dossier de modèles d'Obsidian, on l'appelle
 par « Insérer un modèle ».
 
 Une story est un acte, pas une couche technique : elle se raconte au guichet de
@@ -25,6 +25,6 @@ de** <bénéfice>.
 - <décision d'interface, cas limite, refus explicite>
 
 **Critère observable.** <ce que je fais, ce que je vois — et, si possible, le
-renvoi à la section de `specs.md`>
+renvoi à la section de `docs/PRODUIT.md`>
 
 **Dépend de.** <lien vers le ticket, ou « Rien »>.
