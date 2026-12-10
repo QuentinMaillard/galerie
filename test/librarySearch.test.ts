@@ -1,37 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import type { ImageEntry, ImageMetadata } from '../src/shared/types'
+import { entry } from './helpers/entries'
+import { metadata } from './helpers/metadata'
 import {
   matchesQuery,
   tokenizeQuery,
   visibleTitle
 } from '../src/renderer/src/library/search'
-
-function entry(id: string, name = `${id}.jpg`): ImageEntry {
-  return {
-    id,
-    name,
-    relativePath: `${id}.jpg`,
-    width: 100,
-    height: 100,
-    thumbUrl: `thumb://${id}`,
-    fullUrl: `image://${id}`,
-    addedAt: 1
-  }
-}
-
-function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
-  return {
-    title: '',
-    artist: '',
-    collection: '',
-    types: [],
-    movements: [],
-    year: '',
-    tags: [],
-    favorite: false,
-    ...overrides
-  }
-}
 
 describe('tokenizeQuery', () => {
   it('normalise, découpe sur les espaces et jette les vides', () => {
@@ -51,7 +25,7 @@ describe('visibleTitle', () => {
   })
 
   it('retombe sur le nom du fichier sans extension', () => {
-    expect(visibleTitle(entry('a', 'Sans titre'))).toBe('Sans titre')
+    expect(visibleTitle(entry('a', { name: 'Sans titre' }))).toBe('Sans titre')
     expect(visibleTitle(entry('a'), metadata({ title: '   ' }))).toBe('a.jpg')
   })
 })
@@ -91,11 +65,11 @@ describe('matchesQuery', () => {
   })
 
   it('retombe sur le nom du fichier sans métadonnées', () => {
-    expect(matchesQuery(entry('x', 'Vague'), undefined, ['vague'])).toBe(true)
-    expect(matchesQuery(entry('x', 'Vague'), undefined, ['artiste'])).toBe(false)
+    expect(matchesQuery(entry('x', { name: 'Vague' }), undefined, ['vague'])).toBe(true)
+    expect(matchesQuery(entry('x', { name: 'Vague' }), undefined, ['artiste'])).toBe(false)
   })
 
   it('utilise le nom du fichier quand le titre est vide', () => {
-    expect(matchesQuery(entry('x', 'Sans titre'), metadata(), ['sans'])).toBe(true)
+    expect(matchesQuery(entry('x', { name: 'Sans titre' }), metadata(), ['sans'])).toBe(true)
   })
 })

@@ -1,37 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import type { ImageEntry, ImageMetadata } from '../src/shared/types'
+import { catalog, entry } from './helpers/entries'
+import { metadata } from './helpers/metadata'
 import { countVocabulary } from '../src/renderer/src/library/counts'
-
-function entry(id: string): ImageEntry {
-  return {
-    id,
-    name: `${id}.jpg`,
-    relativePath: `${id}.jpg`,
-    width: 100,
-    height: 100,
-    thumbUrl: `thumb://${id}`,
-    fullUrl: `image://${id}`,
-    addedAt: 1
-  }
-}
-
-function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
-  return {
-    title: '',
-    artist: '',
-    collection: '',
-    types: [],
-    movements: [],
-    year: '',
-    tags: [],
-    favorite: false,
-    ...overrides
-  }
-}
-
-function catalog(entries: Record<string, ImageMetadata>): Map<string, ImageMetadata> {
-  return new Map(Object.entries(entries))
-}
 
 describe('countVocabulary', () => {
   it('compte chaque valeur sur la collection entière', () => {

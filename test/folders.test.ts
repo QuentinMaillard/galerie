@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import type { ImageEntry } from '../src/shared/types'
 import {
   buildFolderOptions,
   folderBreadcrumb,
@@ -8,18 +7,12 @@ import {
   normalizeFolderPath,
   parentFolder
 } from '../src/renderer/src/library/folders'
+import type { ImageEntry } from '../src/shared/types'
+import { entry } from './helpers/entries'
 
+// Une œuvre nommée comme son chemin : le dossier fait partie du nom observé.
 function image(relativePath: string): ImageEntry {
-  return {
-    id: relativePath,
-    name: relativePath,
-    relativePath,
-    width: 100,
-    height: 100,
-    thumbUrl: `thumb://${relativePath}`,
-    fullUrl: `image://${relativePath}`,
-    addedAt: 1
-  }
+  return entry(relativePath, { name: relativePath, relativePath })
 }
 
 describe('normalizeFolderPath', () => {

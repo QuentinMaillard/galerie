@@ -1,38 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import type { ImageEntry, ImageMetadata } from '../src/shared/types'
+import { entry } from './helpers/entries'
+import { metadata } from './helpers/metadata'
 import {
   EMPTY_FILTERS,
   hasActiveFilters,
   matchesFilters,
   type Filters
 } from '../src/renderer/src/library/filters'
-
-function entry(id: string): ImageEntry {
-  return {
-    id,
-    name: `${id}.jpg`,
-    relativePath: `${id}.jpg`,
-    width: 100,
-    height: 100,
-    thumbUrl: `thumb://${id}`,
-    fullUrl: `image://${id}`,
-    addedAt: 1
-  }
-}
-
-function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
-  return {
-    title: '',
-    artist: '',
-    collection: '',
-    types: [],
-    movements: [],
-    year: '',
-    tags: [],
-    favorite: false,
-    ...overrides
-  }
-}
 
 function filters(overrides: Partial<Filters> = {}): Filters {
   return { ...EMPTY_FILTERS, ...overrides }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildHoverCaption } from '../src/renderer/src/grid/caption'
-import type { ImageEntry, ImageMetadata } from '../src/shared/types'
+import type { ImageEntry } from '../src/shared/types'
+import { metadata } from './helpers/metadata'
 
 const image: ImageEntry = {
   id: 'salle/a.jpg',
@@ -11,20 +12,6 @@ const image: ImageEntry = {
   thumbUrl: 'thumb://salle/a.jpg',
   fullUrl: 'image://salle/a.jpg',
   addedAt: 0
-}
-
-function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata {
-  return {
-    title: '',
-    artist: '',
-    collection: '',
-    types: [],
-    movements: [],
-    year: '',
-    tags: [],
-    favorite: false,
-    ...overrides
-  }
 }
 
 describe('buildHoverCaption', () => {

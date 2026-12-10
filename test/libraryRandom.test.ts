@@ -1,19 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { ImageEntry } from '../src/shared/types'
 import { drawRanks } from '../src/renderer/src/library/random'
-
-function entry(id: string): ImageEntry {
-  return {
-    id,
-    name: `${id}.jpg`,
-    relativePath: `${id}.jpg`,
-    width: 100,
-    height: 100,
-    thumbUrl: `thumb://${id}`,
-    fullUrl: `image://${id}`,
-    addedAt: 1
-  }
-}
+import { entry } from './helpers/entries'
 
 describe('drawRanks', () => {
   it('attribue un rang unique à chaque œuvre', () => {
