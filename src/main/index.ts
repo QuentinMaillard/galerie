@@ -17,7 +17,7 @@ import {
 } from './registry'
 import { watchLibrary, type LibraryWatcher } from './libraryWatcher'
 import { createRemovalGrace } from './removalGrace'
-import { renameToMatchMetadata } from './renameImage'
+import { renameToMatchMetadata, triggersRename } from './renameImage'
 import {
   closeMetadataReader,
   readImageMetadata,
@@ -825,28 +825,14 @@ app.whenReady().then(() => {
     return Object.fromEntries(getLibraryIndex().metadataMap(folder))
   })
 
-  // La lecture complète à l'ouverture du panneau reste utile pour refléter une
-  // modification faite hors de l'app. Les champs absents ont déjà été dérivés
-  // au préchauffage ; l'opération atomique évite d'écraser une édition
-  // concurrente si ce n'est pas encore le cas.
-  ipcMain.handle(
-    IPC.readMetadata,
-    (_event, vaultPath: unknown, id: unknown): Promise<ImageMetadata> => {
-      const folder = requireCurrentVault(vaultPath)
-      return backfillAndRemember(folder, id)
-    }
-  )
-
-  // À l'ouverture d'une œuvre, le nom de fichier peut compléter les champs
-  // absents sans attendre l'ouverture du panneau. Lecture et écriture vivent
-  // dans la même file : le titre déjà saisi n'est jamais écrasé.
-  ipcMain.handle(
-    IPC.backfillMetadata,
-    (_event, vaultPath: unknown, id: unknown): Promise<ImageMetadata> => {
-      const folder = requireCurrentVault(vaultPath)
-      return backfillAndRemember(folder, id)
-    }
-  )
+  // Les deux canaux font le même travail : ouvrir le panneau relit l'œuvre, et
+  // l'ouvrir dans la visionneuse complète les champs absents sans attendre.
+  // Lecture et écriture vivent dans la même file : le titre déjà saisi n'est
+  // jamais écrasé.
+  const readMetadata = (_event: unknown, vaultPath: unknown, id: unknown) =>
+    backfillAndRemember(requireCurrentVault(vaultPath), id)
+  ipcMain.handle(IPC.readMetadata, readMetadata)
+  ipcMain.handle(IPC.backfillMetadata, readMetadata)
 
   ipcMain.handle(
     IPC.writeMetadata,
@@ -876,13 +862,8 @@ app.whenReady().then(() => {
       let resultId = written.id
       let resultPath = source
 
-      // Seuls les champs qui composent le nom déclenchent un renommage. Une
-      // modification de tags ou de type ne doit pas toucher au fichier.
-      if (
-        'title' in written.changes ||
-        'artist' in written.changes ||
-        'year' in written.changes
-      ) {
+      // Seuls les champs qui composent le nom déclenchent un renommage.
+      if (triggersRename(written.changes)) {
         try {
           const renamed = await renameToMatchMetadata(source, written.metadata)
           if (renamed) {

@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  RENAME_TRIGGER_FIELDS,
   RenameCollisionError,
   canonicalFilename,
-  renameToMatchMetadata
+  renameToMatchMetadata,
+  triggersRename
 } from '../src/main/renameImage'
 
 let dir: string
@@ -16,6 +18,21 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
+})
+
+describe('triggersRename', () => {
+  it('déclenche pour chacun des champs qui composent le nom', () => {
+    expect(RENAME_TRIGGER_FIELDS).toEqual(['title', 'artist', 'year'])
+    expect(triggersRename({ title: 'T' })).toBe(true)
+    expect(triggersRename({ artist: 'A' })).toBe(true)
+    expect(triggersRename({ year: '1900' })).toBe(true)
+  })
+
+  it('ignore les champs qui ne composent pas le nom', () => {
+    expect(triggersRename({ collection: 'C', types: ['peinture'], tags: ['x'] })).toBe(
+      false
+    )
+  })
 })
 
 describe('canonicalFilename', () => {

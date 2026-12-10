@@ -1,6 +1,14 @@
 import { rename, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import type { ImageMetadata } from '../shared/types'
+import type { ImageMetadata, MetadataChanges } from '../shared/types'
+
+// Champs dont la modification change le nom dérivé du fichier. Une retouche de
+// tags ou de type ne doit jamais renommer l'œuvre.
+export const RENAME_TRIGGER_FIELDS = ['title', 'artist', 'year'] as const
+
+export function triggersRename(changes: MetadataChanges): boolean {
+  return RENAME_TRIGGER_FIELDS.some((field) => field in changes)
+}
 
 export class RenameCollisionError extends Error {
   constructor(readonly filename: string) {
