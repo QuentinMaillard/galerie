@@ -1,9 +1,9 @@
 ---
-status: Next up
+status: En cours
 top_prio: false
 depends_on: []
 epic:
-branch:
+branch: refactor/audit-refacto-bornes
 branch_url:
 ---
 
@@ -61,6 +61,16 @@ et `npm test` passe ; le diff ne contient que le lot annoncé.
 
 ## À vérifier
 
-- [ ] S1 : le compte rendu d'audit existe dans `_gestion/comptes-rendus/`, est relu, et chaque lot est assez précis pour ouvrir un ticket sans nouvelle exploration.
-- [ ] S2 : après le lot, l'app se comporte exactement comme avant et `npm test` passe.
-- [ ] Le diff du lot ne contient que le lot annoncé, sans changement de comportement ni dépendance nouvelle.
+- [x] S1 : le compte rendu d'audit existe dans `_gestion/comptes-rendus/`, est relu, et chaque lot est assez précis pour ouvrir un ticket sans nouvelle exploration.
+- [x] S2 : après le lot, l'app se comporte exactement comme avant et `npm test` passe.
+- [x] Le diff du lot ne contient que le lot annoncé, sans changement de comportement ni dépendance nouvelle.
+
+## Synthèse de session
+
+**2026-12-10 — L1 livré.** État : persistance JSON dédupliquée dans
+`src/main/jsonFile.ts`, les quatre modules délèguent, `npm test` passe
+(401/401), build vert, app relancée. Tranché : `readJsonFile` rend un résultat
+`ok` / `missing` / `unreadable` / `invalid` et chaque module garde son message et
+sa politique d'erreur ; `writeJsonAtomic` laisse remonter l'échec. Ouvert :
+vérification manuelle en fin de ticket. Ensuite : poursuivre les lots sur la
+même branche, un lot par commit.
