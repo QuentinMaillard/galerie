@@ -28,6 +28,7 @@
   import type { Filters } from './library/filters'
   import { drawRanks } from './library/random'
   import { keepKnownDimensions } from './library/imageEntries'
+  import { rekeyEntry, rekeyIdCollections, rekeyRanks } from './library/rekey'
   import { filterImages, selectImages } from './library/select'
   import type { SortKey } from './library/sort'
   import type {
@@ -698,21 +699,6 @@
 
   // Le renommage change l'identifiant dérivé du chemin : la grille, les
   // favoris et l'éventuelle erreur affichée doivent suivre la même œuvre.
-  function renamedEntry(entry: ImageEntry, result: MetadataWriteResult): ImageEntry {
-    const slash = entry.relativePath.lastIndexOf('/')
-    const dot = entry.relativePath.lastIndexOf('.')
-    const directory = slash >= 0 ? entry.relativePath.slice(0, slash + 1) : ''
-    const extension = dot > slash ? entry.relativePath.slice(dot) : ''
-    return {
-      ...entry,
-      id: result.id,
-      name: result.name,
-      relativePath: `${directory}${result.name}${extension}`,
-      thumbUrl: `thumb://${result.id}`,
-      fullUrl: `image://${result.id}`
-    }
-  }
-
   function renameImage(
     vaultPath: string,
     oldId: string,
@@ -726,29 +712,15 @@
       return
     }
     images = images.map((entry) =>
-      entry.id === oldId ? renamedEntry(entry, result) : entry
+      entry.id === oldId ? rekeyEntry(entry, result.id, result.name) : entry
     )
     viewerImages = viewerImages.map((entry) =>
-      entry.id === oldId ? renamedEntry(entry, result) : entry
+      entry.id === oldId ? rekeyEntry(entry, result.id, result.name) : entry
     )
+    rekeyIdCollections(oldId, result.id, { metadata, favorites, persisted, selectedIds })
     // Le fichier vient d'être relu : l'entrée du catalogue suit le nouvel id.
-    metadata.delete(oldId)
     metadata.set(result.id, result.metadata)
-    if (favorites.delete(oldId)) {
-      favorites.add(result.id)
-    }
-    // Le tirage aléatoire est figé : un renommage ne doit pas envoyer l'œuvre
-    // en fin de grille faute de rang.
-    const rank = randomRanks?.get(oldId)
-    if (randomRanks && rank !== undefined) {
-      const next = new Map(randomRanks)
-      next.delete(oldId)
-      next.set(result.id, rank)
-      randomRanks = next
-    }
-    if (persisted.delete(oldId)) {
-      persisted.add(result.id)
-    }
+    randomRanks = rekeyRanks(randomRanks, oldId, result.id)
     if (writeFailure?.id === oldId) {
       writeFailure = { ...writeFailure, id: result.id }
     }
@@ -767,36 +739,12 @@
       if (image.id !== from) {
         return image
       }
-      if (!entry) {
-        return {
-          ...image,
-          id: to,
-          thumbUrl: `thumb://${to}`,
-          fullUrl: `image://${to}`
-        }
-      }
-      return keepKnownDimensions(entry, image)
+      return entry ? keepKnownDimensions(entry, image) : rekeyEntry(image, to, image.name)
     }
     images = images.map(replace)
     viewerImages = viewerImages.map(replace)
-    const cached = metadata.get(from)
-    if (cached) {
-      metadata.set(to, cached)
-      metadata.delete(from)
-    }
-    if (favorites.delete(from)) {
-      favorites.add(to)
-    }
-    const rank = randomRanks?.get(from)
-    if (randomRanks && rank !== undefined) {
-      const next = new Map(randomRanks)
-      next.delete(from)
-      next.set(to, rank)
-      randomRanks = next
-    }
-    if (persisted.delete(from)) {
-      persisted.add(to)
-    }
+    rekeyIdCollections(from, to, { metadata, favorites, persisted, selectedIds })
+    randomRanks = rekeyRanks(randomRanks, from, to)
     if (writeFailure?.id === from) {
       writeFailure = { ...writeFailure, id: to }
     }
