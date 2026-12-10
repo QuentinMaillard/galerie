@@ -27,7 +27,7 @@
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
   import { formatAddedAt, formatAddedPeriod } from './viewer/format'
   import { loadCurrentMetadata } from './viewer/metadataLoader'
-  import { EDGE_BAND_PX, edgeUnderPointer } from './viewer/edges'
+  import { edgeUnderPointer } from './viewer/edges'
   import type { NavigationEdge } from './viewer/edges'
   import { pageTurnGeometry, shouldAnimatePageTurn } from './viewer/pageTurn'
   import type { PageDirection } from './viewer/pageTurn'

@@ -965,7 +965,6 @@
       // relatifs pourraient désigner une autre œuvre dans le nouveau.
       pending.clear()
       intents.clear()
-      persisted.clear()
       writer = createWriter(result.vault.path)
       vault = result.vault
       missingVaultPath = null
@@ -1169,9 +1168,6 @@
       missingVaultPath = null
       vaultMissing = false
       images = []
-      metadata.clear()
-      favorites.clear()
-      persisted.clear()
       pending.clear()
       intents.clear()
       resetLibrary()

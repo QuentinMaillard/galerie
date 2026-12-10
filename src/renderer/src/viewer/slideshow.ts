@@ -2,7 +2,7 @@
 // s'arrête aux extrémités, lui revient à l'autre bout sans jamais s'arrêter.
 export const SLIDE_FADE_MS = 1500
 export const DEFAULT_SLIDE_SECONDS = 3.5
-export const SLIDE_DURATION_CHOICES = [5, 10, 20, 30] as const
+const SLIDE_DURATION_CHOICES = [5, 10, 20, 30] as const
 
 // Une durée absente ou hors des choix admis retombe sur le défaut : l'écran
 // de réglage viendra plus tard, on ne devine pas une valeur arbitraire.

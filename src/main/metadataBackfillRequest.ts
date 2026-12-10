@@ -9,7 +9,7 @@ export interface MetadataBackfillDeps extends ImageRequestDeps {
   // elle remplace le couple lecture/écriture pour ne pas écraser une édition
   // concurrente. Absente, le chemin historique reste utilisé (tests, appels
   // simples).
-  backfill?: (file: string) => Promise<{ metadata: ImageMetadata; wrote: boolean }>
+  backfill?: (file: string) => Promise<{ metadata: ImageMetadata }>
 }
 
 export interface BackfilledMetadata {
@@ -19,7 +19,6 @@ export interface BackfilledMetadata {
   source: string
   metadata: ImageMetadata
   writeError?: unknown
-  wrote?: boolean
 }
 
 export async function backfillMetadataFor(
@@ -29,8 +28,8 @@ export async function backfillMetadataFor(
   const resolved = resolveImage(id, deps)
   if (deps.backfill) {
     try {
-      const { metadata, wrote } = await deps.backfill(resolved.source)
-      return { id: resolved.id, source: resolved.source, metadata, wrote }
+      const { metadata } = await deps.backfill(resolved.source)
+      return { id: resolved.id, source: resolved.source, metadata }
     } catch (writeError) {
       // Le remplissage est un confort : un fichier en lecture seule doit rester
       // lisible et contemplable, même si l'écriture échoue. On relit l'état
@@ -41,8 +40,7 @@ export async function backfillMetadataFor(
           id: resolved.id,
           source: resolved.source,
           metadata,
-          writeError,
-          wrote: false
+          writeError
         }
       } catch {
         throw writeError
