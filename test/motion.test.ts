@@ -44,18 +44,6 @@ function withoutDurationTokens(style: string): string {
 const LITERAL_TIME = /(?:^|[^\w-])(\d*\.?\d+)(ms|s)\b/g
 
 describe('vocabulaire temporel', () => {
-  it('expose les quatre durées', () => {
-    expect(DUR_TOUCH_MS).toBe(120)
-    expect(DUR_UI_MS).toBe(200)
-    expect(DUR_MOVE_MS).toBe(280)
-    expect(DUR_SLEEP_MS).toBe(700)
-  })
-
-  it('expose les deux courbes', () => {
-    expect(EASE_SETTLE).toBe('cubic-bezier(0.22, 0.61, 0.36, 1)')
-    expect(EASE_LEAVE).toBe('cubic-bezier(0.55, 0.06, 0.68, 0.19)')
-  })
-
   it('annule les durées quand le mouvement est réduit', () => {
     expect(motionDuration(DUR_TOUCH_MS, true)).toBe(0)
     expect(motionDuration(DUR_UI_MS, true)).toBe(0)

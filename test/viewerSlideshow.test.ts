@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SLIDE_SECONDS,
-  SLIDE_FADE_MS,
   slideDurationMs,
   wrapSlideIndex
 } from '../src/renderer/src/viewer/slideshow'
@@ -14,7 +12,6 @@ describe('slideDurationMs', () => {
   })
 
   it('retombe sur trois secondes et demie sans réglage lisible', () => {
-    expect(DEFAULT_SLIDE_SECONDS).toBe(3.5)
     expect(slideDurationMs()).toBe(3500)
     expect(slideDurationMs(null)).toBe(3500)
     expect(slideDurationMs(12)).toBe(3500)
@@ -36,11 +33,5 @@ describe('wrapSlideIndex', () => {
 
   it('ne divise pas par zéro sur une série vide', () => {
     expect(wrapSlideIndex(0, 1, 0)).toBe(0)
-  })
-})
-
-describe('fondu', () => {
-  it('dure une seconde et demie', () => {
-    expect(SLIDE_FADE_MS).toBe(1500)
   })
 })

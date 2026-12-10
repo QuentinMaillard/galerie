@@ -135,6 +135,6 @@ describe('renameToMatchMetadata', () => {
 
     await expect(
       renameToMatchMetadata(source, { artist: 'A', title: 'T', year: '' })
-    ).rejects.toBeTruthy()
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })
