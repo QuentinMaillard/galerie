@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { basename } from 'node:path'
 import type { Vault } from '../shared/types'
+import { readJsonFile, writeJsonAtomic } from './jsonFile'
 
 interface StoredVault extends Vault {
   // Dernière ouverture : la liste se lit de la plus récente à la plus ancienne.
@@ -35,52 +35,53 @@ function isStoredVault(value: unknown): value is StoredVault {
   )
 }
 
-function read(file: string): VaultFile {
-  let raw: string
-  try {
-    raw = readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return emptyFile()
-    }
-    console.warn(`Liste des coffres illisible : ${file}`, error)
-    return emptyFile()
+function parseVaultFile(parsed: unknown, file: string): VaultFile | null {
+  if (!isRecord(parsed) || !Array.isArray(parsed.vaults)) {
+    return null
   }
 
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (!isRecord(parsed) || !Array.isArray(parsed.vaults)) {
-      console.warn(`Liste des coffres invalide : ${file}`)
+  // Le dossier est l'identité d'un coffre : un doublon de chemin est une
+  // entrée corrompue, on garde la première.
+  const byPath = new Map<string, StoredVault>()
+  for (const value of parsed.vaults) {
+    if (!isStoredVault(value)) {
+      console.warn(`Coffre ignoré (entrée invalide) : ${file}`)
+      continue
+    }
+    if (!byPath.has(value.path)) {
+      byPath.set(value.path, {
+        path: value.path,
+        name: value.name,
+        lastOpenedAt: value.lastOpenedAt
+      })
+    }
+  }
+
+  const lastOpenedPath =
+    typeof parsed.lastOpenedPath === 'string' && byPath.has(parsed.lastOpenedPath)
+      ? parsed.lastOpenedPath
+      : null
+
+  return { vaults: [...byPath.values()], lastOpenedPath }
+}
+
+function read(file: string): VaultFile {
+  const result = readJsonFile(file, (value) => parseVaultFile(value, file))
+  switch (result.status) {
+    case 'ok':
+      return result.value
+    case 'missing':
       return emptyFile()
-    }
-
-    // Le dossier est l'identité d'un coffre : un doublon de chemin est une
-    // entrée corrompue, on garde la première.
-    const byPath = new Map<string, StoredVault>()
-    for (const value of parsed.vaults) {
-      if (!isStoredVault(value)) {
-        console.warn(`Coffre ignoré (entrée invalide) : ${file}`)
-        continue
+    case 'unreadable':
+      console.warn(`Liste des coffres illisible : ${file}`, result.error)
+      return emptyFile()
+    case 'invalid':
+      if (result.error !== undefined) {
+        console.warn(`Liste des coffres corrompue : ${file}`, result.error)
+      } else {
+        console.warn(`Liste des coffres invalide : ${file}`)
       }
-      if (!byPath.has(value.path)) {
-        byPath.set(value.path, {
-          path: value.path,
-          name: value.name,
-          lastOpenedAt: value.lastOpenedAt
-        })
-      }
-    }
-
-    const lastOpenedPath =
-      typeof parsed.lastOpenedPath === 'string' &&
-      byPath.has(parsed.lastOpenedPath)
-        ? parsed.lastOpenedPath
-        : null
-
-    return { vaults: [...byPath.values()], lastOpenedPath }
-  } catch (error) {
-    console.warn(`Liste des coffres corrompue : ${file}`, error)
-    return emptyFile()
+      return emptyFile()
   }
 }
 
@@ -192,10 +193,6 @@ export class VaultStore {
   }
 
   private persist(data: VaultFile): void {
-    const dir = dirname(this.file)
-    mkdirSync(dir, { recursive: true })
-    const tmp = `${this.file}.tmp`
-    writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8')
-    renameSync(tmp, this.file)
+    writeJsonAtomic(this.file, data)
   }
 }

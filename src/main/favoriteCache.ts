@@ -1,39 +1,40 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readJsonFile, writeJsonAtomic } from './jsonFile'
 
 // Cache des favoris, rangé par dossier source. Ce n'est qu'une commodité de
 // démarrage : le fichier reste la source de vérité, et une lecture de
 // métadonnées corrige toujours une entrée périmée.
 type CacheContent = Record<string, string[]>
 
-function readCache(file: string): CacheContent {
-  let raw: string
-  try {
-    raw = readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {}
-    }
-    console.warn(`Cache des favoris illisible : ${file}`, error)
-    return {}
+function parseCache(parsed: unknown): CacheContent | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return null
   }
+  const content: CacheContent = {}
+  for (const [folder, ids] of Object.entries(parsed)) {
+    if (Array.isArray(ids)) {
+      content[folder] = ids.filter((id): id is string => typeof id === 'string')
+    }
+  }
+  return content
+}
 
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      console.warn(`Cache des favoris invalide : ${file}`)
+function readCache(file: string): CacheContent {
+  const result = readJsonFile(file, parseCache)
+  switch (result.status) {
+    case 'ok':
+      return result.value
+    case 'missing':
       return {}
-    }
-    const content: CacheContent = {}
-    for (const [folder, ids] of Object.entries(parsed)) {
-      if (Array.isArray(ids)) {
-        content[folder] = ids.filter((id): id is string => typeof id === 'string')
+    case 'unreadable':
+      console.warn(`Cache des favoris illisible : ${file}`, result.error)
+      return {}
+    case 'invalid':
+      if (result.error !== undefined) {
+        console.warn(`Cache des favoris corrompu : ${file}`, result.error)
+      } else {
+        console.warn(`Cache des favoris invalide : ${file}`)
       }
-    }
-    return content
-  } catch (error) {
-    console.warn(`Cache des favoris corrompu : ${file}`, error)
-    return {}
+      return {}
   }
 }
 
@@ -80,10 +81,6 @@ export class FavoriteCache {
   }
 
   private save(): void {
-    const dir = dirname(this.file)
-    mkdirSync(dir, { recursive: true })
-    const tmp = join(dir, `.${Date.now()}.favorites.tmp`)
-    writeFileSync(tmp, JSON.stringify(this.content, null, 2), 'utf8')
-    renameSync(tmp, this.file)
+    writeJsonAtomic(this.file, this.content)
   }
 }

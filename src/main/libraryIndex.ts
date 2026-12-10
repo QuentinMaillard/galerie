@@ -1,7 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
 import type { ImageMetadata } from '../shared/types'
 import { addedAtFromTimes } from './dates'
+import { readJsonFile, writeJsonAtomic } from './jsonFile'
 
 export interface IndexedFile {
   id: string
@@ -88,47 +87,50 @@ function isEntry(value: unknown): value is StoredEntry {
   )
 }
 
-function load(file: string): StoredIndex {
-  try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown
-    if (!isRecord(parsed) || !isRecord(parsed.folders)) {
-      return emptyIndex()
-    }
-    const folders: Record<string, StoredEntry[]> = {}
-    for (const [folder, entries] of Object.entries(parsed.folders)) {
-      if (Array.isArray(entries)) {
-        folders[folder] = entries.filter(isEntry).map((entry) => {
-          // Une métadonnée corrompue ne doit pas coûter la date d'ajout : on
-          // l'écarte et le warmup la relira.
-          if (entry.metadata !== undefined && !isImageMetadata(entry.metadata)) {
-            const clean = { ...entry }
-            delete clean.metadata
-            return clean
-          }
-          // Les index écrits avant l'ajout de Collection n'ont pas ce champ :
-          // on le complète sans jeter le cache de métadonnées.
-          if (entry.metadata !== undefined && entry.metadata.collection === undefined) {
-            return { ...entry, metadata: { ...entry.metadata, collection: '' } }
-          }
-          return entry
-        })
-      }
-    }
-    return { folders }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.warn('Index illisible, reconstruction à partir du disque', error)
-    }
-    return emptyIndex()
+function parseStoredIndex(parsed: unknown): StoredIndex | null {
+  if (!isRecord(parsed) || !isRecord(parsed.folders)) {
+    return null
   }
+  const folders: Record<string, StoredEntry[]> = {}
+  for (const [folder, entries] of Object.entries(parsed.folders)) {
+    if (Array.isArray(entries)) {
+      folders[folder] = entries.filter(isEntry).map((entry) => {
+        // Une métadonnée corrompue ne doit pas coûter la date d'ajout : on
+        // l'écarte et le warmup la relira.
+        if (entry.metadata !== undefined && !isImageMetadata(entry.metadata)) {
+          const clean = { ...entry }
+          delete clean.metadata
+          return clean
+        }
+        // Les index écrits avant l'ajout de Collection n'ont pas ce champ :
+        // on le complète sans jeter le cache de métadonnées.
+        if (entry.metadata !== undefined && entry.metadata.collection === undefined) {
+          return { ...entry, metadata: { ...entry.metadata, collection: '' } }
+        }
+        return entry
+      })
+    }
+  }
+  return { folders }
+}
+
+function load(file: string): StoredIndex {
+  const result = readJsonFile(file, parseStoredIndex)
+  if (result.status === 'ok') {
+    return result.value
+  }
+  // Un fichier absent est normal ; un JSON mal formé mérite une trace, alors
+  // qu'une structure refusée est simplement reconstruite.
+  const malformed = result.status === 'invalid' && result.error !== undefined
+  if (result.status === 'unreadable' || malformed) {
+    console.warn('Index illisible, reconstruction à partir du disque', result.error)
+  }
+  return emptyIndex()
 }
 
 function save(file: string, data: StoredIndex): void {
   try {
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.tmp`
-    writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8')
-    renameSync(tmp, file)
+    writeJsonAtomic(file, data)
   } catch (error) {
     // L'index est un cache : son échec ne doit pas empêcher d'afficher la
     // collection, mais il ne doit pas passer inaperçu.

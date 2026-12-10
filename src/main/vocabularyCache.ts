@@ -1,6 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import type { Vocabulary } from '../shared/types'
+import { readJsonFile, writeJsonAtomic } from './jsonFile'
 
 // Cache d'autocomplétion, rangé par dossier source. Il ne fait jamais autorité :
 // il s'alimente des lectures et écritures de métadonnées, et se reconstruit.
@@ -22,43 +21,45 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-function readCache(file: string): CacheContent {
-  let raw: string
-  try {
-    raw = readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {}
-    }
-    console.warn(`Vocabulaire illisible : ${file}`, error)
-    return {}
+function parseCache(parsed: unknown): CacheContent | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return null
   }
+  const content: CacheContent = {}
+  for (const [folder, value] of Object.entries(parsed)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      continue
+    }
+    const stored = value as Record<string, unknown>
+    content[folder] = {
+      artists: stringList(stored.artists),
+      types: stringList(stored.types),
+      // Les anciens caches rangeaient le genre ici ; il devient le mouvement.
+      movements: stringList(stored.movements ?? stored.genres),
+      tags: stringList(stored.tags),
+      warmed: stored.warmed === true
+    }
+  }
+  return content
+}
 
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      console.warn(`Vocabulaire invalide : ${file}`)
+function readCache(file: string): CacheContent {
+  const result = readJsonFile(file, parseCache)
+  switch (result.status) {
+    case 'ok':
+      return result.value
+    case 'missing':
       return {}
-    }
-    const content: CacheContent = {}
-    for (const [folder, value] of Object.entries(parsed)) {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        continue
+    case 'unreadable':
+      console.warn(`Vocabulaire illisible : ${file}`, result.error)
+      return {}
+    case 'invalid':
+      if (result.error !== undefined) {
+        console.warn(`Vocabulaire corrompu : ${file}`, result.error)
+      } else {
+        console.warn(`Vocabulaire invalide : ${file}`)
       }
-      const stored = value as Record<string, unknown>
-      content[folder] = {
-        artists: stringList(stored.artists),
-        types: stringList(stored.types),
-        // Les anciens caches rangeaient le genre ici ; il devient le mouvement.
-        movements: stringList(stored.movements ?? stored.genres),
-        tags: stringList(stored.tags),
-        warmed: stored.warmed === true
-      }
-    }
-    return content
-  } catch (error) {
-    console.warn(`Vocabulaire corrompu : ${file}`, error)
-    return {}
+      return {}
   }
 }
 
@@ -167,10 +168,6 @@ export class VocabularyCache {
   }
 
   private save(): void {
-    const dir = dirname(this.file)
-    mkdirSync(dir, { recursive: true })
-    const tmp = join(dir, `.${Date.now()}.vocabulary.tmp`)
-    writeFileSync(tmp, JSON.stringify(this.content, null, 2), 'utf8')
-    renameSync(tmp, this.file)
+    writeJsonAtomic(this.file, this.content)
   }
 }
