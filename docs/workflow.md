@@ -49,7 +49,7 @@ travail :
 - `feature` — une capacité de l'app, visible de l'amateur ;
 - `doc` — tout ce qui écrit la référence : `specs.md`, la documentation produit,
   le workflow, les modèles, les skills et les agents ;
-- `gestion` — la tenue du projet : tickets, epics, kanban, roadmap, branches,
+- `gestion` — la tenue du projet : tickets, epics, kanban, pilotage, branches,
   livraisons ;
 - `bug` — un écart entre ce qui est écrit et ce qui se passe ;
 - `refacto` — un travail sans effet observable voulu.
@@ -121,33 +121,43 @@ clique pas.
 
 ### Next up — *peut-on commencer sans se tromper ?*
 
-Avant d'ouvrir cette porte, le product-owner relit le ticket et fait ses
-suggestions : la valeur tient-elle, le périmètre est-il clos, le critère se
-constate-t-il à la main ? Cette relecture est un passage obligé, pas une
-formalité.
+Avant d'ouvrir cette porte, le product-owner vérifie la Definition of Ready. Il
+ne réécrit plus le ticket entier : il complète ce qui manque et laisse intact ce
+qui est déjà clair. La passe reste obligatoire, mais elle est proportionnée.
 
-Elle comporte toujours un nettoyage et une reformulation du ticket : la note
-d'origine devient une story au format `docs/templates/ticket.md`, les ambiguïtés
-sont tranchées, les répétitions et les questions sans réponse disparaissent.
-Cette passe est systématique à l'attaque de chaque ticket, même s'il semble déjà
-prêt ; aucun code ne commence avant.
+La Definition of Ready tient en cinq lignes :
 
-Si la story ne respecte pas `docs/templates/ticket.md`, il propose de la
-réécrire et pose ses questions dans le même mouvement : l'implémenteur n'a pas
-à deviner la structure attendue.
+- la valeur, en une phrase ;
+- la story, en une phrase ;
+- le critère observable, en une phrase ;
+- une liste `## À vérifier` de trois à sept cases ;
+- les dépendances et le hors-périmètre, nommés.
 
-Le ticket est prêt quand la story est complète, que les dépendances sont
-nommées, que le critère observable se constate à la main et que la section
-`## À vérifier` est remplie : les gestes et les constats qui valideront le
-ticket. Le périmètre est clos : ni l'implémenteur ni le reviewer n'auront à
-inventer une décision produit en cours de route. C'est le product-owner qui
-ouvre cette porte.
+Un ticket qui satisfait ces cinq lignes est prêt, même s'il n'a pas été réécrit
+au format long. Un ticket qui en manque une redescend en `Backlog` ou reçoit un
+complément ; le product-owner ne laboure pas un ticket déjà clair.
+
+La taille fait partie de la Definition of Ready. Un ticket doit tenir en une
+session d'agent et produire un incrément démontrable. Au-delà de trois stories
+ou d'une journée estimée, il est découpé avant `Next up`. Les lots d'audit ou de
+refacto nomment leur exception.
+
+Si la story ne respecte pas `docs/templates/ticket.md`, le product-owner propose
+de la réécrire et pose ses questions dans le même mouvement : l'implémenteur n'a
+pas à deviner la structure attendue.
+
+Le ticket est prêt quand la Definition of Ready est satisfaite, que les
+dépendances sont nommées, que le critère observable se constate à la main et que
+la section `## À vérifier` est remplie : les gestes et les constats qui
+valideront le ticket. Le périmètre est clos : ni l'implémenteur ni le reviewer
+n'auront à inventer une décision produit en cours de route. C'est le
+product-owner qui ouvre cette porte.
 
 ### En cours — *qu'est-ce qui se construit ?*
 
-Ouvrir cette porte suppose que la passe de reformulation du product-owner a eu
-lieu : le ticket est propre, la story est au format, les ambiguïtés sont
-tranchées. Sans elle, on redescend en `Next up`.
+Ouvrir cette porte suppose que la Definition of Ready est satisfaite : le ticket
+est prêt, la story est claire, les ambiguïtés sont tranchées. Sans elle, on
+redescend en `Next up`.
 
 Avant la première ligne de code, on contrôle les dépendances. Si le ticket
 dépend de tickets déjà livrés, le product-owner vérifie que la story est
@@ -208,6 +218,12 @@ qu'une case de `## À vérifier` reste vide, le product-owner ne lance pas le
 reviewer : il signale le warning, nomme la case non cochée, et renvoie le ticket
 à la vérification. La revue ne s'ouvre que sur une liste complète.
 
+**Un packet de revue précède le diff.** Quand la revue est demandée, le ticket
+porte cinq lignes : fichiers touchés, risques, tests exécutés, vérifications
+manuelles faites, questions ouvertes. Le packet ne remplace pas le diff : le
+diff dit ce qui a changé, le packet dit pourquoi, ce qui reste risqué et ce qui
+a déjà été vérifié. Le reviewer le lit avant le fil de conversation.
+
 Quand l'utilisateur demande la revue, le reviewer audite le code : correction,
 architecture, séparation des responsabilités, lisibilité, tests, cas limites,
 performances, sécurité. Il ne discute pas l'intention produit, déjà validée.
@@ -248,7 +264,7 @@ et qu'on l'a vu.
 transition, jamais d'une tâche séparée.** Dans la même foulée, le fichier quitte
 `docs/tickets/` pour `docs/tickets/Archives/` — à `Livrée` comme à `Refusée` — et
 un commit dédié sur `main` enregistre `docs/` : le ticket passé `Livrée`, son
-archive, la roadmap et le tableau. Ce commit ne contient aucun fichier de code.
+archive et le tableau. Ce commit ne contient aucun fichier de code.
 `.obsidian/` n'est plus versionné : la configuration de l'éditeur est locale et
 ignorée par git.
 
@@ -262,6 +278,18 @@ rediscute parce qu'une story nouvelle le rouvre depuis l'archive.
 Hors périmètre, ou idée écartée. On garde le fichier pour que le refus ne se
 rediscute pas tous les trois mois, puis il rejoint `Archives/` dans la même
 foulée. C'est le product-owner qui range.
+
+## Rétrospective lean
+
+Tous les cinq tickets livrés depuis la dernière rétro, le product-owner écrit
+une note dans `docs/comptes-rendus/` : une note par rétro, nommée
+`AAAA-MM-JJ — <thème>.md`. Dix lignes au plus, sans réunion ni tour de table.
+
+La note dit trois choses : ce qui a coûté des tokens ou des allers-retours, ce
+qui a produit de la valeur, et une seule expérience à tenter. Elle ne modifie
+pas le workflow elle-même : les propositions sont soumises à l'utilisateur, qui
+les valide et modifie ensuite la documentation. Une rétro sans décision est une
+rétro qui n'a pas eu lieu.
 
 ## Tenue du tableau
 
@@ -297,12 +325,15 @@ foulée. C'est le product-owner qui range.
 
 ## Ce que le workflow interdit
 
-- Ouvrir `Next up` sans la relecture du product-owner.
-- Attaquer un ticket sans que le product-owner l'ait nettoyé et reformulé.
+- Ouvrir `Next up` sans vérifier la Definition of Ready.
+- Attaquer un ticket dont la Definition of Ready n'est pas satisfaite.
+- Faire entrer en `Next up` un ticket de plus de trois stories ou d'une journée
+  sans l'avoir découpé.
 - Démarrer un ticket sans avoir inscrit sa branche dans `branch`.
 - Démarrer un ticket sans contrôler que ses dépendances amont n'ont pas changé.
 - Lancer le reviewer sans demande explicite de l'utilisateur, même après
   validation humaine.
+- Lancer le reviewer sans packet de revue joint au ticket.
 - Lancer le reviewer quand une case de `## À vérifier` reste vide : on signale
   le warning, on nomme la case, et on renvoie le ticket à la vérification.
 - Passer en `À review` un ticket dont la liste `## À vérifier` n'est pas
@@ -311,6 +342,8 @@ foulée. C'est le product-owner qui range.
 - Fusionner une branche dont la revue n'est pas signée.
 - Déclarer `Livrée` un ticket non fusionné, non archivé, ou sans le commit de
   `docs/` qui fige le pilotage.
+- Écrire une rétrospective qui applique elle-même ses propositions : elles sont
+  soumises à l'utilisateur, qui seul modifie la documentation.
 - Versionner `.obsidian/` dans le dépôt.
 - Utiliser `À merge` comme un rangement : c'est une halte courte, pas un
   cimetière de branches.
@@ -329,6 +362,13 @@ types `doc` et `gestion`, archivage automatique à la livraison et au refus,
 dépendances d'epic, `.obsidian/` ignoré et retiré du dépôt, suppression des
 propriétés `type`, `order` et `spec` — le type reste dans le nom, `top_prio`
 devient la seule case à cocher de priorité, `Code review` devient `À review` et
-la revue ne se déclenche que sur demande explicite de l'utilisateur. Les colonnes
+la revue ne se déclenche que sur demande explicite de l'utilisateur. La
+Definition of Ready de cinq lignes remplace la réécriture systématique ; un
+ticket tient en une session d'agent et livre un incrément démontrable ; le packet
+de revue de cinq lignes cadre le diff ; une rétrospective lean est écrite tous
+les cinq tickets livrés dans `docs/comptes-rendus/`, et ses propositions sont
+validées par l'utilisateur. Le plafond de WIP proposé — un `En cours`, un
+`En pause`, cinq `Next up` — est refusé : le parcours garde un seul `En cours`,
+et `En pause` reste une exception sans plafond de `Next up`. Les colonnes
 correspondantes vivent dans `docs/tickets.base` ; toute évolution de ce parcours
-se fait ici d'abord, puis se répercute dans `AGENTS.md` et `docs/roadmap.md`.
+se fait ici d'abord, puis se répercute dans `AGENTS.md`.

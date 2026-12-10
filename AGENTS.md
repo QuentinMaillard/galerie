@@ -2,11 +2,11 @@
 
 ## Status
 
-Implementation in progress: an Electron + Svelte + TypeScript skeleton exists (`npm run dev`, `npm test` with Vitest). `specs.md` (French) remains the authoritative spec, and `oeuvres/` holds local sample images that are deliberately untracked.
+Implementation in progress: an Electron + Svelte + TypeScript skeleton exists (`npm run dev`, `npm test` with Vitest). `specs.md` (French) remains the authoritative spec, read only on explicit request, and `oeuvres/` holds local sample images that are deliberately untracked.
 
 ## What this project is
 
-A local Electron desktop app (TypeScript) for viewing, organizing, and contemplating a folder of paintings ("galerie contemplative"). The authoritative spec is `specs.md` — read it before writing code.
+A local Electron desktop app (TypeScript) for viewing, organizing, and contemplating a folder of paintings ("galerie contemplative"). The authoritative spec is `specs.md` — read and update it only when the user explicitly asks; it is too large to be a daily read.
 
 ## Non-obvious architectural constraints (from specs.md)
 
@@ -21,8 +21,9 @@ A local Electron desktop app (TypeScript) for viewing, organizing, and contempla
 
 ## Repo layout
 
-- `specs.md` — authoritative spec (French). §11 lists acceptance criteria; §12 lists open questions (renderer framework, stable file identity strategy, read-only/network-volume behavior).
-- `docs/` — product documentation, piloted from Obsidian. `roadmap.md` holds the doctrine (delivery order, transversal decisions, out of scope); `workflow.md` holds the gates and their rationale; `tickets/` holds one file per ticket (feature, doc, gestion, bug, refacto), named `<ID>-<Type> • <nom>.md`, with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »); delivered and refused ones are moved to `tickets/Archives/`. `.obsidian/` is local-only and gitignored; `tickets.base` is the Kanban board grouped by the `status` frontmatter property; `epics/` and `epics.base` hold the larger intentions; `templates/` holds the ticket, story and epic templates. The ticket frontmatter (`status`, `top_prio`, `depends_on`, `epic`, `branch`, `branch_url`) is a contract read by the base: never rename its keys nor invent status values. The type lives in the filename, not in the frontmatter. `depends_on` and `epic` hold Obsidian links, never bare identifiers.
+- `specs.md` — authoritative functional spec (French). §11 lists acceptance criteria; §12 lists open questions. Read and update it only on explicit request.
+- `README.md` — product presentation, aesthetic, major features, usage and install. Read it only when the user explicitly mentions it; modify it only on explicit request.
+- `docs/` — product documentation, piloted from Obsidian. `workflow.md` holds the path and its rationale; `tickets/` holds one file per ticket (feature, doc, gestion, bug, refacto), named `<ID>-<Type> • <nom>.md`, with its stories inside and a closing `## Synthèse de session` (see « Mémoire de session »); delivered and refused ones are moved to `tickets/Archives/`. `comptes-rendus/` holds one note per lean retrospective, named `AAAA-MM-JJ — <thème>.md`. `.obsidian/` is local-only and gitignored; `tickets.base` is the Kanban board grouped by the `status` frontmatter property; `epics/` and `epics.base` hold the larger intentions; `templates/` holds the ticket, story, epic and retrospective templates. The ticket frontmatter (`status`, `top_prio`, `depends_on`, `epic`, `branch`, `branch_url`) is a contract read by the base: never rename its keys nor invent status values. The type lives in the filename, not in the frontmatter. `depends_on` and `epic` hold Obsidian links, never bare identifiers.
 - `oeuvres/` — the local sample image collection (likely the source `Art` folder), gitignored and never committed. Treat as test data; copy files to a temp directory before testing metadata writes so the collection isn't corrupted.
 
 ## Workflow produit (kanban)
@@ -52,11 +53,15 @@ réutilisation. `top_prio` est une case à cocher qui signale le ticket à
 regarder en premier, sans renuméroter personne. Renumérotation unique le
 2026-12-10.
 
-- **Aucun ticket ne s'attaque sans une passe de reformulation du product-owner.**
-  À l'ouverture, il relit, nettoie et reformule systématiquement le ticket — sans
-  exception, même s'il paraît déjà prêt : valeur, story, particularités, critère
-  observable, section `## À vérifier`, dépendances. L'implémenteur ne passe
-  `En cours` qu'une fois cette passe faite ; le code ne commence jamais avant.
+- **Aucun ticket n'entre en `Next up` sans satisfaire la Definition of Ready.**
+  Le product-owner vérifie cinq lignes : valeur en une phrase, story en une
+  phrase, critère observable en une phrase, `## À vérifier` de trois à sept
+  cases, dépendances et hors-périmètre nommés. Il complète ce qui manque et ne
+  réécrit pas un ticket déjà clair. La passe reste obligatoire ; elle est
+  proportionnée. L'implémenteur ne passe `En cours` qu'ensuite.
+- **Un ticket tient en une session d'agent et livre un incrément démontrable.**
+  Au-delà de trois stories ou d'une journée estimée, il est découpé avant
+  `Next up`. Les lots d'audit ou de refacto nomment leur exception.
 - **Chaque ticket porte sa vérification.** À `Next up`, la section `## À vérifier`
   liste les gestes et les constats qui valident le ticket. À `À vérifier`,
   l'utilisateur la suit dans l'app ; le product-owner coche les cases au constat
@@ -67,7 +72,9 @@ regarder en premier, sans renuméroter personne. Renumérotation unique le
   même si la vérification est complète. Avant de lancer la revue, le
   product-owner vérifie que toutes les cases de `## À vérifier` sont cochées ;
   si une case reste vide, il signale le warning, nomme la case et ne lance pas
-  le reviewer.
+  le reviewer. Quand la revue est demandée, le ticket porte un packet de cinq
+  lignes — fichiers touchés, risques, tests exécutés, vérifications manuelles,
+  questions ouvertes. Le packet cadre le diff ; il ne le remplace pas.
 - **Chaque étape franchie déclenche l'invocation du product-owner pour mettre à
   jour le kanban** (le `status` du fichier de ticket), dans la même foulée que
   le constat. Le tableau ne doit jamais rester en retard sur l'état réel.
@@ -83,8 +90,13 @@ regarder en premier, sans renuméroter personne. Renumérotation unique le
   la liste `## À vérifier` et commit de l'état du pilotage.
 - **La livraison enregistre l'état du pilotage.** Une fois la fusion faite et le
   ticket passé `Livrée`, un commit dédié sur `main` enregistre `docs/`
-  (ticket, archive, roadmap, tableau). Ce commit ne contient aucun
+  (ticket, archive, tableau). Ce commit ne contient aucun
   fichier de code ; la demande de livraison vaut autorisation pour lui.
+- **Tous les cinq tickets livrés, une rétrospective lean.** Une note dans
+  `docs/comptes-rendus/` (une note par rétro, `AAAA-MM-JJ — <thème>.md`), dix
+  lignes au plus : ce qui a coûté, ce qui a produit de la valeur, une seule
+  expérience. Les propositions sont soumises à l'utilisateur ; lui seul les
+  valide et modifie la documentation.
 - Ne jamais renommer les clés du frontmatter (`status`, `top_prio`,
   `depends_on`, `epic`, `branch`, `branch_url`) ni inventer une valeur de
   statut : les
@@ -112,8 +124,9 @@ après un `clear` sans relire le fil.
   `État` / `Tranché` / `Ouvert` / `Ensuite`. L'historique est dans git ; le
   fichier dit l'état présent.
 - **Une compression, plusieurs tickets.** On dépose dans chaque fichier ce qui
-  le concerne ; une décision transverse se range dans `docs/roadmap.md`,
-  section « Décisions transverses », sous la même forme.
+  le concerne ; une décision transverse se range dans le ticket concerné, ou
+  dans `docs/workflow.md` si elle engage le parcours ; le `README.md` ne bouge
+  que sur demande explicite.
 - **Les changements techniques du dev se documentent dans le ticket.** Outillage,
   packaging, correction transverse ou verrou d'instance ajoutés pendant qu'un
   ticket est en cours se notent dans sa synthèse, sous une ligne « pendant le

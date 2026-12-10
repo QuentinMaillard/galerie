@@ -14,7 +14,7 @@ Le type vit dans le nom du fichier, pas dans le frontmatter : il doit valoir
 exactement, en minuscules, "feature", "doc", "gestion", "bug" ou "refacto". Une
 feature est une capacité visible de l'app ; doc couvre specs, documentation,
 workflow, modèles, skills et agents ; gestion couvre la tenue du projet
-(tickets, epics, kanban, roadmap, livraisons) ; bug et refacto parlent d'eux-mêmes.
+(tickets, epics, kanban, pilotage, livraisons) ; bug et refacto parlent d'eux-mêmes.
 `top_prio` est une case à cocher : vrai pour un ticket à regarder en premier,
 faux sinon. L'ID identifie ; aucune propriété d'ordre ne double le tableau.
 `depends_on` et `epic` portent des liens Obsidian vers le nom complet du fichier
@@ -28,6 +28,12 @@ jamais des identifiants nus ; laisser vide quand il n'y a ni dépendance ni epic
 qu'elle est poussée, vidé à `Livrée` quand la branche est supprimée.
 Une fois `Livrée` ou `Refusée`, le fichier rejoint `docs/tickets/Archives/` dans
 la même foulée que la transition : l'archivage n'est pas une tâche séparée.
+
+Definition of Ready, cinq lignes : la valeur, la story et le critère observable
+tiennent chacun en une phrase ; `## À vérifier` compte de trois à sept cases ;
+les dépendances et le hors-périmètre sont nommés. Un ticket tient en une session
+d'agent et livre un incrément démontrable ; au-delà de trois stories ou d'une
+journée estimée, il se découpe.
 -->
 ---
 status: Backlog
@@ -62,6 +68,18 @@ geste ou constat ; le product-owner les coche au constat. Le product-owner écri
 la liste avec la story, l'implémenteur la complète si un cas nouveau apparaît. -->
 
 - [ ] <geste> → <résultat attendu>
+
+## Revue
+
+<!-- À remplir quand l'utilisateur demande la revue. Cinq lignes, pas une de
+plus. Le packet ne remplace pas le diff : le diff dit ce qui a changé, le packet
+dit pourquoi, ce qui reste risqué et ce qui a déjà été vérifié. -->
+
+- **Fichiers touchés.** <liste courte>
+- **Risques.** <ce qui pourrait casser, ou « Rien de notable »>
+- **Tests exécutés.** <commande et résultat>
+- **Vérifications manuelles.** <ce qui a été constaté à la main>
+- **Questions ouvertes.** <ce qui reste à trancher, ou « Rien »>
 
 ## Synthèse de session
 
