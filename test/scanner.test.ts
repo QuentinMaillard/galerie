@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { discoverImageFiles, discoverImageFilesDetailed, stableId } from '../src/main/files'
@@ -7,6 +7,20 @@ import { isSupportedImage } from '../src/main/imageFormat'
 import { addedAtFromTimes } from '../src/main/dates'
 import { toImageEntry } from '../src/main/scanner'
 import type { ScannedImage } from '../src/main/scanner'
+
+const tempDirs: string[] = []
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 describe('isSupportedImage', () => {
   it('accepte les extensions supportées, sans tenir compte de la casse', () => {
@@ -27,7 +41,7 @@ describe('isSupportedImage', () => {
 
 describe('discoverImageFiles', () => {
   it('trouve récursivement les images et ignore le reste, dans un ordre stable', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
+    const dir = tempDir()
     mkdirSync(join(dir, 'sub'))
     mkdirSync(join(dir, '.secret'))
     writeFileSync(join(dir, 'one.jpg'), 'x')
@@ -50,7 +64,7 @@ describe('discoverImageFiles', () => {
   })
 
   it('marque un scan réussi comme complet', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'galerie-test-'))
+    const dir = tempDir()
     writeFileSync(join(dir, 'one.jpg'), 'x')
 
     await expect(discoverImageFilesDetailed(dir)).resolves.toMatchObject({ complete: true })

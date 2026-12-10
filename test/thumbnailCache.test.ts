@@ -1,8 +1,22 @@
-import { describe, it, expect } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { describe, it, expect, afterEach } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepareCacheDir, thumbnailCacheKey } from '../src/main/thumbnailCache'
+
+const tempDirs: string[] = []
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'galerie-cache-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 function cacheMarker(dir: string): string {
   return readFileSync(join(dir, '.spec'), 'utf8')
@@ -10,7 +24,7 @@ function cacheMarker(dir: string): string {
 
 describe('prepareCacheDir', () => {
   it('crée le dossier et sa marque de spécification', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'galerie-cache-'))
+    const dir = tempDir()
     const cache = join(dir, 'thumbnails')
 
     prepareCacheDir(cache, 'spec-a')
@@ -20,7 +34,7 @@ describe('prepareCacheDir', () => {
   })
 
   it('purge les vignettes d’une spécification précédente', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'galerie-cache-'))
+    const dir = tempDir()
     const cache = join(dir, 'thumbnails')
     prepareCacheDir(cache, 'spec-a')
     writeFileSync(join(cache, 'vignette.jpg'), 'ancienne')
@@ -32,7 +46,7 @@ describe('prepareCacheDir', () => {
   })
 
   it('conserve les vignettes quand la spécification est inchangée', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'galerie-cache-'))
+    const dir = tempDir()
     const cache = join(dir, 'thumbnails')
     prepareCacheDir(cache, 'spec-a')
     writeFileSync(join(cache, 'vignette.jpg'), 'valide')
