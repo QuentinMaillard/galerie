@@ -1,5 +1,5 @@
 ---
-status: En cours
+status: À vérifier
 top_prio: false
 depends_on: []
 epic:
@@ -67,10 +67,12 @@ et `npm test` passe ; le diff ne contient que le lot annoncé.
 
 ## Synthèse de session
 
-**2026-12-10 — L1 livré.** État : persistance JSON dédupliquée dans
-`src/main/jsonFile.ts`, les quatre modules délèguent, `npm test` passe
-(401/401), build vert, app relancée. Tranché : `readJsonFile` rend un résultat
-`ok` / `missing` / `unreadable` / `invalid` et chaque module garde son message et
-sa politique d'erreur ; `writeJsonAtomic` laisse remonter l'échec. Ouvert :
-vérification manuelle en fin de ticket. Ensuite : poursuivre les lots sur la
-même branche, un lot par commit.
+**2026-12-10 — tous les lots livrés.** État : L1 persistance JSON, L2 empreinte
+d'index, L3 broadcasts, L4 handlers jumeaux et déclencheur de renommage, L10
+code mort, L5 re-clé du rendu, L6 brouillon des champs, L7 tri par date, L9
+erreurs silencieuses, L8 tests mutualisés et nettoyés ; dix commits sur
+`refactor/audit-refacto-bornes`, `npm test` 414/414, build vert, app relancée
+après chaque lot. Tranché : `indexedFileFromStat` dans `libraryIndex.ts` ; la
+garde `view !== 'grid'` de `selectAllVisible` est atteignable et conservée ;
+pas de `requestDeps` partagé, aucun doublon réel. Ouvert : revue non demandée.
+Ensuite : vérification manuelle, puis revue sur demande explicite.
