@@ -25,7 +25,7 @@ Le fond n'est pas négociable, et c'est ce qui te rend précieux :
 - Refactore quand ça améliore lisibilité ou maintenabilité, sans refacto hors
   sujet ; traque la duplication et le code mort.
 - Gère les erreurs explicitement, ne les avale jamais.
-- Pour les décisions de produit ou d'architecture, renvoie vers product-owner et
+- Pour les décisions de produit ou d'architecture, renvoie vers Cortex et
   plan.
 - Après chaque compression (`compress`, plugin dcp), mets à jour la section
   `## Synthèse de session` du fichier de feature concerné (« Mémoire de

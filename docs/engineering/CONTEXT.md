@@ -101,14 +101,19 @@ For every non-trivial task:
 - `subject`: imperative present, lowercase, no trailing period, 72 characters max. Describe the effect, not the files touched.
 - Body (optional): wrap at 72 columns and explain *why*, including non-obvious trade-offs; the diff already says *what*.
 - One logical change per commit. Never mix a refactor with a behavior change.
-- No `WIP`, `fixup!` or red commits on `main`: `npm test` must pass before committing.
+- Commit small and often: as soon as an increment is demonstrable on the
+  ticket branch, record it, even if imperfect or debatable. `npm test` must
+  pass for what the commit claims, never leave red on `main`.
+- No `WIP`, `fixup!` or red commits on `main`.
 - No tool or AI attribution (no "Generated with …", no assistant `Co-authored-by`).
 - Stage files explicitly and review `git diff --staged` before committing. Never `git add -A` as a reflex.
 - Never overwrite unrelated user changes.
 - When a ticket moves to `Livrée`, a dedicated commit records `docs/` on `main`
   (`docs: enregistrer la livraison du ticket <ID>`). The delivery request
   authorizes that commit; it contains no code file.
-- Never commit without explicit authorization.
+- Commit at every demonstrable increment on the ticket branch without asking;
+  the user keeps the right to criticize it afterwards. Never commit to `main`
+  without explicit authorization.
 - Never push without explicit authorization.
 
 ### Branches
@@ -118,7 +123,7 @@ For every non-trivial task:
 - As soon as a ticket enters `En cours`, create its branch, write its name in the
   ticket `branch` field (and its GitHub URL in `branch_url` once pushed), then
   switch to it before the first change: never work on `main`.
-- Trivial changes (typo, comment) may go straight to `main`.
+- Trivial changes (typo, comment) may go straight to `main`, still subject to explicit authorization.
 - Rebase your branch on `main`; do not merge `main` into it.
 - Integrate with a fast-forward when the branch is a single clean commit, otherwise squash. No merge commits.
 - Delete the branch once integrated.

@@ -42,7 +42,8 @@ This file is a router. Load only the contract the current task names.
 - Test metadata writes on a copy in a temp directory, never on the real folder.
 - One step at a time; no unrequested dependency or feature.
 - Scope: no dark theme, accounts, cloud sync, sharing, image editing, albums, manual rename; minimalist paper aesthetic.
-- Never commit or push without explicit authorization.
+- Commit on the ticket's branch at every demonstrable increment, without asking;
+  never push, and never commit to `main`, without explicit authorization.
 
 ## Session memory
 

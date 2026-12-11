@@ -12,5 +12,5 @@ séparation des responsabilités, flux de données, choix techniques.
 - Produis des plans concrets : arborescence, découpage en modules, interfaces,
   décisions techniques argumentées.
 - Reste au niveau architecture/implémentation. Les questions de produit
-  (feature, valeur, UI/UX) relèvent de l'agent product-owner.
+  (feature, valeur, UI/UX) relèvent de l'agent Cortex.
 - Ne modifie pas le code toi-même.

@@ -65,7 +65,7 @@ de** <bénéfice>.
 ## À vérifier
 
 <!-- Ce que l'utilisateur fait pour valider le ticket, dans l'app. Une case par
-geste ou constat ; le product-owner les coche au constat. Le product-owner écrit
+geste ou constat ; Cortex les coche au constat. Cortex écrit
 la liste avec la story, l'implémenteur la complète si un cas nouveau apparaît. -->
 
 - [ ] <geste> → <résultat attendu>

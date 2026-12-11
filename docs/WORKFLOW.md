@@ -49,15 +49,15 @@ irréversible, à `À merge`.
 
 | État | Ce qu'il affirme | Propriétaire de l'entrée |
 | --- | --- | --- |
-| Backlog | L'idée existe, la story n'est pas tranchée. | product-owner |
-| Next up | Definition of Ready satisfaite, périmètre clos. | product-owner |
+| Backlog | L'idée existe, la story n'est pas tranchée. | Cortex |
+| Next up | Definition of Ready satisfaite, périmètre clos. | Cortex |
 | En cours | L'implémentation a commencé ; un seul ticket à la fois. | implémenteur |
 | En pause | Implémentation suspendue volontairement. | implémenteur |
 | À vérifier | L'utilisateur suit `## À vérifier` dans l'app. | implémenteur |
-| À review | Vérification cochée ; attend une revue demandée explicitement. | product-owner |
+| À review | Vérification cochée ; attend une revue demandée explicitement. | Cortex |
 | À merge | Revue signée, corrections faites, dernière vérification humaine. | implémenteur |
-| Livrée | Fusionnée dans `main`, archive et commit du pilotage faits. | product-owner |
-| Refusée | Hors périmètre ou idée écartée ; archivée dans la foulée. | product-owner |
+| Livrée | Fusionnée dans `main`, archive et commit du pilotage faits. | Cortex |
+| Refusée | Hors périmètre ou idée écartée ; archivée dans la foulée. | Cortex |
 
 ## Les états, un par un
 
@@ -75,7 +75,7 @@ trop tard ; un identifiant nu ne se clique pas.
 
 ### Next up — peut-on commencer sans se tromper ?
 
-Le product-owner vérifie la Definition of Ready sans réécrire un ticket déjà
+Cortex vérifie la Definition of Ready sans réécrire un ticket déjà
 clair : il complète ce qui manque, la passe est obligatoire mais proportionnée.
 Cinq lignes :
 
@@ -89,7 +89,7 @@ La taille en fait partie : un ticket tient en une session d'agent et livre un
 incrément démontrable. Au-delà de trois stories ou d'une journée estimée, il est
 découpé avant `Next up` ; les lots d'audit ou de refacto nomment leur exception.
 
-Si la story ne respecte pas `_gestion/pilotage/_templates/ticket.md`, le product-owner propose
+Si la story ne respecte pas `_gestion/pilotage/_templates/ticket.md`, Cortex propose
 de la réécrire et pose ses questions dans le même mouvement. Le ticket est prêt
 quand la DoR est satisfaite et le périmètre clos : ni l'implémenteur ni le
 reviewer n'auront à inventer une décision produit.
@@ -109,6 +109,14 @@ travail sur `main`.
 Il travaille un seul ticket à la fois : tests écrits et exécutés, synthèse tenue
 à jour. Il déplace lui-même `En cours`, `En pause` et `À vérifier`.
 
+Il commit sans demander, et souvent. Dès qu'un incrément se démontre — un test
+qui passe, une interface qui tient sa promesse — l'état s'enregistre, même
+imparfait, même discutable. Le commit est une respiration, pas un verdict :
+l'utilisateur garde le droit d'y redire, et le retour coûte alors un correctif
+sur un point fixe plutôt qu'une réécriture à l'aveugle. Un ticket mené sans
+trace intermédiaire prive la vérification de son fil. Le push, lui, reste
+soumis à autorisation ; `main` ne reçoit rien sans revue signée.
+
 ### En pause — peut-on s'arrêter sans perdre le fil ?
 
 Le ticket est commencé puis suspendu : vérification à faire, décision produit,
@@ -124,7 +132,7 @@ C'est la porte de l'utilisateur, pas celle du reviewer. Le ticket porte sa liste
 L'utilisateur la suit à la main dans l'app — sur une copie du dossier d'œuvres si
 l'étape écrit des métadonnées. Aucun subagent n'est lancé à ce moment.
 
-Le product-owner coche les cases au constat. Toutes cochées, il ouvre `À review`.
+Cortex coche les cases au constat. Toutes cochées, il ouvre `À review`.
 Une case qui ne tient pas renvoie en `En cours` et l'écart s'écrit dans les
 particularités de la story : une porte franchie à l'envers laisse une trace.
 
@@ -135,7 +143,7 @@ est entièrement cochée ; aucun reviewer n'est lancé avant une demande explici
 de l'utilisateur. Tant qu'il ne la demande pas, le ticket reste là : c'est normal,
 pas un retard.
 
-Un garde-fou précède l'ouverture : si une case reste vide, le product-owner
+Un garde-fou précède l'ouverture : si une case reste vide, Cortex
 signale le warning, nomme la case et renvoie le ticket à la vérification.
 
 Quand la revue est demandée, le ticket porte un packet de cinq lignes — fichiers
@@ -198,7 +206,7 @@ l'archive.
 
 ## Rétrospective lean
 
-Tous les cinq tickets livrés depuis la dernière rétro, le product-owner écrit une
+Tous les cinq tickets livrés depuis la dernière rétro, Cortex écrit une
 note dans `_gestion/comptes-rendus/`, nommée `AAAA-MM-JJ — <thème>.md`, dix lignes au
 plus, sans réunion : ce qui a coûté, ce qui a produit de la valeur, une seule
 expérience. Elle ne modifie pas le workflow : les propositions sont soumises à
@@ -209,8 +217,8 @@ décision est une rétro qui n'a pas eu lieu.
 
 - **L'état présent, jamais l'état espéré.** Chaque transition s'écrit dans la
   foulée du constat qui la provoque.
-- **L'implémenteur déplace `En cours`, `En pause` et `À vérifier`** ; le
-  product-owner écrit les autres transitions et tient le tableau. Il ne passe à
+- **L'implémenteur déplace `En cours`, `En pause` et `À vérifier`** ;
+  Cortex écrit les autres transitions et tient le tableau. Il ne passe à
   `Livrée` qu'après vérification manuelle et commit du pilotage.
 - **La revue ne se déclenche que sur demande explicite.** Le reviewer n'est jamais
   lancé automatiquement.
@@ -236,6 +244,8 @@ décision est une rétro qui n'a pas eu lieu.
 - Passer en `À vérifier` sans section `## À vérifier`.
 - Fusionner sans revue signée ; déclarer `Livrée` sans fusion, archive ni commit
   du pilotage.
+- Clore une session de code sans avoir commité l'incrément atteint sur la
+  branche ; pousser la branche sans autorisation.
 - Écrire une rétro qui applique elle-même ses propositions.
 - Versionner `.obsidian/`.
 - Utiliser `À merge` comme rangement : c'est une halte courte.
@@ -253,3 +263,8 @@ explicite ; Definition of Ready de cinq lignes, ticket d'une session, packet de
 revue, rétrospective lean. Plafond de WIP refusé : un seul `En cours`, `En pause`
 sans plafond de `Next up`. Toute évolution de ce parcours se fait ici d'abord,
 puis se répercute dans `AGENTS.md`.
+2026-12-11 : commit fréquent, sans autorisation demandée, à chaque incrément
+démontrable sur la branche du ticket — même imparfait, même discutable ; le
+push et `main` restent soumis à autorisation explicite. Le product-owner
+s'appelle Cortex et règne sur `docs/`, `AGENTS.md` et `_gestion/`, jamais sur
+le code.
