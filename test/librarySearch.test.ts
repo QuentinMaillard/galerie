@@ -57,8 +57,11 @@ describe('matchesQuery', () => {
   })
 
   it('cherche par sous-chaîne', () => {
-    expect(matchesQuery(starry, starryMetadata, ['impres'])).toBe(true)
+    // Les valeurs de champs préfixés ne sont pas des tags libres : elles
+    // restent accessibles par les filtres de champs, pas par la recherche.
+    expect(matchesQuery(starry, starryMetadata, ['impres'])).toBe(false)
     expect(matchesQuery(starry, starryMetadata, ['tag: ciel'])).toBe(false)
+    expect(matchesQuery(starry, starryMetadata, ['cie'])).toBe(true)
     expect(matchesQuery(starry, starryMetadata, ['ciel'])).toBe(true)
   })
 

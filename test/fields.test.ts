@@ -3,6 +3,7 @@ import {
   MAX_KEYWORD_BYTES,
   booleanKeyword,
   cloneFieldSchema,
+  composeKeywords,
   defaultFieldSchema,
   detectUnknownPrefixes,
   keywordBytes,
@@ -104,6 +105,22 @@ describe('normalizeFieldSchema', () => {
     expect(schema.custom.find((field) => field.slug === 'support')?.label).toBe('support')
   })
 
+  it('normalise le slug stocké, seule clé de lecture des tags', () => {
+    const schema = normalizeFieldSchema({
+      custom: [
+        { slug: ' Collection ', label: 'Collection' },
+        { slug: 'École de Paris', label: 'École de Paris' },
+        { slug: 'lieu', label: 'Lieu' }
+      ]
+    })
+
+    expect(schema.custom.map((field) => field.slug)).toEqual([
+      'collection',
+      'ecole-de-paris',
+      'lieu'
+    ])
+  })
+
   it('numérote l’ordre de façon contiguë, dans l’ordre du fichier', () => {
     const schema = normalizeFieldSchema({
       custom: [
@@ -180,12 +197,17 @@ describe('splitKeywords', () => {
     expect(result.tags).toEqual(['Impressionnisme', 'Inconnu/valeur'])
   })
 
-  it('interprète les booléens et ignore les valeurs inconnues', () => {
+  it('interprète les booléens et laisse une valeur inconnue en tag libre', () => {
     expect(splitKeywords(schema, ['vu-en-vrai/true']).fields).toEqual({
       'vu-en-vrai': ['true']
     })
     expect(splitKeywords(schema, ['vu-en-vrai/false']).fields).toEqual({})
-    expect(splitKeywords(schema, ['vu-en-vrai/peut-être']).fields).toEqual({})
+
+    // Une valeur qui n'est ni vrai ni faux n'appartient pas au champ : la
+    // garder libre évite qu'une écriture voisine l'efface.
+    const unknown = splitKeywords(schema, ['vu-en-vrai/peut-être'])
+    expect(unknown.fields).toEqual({})
+    expect(unknown.tags).toEqual(['vu-en-vrai/peut-être'])
   })
 
   it('ne prend pas un tag libre pour un champ', () => {
@@ -209,6 +231,32 @@ describe('splitKeywords', () => {
     const result = splitKeywords(schema, ['mer', 'Mer', 'MER'])
 
     expect(result.tags).toEqual(['mer'])
+  })
+})
+
+describe('composeKeywords', () => {
+  const schema = defaultFieldSchema()
+
+  it('recopie tags libres et champs dans l’ordre du schéma', () => {
+    expect(
+      composeKeywords(schema, ['mer', 'École/Paris'], {
+        type: ['Huile'],
+        mouvement: ['Impressionnisme'],
+        'vu-en-vrai': ['true']
+      })
+    ).toEqual([
+      'mer',
+      'École/Paris',
+      'mouvement/Impressionnisme',
+      'type/Huile',
+      'vu-en-vrai/true'
+    ])
+  })
+
+  it('conserve les valeurs d’un slug absent du schéma', () => {
+    expect(composeKeywords(schema, [], { support: ['Toile'] })).toEqual([
+      'support/Toile'
+    ])
   })
 })
 
@@ -392,6 +440,23 @@ describe('planFieldSchemaUpdate', () => {
     })
     expect(() => planFieldSchemaUpdate(defaultFieldSchema(), reserved)).toThrow(
       'Ce nom est réservé.'
+    )
+  })
+
+  it('refuse de recréer un champ de base avec un autre type', () => {
+    const original = defaultFieldSchema()
+    original.custom = original.custom.filter((field) => field.slug !== 'type')
+    const draft = cloneFieldSchema(original)
+    draft.custom.push({
+      slug: 'type',
+      label: 'Type',
+      kind: 'boolean',
+      order: draft.custom.length,
+      hidden: false
+    })
+
+    expect(() => planFieldSchemaUpdate(original, draft)).toThrow(
+      'Le type de ce champ est imposé.'
     )
   })
 })

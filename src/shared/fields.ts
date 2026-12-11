@@ -64,6 +64,12 @@ export const BASE_SLUGS: ReadonlySet<string> = new Set(
   BASE_FIELDS.map((field) => field.slug)
 )
 
+// Le type d'un champ de base est imposé : « Vu en vrai » reste un booléen,
+// même si un brouillon tente de le recréer en texte ou l'inverse.
+export function baseFieldKind(slug: string): FieldKind | null {
+  return BASE_FIELDS.find((field) => field.slug === slug)?.kind ?? null
+}
+
 const DEFAULT_CONVENTIONAL: Record<ConventionalFieldKey, ConventionalField> = {
   title: { label: 'Titre', hidden: false },
   artist: { label: 'Artiste', hidden: false },
@@ -155,7 +161,7 @@ export function isBooleanFalse(value: string): boolean {
   return value.trim().toLowerCase() === 'false'
 }
 
-// Les tag préfixés connus du schéma alimentent les champs ; tout le reste,
+// Les tags préfixés connus du schéma alimentent les champs ; tout le reste,
 // préfixe inconnu compris, reste un tag libre, affiché tel quel.
 export function splitKeywords(
   schema: FieldSchema,
@@ -166,26 +172,40 @@ export function splitKeywords(
   const fields: Record<string, string[]> = {}
   const seen = new Set<string>()
 
+  const pushFreeTag = (tag: string): void => {
+    const key = tag.toLowerCase()
+    if (tag && !seen.has(key)) {
+      seen.add(key)
+      tags.push(tag)
+    }
+  }
+
   for (const keyword of keywords) {
     const trimmed = keyword.trim()
     const parts = splitKeyword(trimmed)
     const field = parts ? bySlug.get(parts.prefix) : undefined
     if (!parts || !field || !parts.value) {
       // Un tag libre reste libre, même s'il ressemble à un préfixe.
-      const key = trimmed.toLowerCase()
-      if (trimmed && !seen.has(key)) {
-        seen.add(key)
-        tags.push(trimmed)
-      }
+      pushFreeTag(trimmed)
       continue
     }
 
-    const values = field.kind === 'boolean'
-      ? isBooleanTrue(parts.value) || isBooleanFalse(parts.value)
-        ? (isBooleanTrue(parts.value) ? ['true'] : [])
-        : []
-      : [parts.value]
-
+    // Une valeur booléenne inconnue n'est pas une valeur du champ : elle reste
+    // un tag libre, pour qu'une écriture voisine ne la détruise pas.
+    let values: string[] | null
+    if (field.kind === 'boolean') {
+      values = isBooleanTrue(parts.value)
+        ? ['true']
+        : isBooleanFalse(parts.value)
+          ? []
+          : null
+    } else {
+      values = [parts.value]
+    }
+    if (values === null) {
+      pushFreeTag(trimmed)
+      continue
+    }
     if (values.length === 0) {
       continue
     }
@@ -219,6 +239,19 @@ export function composeKeywords(
     }
     for (const value of values) {
       keywords.push(keywordFor(field.slug, value))
+    }
+  }
+  // Un slug absent du schéma peut venir d'un catalogue lu avant une suppression
+  // ou un renommage : ses valeurs sont recopiées plutôt que perdues.
+  const known = new Set(schema.custom.map((field) => field.slug))
+  for (const [slug, values] of Object.entries(fields)) {
+    if (known.has(slug)) {
+      continue
+    }
+    for (const value of values) {
+      if (value.trim()) {
+        keywords.push(keywordFor(slug, value))
+      }
     }
   }
   return keywords
@@ -346,6 +379,12 @@ export function planFieldSchemaUpdate(
     if (!slug) {
       throw new Error('Le libellé doit contenir au moins une lettre ou un chiffre.')
     }
+    // Recréer un champ de base supprimé sous son ancien nom ne doit pas
+    // changer silencieusement son type à l'enregistrement.
+    const imposed = baseFieldKind(slug)
+    if (imposed && imposed !== field.kind) {
+      throw new Error('Le type de ce champ est imposé.')
+    }
     if (!isBase && RESERVED_SLUGS.includes(slug)) {
       throw new Error('Ce nom est réservé.')
     }
@@ -425,7 +464,9 @@ export function normalizeFieldSchema(value: unknown): FieldSchema {
     if (!isRecord(entry)) {
       continue
     }
-    const slug = typeof entry.slug === 'string' ? entry.slug.trim() : ''
+    // Le slug est la clé de lecture des tags : il est toujours normalisé,
+    // sinon un `Collection` écrit à la main ne matcherait jamais les préfixes.
+    const slug = slugify(typeof entry.slug === 'string' ? entry.slug : '')
     if (!slug || RESERVED_SLUGS.includes(slug) || seen.has(slug)) {
       continue
     }

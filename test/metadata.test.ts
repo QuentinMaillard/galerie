@@ -106,12 +106,14 @@ describe('toImageMetadata', () => {
     expect(toImageMetadata({ 'XMP:Label': 'favori' }).favorite).toBe(false)
   })
 
-  it('lit un booléen vrai et ignore faux ou une valeur inconnue', () => {
+  it('lit un booléen vrai et laisse faux ou une valeur inconnue hors du champ', () => {
     expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/true'] }, schema).fields).toEqual({
       'vu-en-vrai': ['true']
     })
     expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/false'] }, schema).fields).toEqual({})
-    expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/peut-être'] }, schema).fields).toEqual({})
+    const unknown = toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/peut-être'] }, schema)
+    expect(unknown.fields).toEqual({})
+    expect(unknown.tags).toEqual(['vu-en-vrai/peut-être'])
   })
 })
 

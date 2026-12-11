@@ -9,16 +9,14 @@ export function visibleTitle(image: ImageEntry, metadata?: ImageMetadata): strin
   return title ? title : image.name
 }
 
+// Les valeurs des champs custom vivent dans des tags préfixés : les inclure ici
+// doublerait les filtres de champs et les rendrait trouvables comme des tags
+// libres. Seuls titre, artiste et mots-clés entrent dans la recherche.
 function searchableFields(image: ImageEntry, metadata?: ImageMetadata): string[] {
   if (!metadata) {
     return [image.name]
   }
-  return [
-    visibleTitle(image, metadata),
-    metadata.artist,
-    ...Object.values(metadata.fields).flat(),
-    ...metadata.tags
-  ]
+  return [visibleTitle(image, metadata), metadata.artist, ...metadata.tags]
 }
 
 // Les termes viennent de `tokenizeQuery` : déjà normalisés et non vides.
