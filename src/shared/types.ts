@@ -154,8 +154,14 @@ export interface RendererApi {
   // Schéma des champs du coffre : source des noms, types et visibilités.
   getFieldSchema(vaultPath: string): Promise<FieldSchema>
   // Enregistre un schéma complet (masquage, ajout, suppression, libellés) :
-  // aucune valeur d'image n'est touchée.
-  setFieldSchema(vaultPath: string, schema: FieldSchema): Promise<FieldSchema>
+  // aucune valeur d'image n'est touchée. `refreshCatalog` à faux évite une
+  // relecture coûteuse quand le catalogue est déjà à jour (première ouverture,
+  // renommage déjà migré).
+  setFieldSchema(
+    vaultPath: string,
+    schema: FieldSchema,
+    refreshCatalog?: boolean
+  ): Promise<FieldSchema>
   // Renomme un champ. Pour un champ custom, le préfixe des fichiers migre après
   // confirmation ; pour un champ conventionné, seul le libellé change.
   renameField(vaultPath: string, slug: string, label: string): Promise<FieldSchema>

@@ -36,8 +36,12 @@ const api: RendererApi = {
     ipcRenderer.invoke(IPC.getVocabulary, vaultPath),
   getFieldSchema: (vaultPath: string): Promise<FieldSchema> =>
     ipcRenderer.invoke(IPC.getFieldSchema, vaultPath),
-  setFieldSchema: (vaultPath: string, schema: FieldSchema): Promise<FieldSchema> =>
-    ipcRenderer.invoke(IPC.setFieldSchema, vaultPath, schema),
+  setFieldSchema: (
+    vaultPath: string,
+    schema: FieldSchema,
+    refreshCatalog = true
+  ): Promise<FieldSchema> =>
+    ipcRenderer.invoke(IPC.setFieldSchema, vaultPath, schema, refreshCatalog),
   renameField: (vaultPath: string, slug: string, label: string): Promise<FieldSchema> =>
     ipcRenderer.invoke(IPC.renameField, vaultPath, slug, label),
   getFieldValues: (vaultPath: string, slug: string): Promise<FieldValue[]> =>

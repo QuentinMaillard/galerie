@@ -22,7 +22,7 @@
   import { normalizeText } from './library/normalize'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
   import { visibleFields } from '../../shared/fields'
-  import { BASE_SLUGS, slugify, splitKeyword } from '../../shared/fields'
+  import { BASE_SLUGS, labelError, slugify, splitKeyword } from '../../shared/fields'
   import type { CustomField, FieldSchema } from '../../shared/fields'
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
@@ -166,6 +166,11 @@
   // Brouillon optimiste des booléens : une case ne revient pas en arrière
   // pendant l'écriture exiftool.
   let booleanDrafts = $state<Record<string, boolean>>({})
+  // Renommage d'un champ depuis le panneau : un seul à la fois, et son échec
+  // s'affiche ici plutôt que dans la console.
+  let renamingSlug = $state<string | null>(null)
+  let renameDraft = $state('')
+  let renameError = $state<string | null>(null)
   // Valeurs déjà présentes dans la collection, pour l'autocomplétion.
   let vocabulary = $state<Vocabulary>({
     artists: [],
@@ -772,6 +777,20 @@
     booleanDrafts = next
   })
 
+  // Changer d'œuvre abandonne le renommage en cours ; refermer le panneau
+  // aussi, comme pour les autres brouillons.
+  $effect(() => {
+    void image?.id
+    renamingSlug = null
+    renameError = null
+  })
+  $effect(() => {
+    if (!panelOpen) {
+      renamingSlug = null
+      renameError = null
+    }
+  })
+
   function toggleBoolean(field: CustomField): void {
     const next = !(booleanDrafts[field.slug] ?? false)
     booleanDrafts = { ...booleanDrafts, [field.slug]: next }
@@ -784,9 +803,26 @@
   }
 
   // Gestes du panneau sur un champ visible : renommer, masquer, supprimer.
-  async function renameShownField(field: CustomField): Promise<void> {
-    const label = prompt(`Nom du champ « ${field.label} »`, field.label)
-    if (!label || !label.trim() || label.trim() === field.label) {
+  function beginRename(field: CustomField): void {
+    renamingSlug = field.slug
+    renameDraft = field.label
+    renameError = null
+  }
+
+  function cancelRename(): void {
+    renamingSlug = null
+    renameError = null
+  }
+
+  async function submitRename(field: CustomField): Promise<void> {
+    const label = renameDraft.trim()
+    if (label === field.label) {
+      cancelRename()
+      return
+    }
+    const problem = labelError(fieldSchema, label, field.slug)
+    if (problem) {
+      renameError = problem
       return
     }
     if (
@@ -800,8 +836,9 @@
     }
     try {
       await onrenamefield(field.slug, label)
+      cancelRename()
     } catch (error) {
-      console.error('Champ non renommé', error)
+      renameError = error instanceof Error ? error.message : 'Champ non renommé.'
     }
   }
 
@@ -1389,17 +1426,43 @@
                 onchange={(values) => commitFields(field.slug, values)}
               />
             {/if}
-            <div class="field-actions">
-              <button type="button" onclick={() => void renameShownField(field)}>
-                Renommer
-              </button>
-              <button type="button" onclick={() => onhidefield(field.slug, true)}>
-                Masquer
-              </button>
-              <button type="button" onclick={() => deleteShownField(field)}>
-                Supprimer
-              </button>
-            </div>
+            {#if renamingSlug === field.slug}
+              <div class="field-actions rename-field">
+                <input
+                  type="text"
+                  bind:value={renameDraft}
+                  aria-label={`Nouveau nom de ${field.label}`}
+                  onkeydown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void submitRename(field)
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      cancelRename()
+                    }
+                  }}
+                />
+                <button type="button" onclick={() => void submitRename(field)}>
+                  Valider
+                </button>
+                <button type="button" onclick={cancelRename}>Annuler</button>
+              </div>
+              {#if renameError}
+                <p class="notice" role="alert">{renameError}</p>
+              {/if}
+            {:else}
+              <div class="field-actions">
+                <button type="button" onclick={() => beginRename(field)}>
+                  Renommer
+                </button>
+                <button type="button" onclick={() => onhidefield(field.slug, true)}>
+                  Masquer
+                </button>
+                <button type="button" onclick={() => deleteShownField(field)}>
+                  Supprimer
+                </button>
+              </div>
+            {/if}
           {/each}
 
           {#if unknownPrefixedTags.length > 0}
@@ -1827,6 +1890,27 @@
     display: flex;
     gap: 12px;
     margin-top: -2px;
+  }
+
+  .rename-field {
+    align-items: center;
+  }
+
+  .rename-field input {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 0;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--muted);
+    outline: none;
+  }
+
+  .rename-field input:focus-visible {
+    border-bottom-color: var(--ink);
   }
 
   .field-actions button,

@@ -9,6 +9,7 @@
   import type { VaultSettings } from '../../../shared/settings'
   import {
     CONVENTIONAL_KEYS,
+    baseFieldKind,
     cloneFieldSchema,
     defaultFieldSchema,
     labelError,
@@ -199,6 +200,13 @@
       addError = problem
       return
     }
+    // Un champ de base supprimé peut être recréé sous son ancien nom, mais pas
+    // avec un autre type : la lecture le ramènerait de force à son type.
+    const imposed = baseFieldKind(slug)
+    if (imposed && imposed !== newKind) {
+      addError = 'Le type de ce champ est imposé.'
+      return
+    }
     addError = null
     draftSchema.custom = [
       ...draftSchema.custom,
@@ -267,7 +275,8 @@
     valuesNotice = null
   }
 
-  function setSlideshow(seconds: number): void {    draftSettings = { ...draftSettings, slideshowSeconds: seconds }
+  function setSlideshow(seconds: number): void {
+    draftSettings = { ...draftSettings, slideshowSeconds: seconds }
   }
 
   function setImageWidth(width: number): void {

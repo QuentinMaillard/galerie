@@ -259,6 +259,22 @@ describe('writeMetadata', () => {
     )
   })
 
+  it('conserve un booléen inconnu en tag libre lors d’une écriture voisine', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({
+      'XMP:Subject': ['vu-en-vrai/peut-être', 'mer']
+    } as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { fields: { mouvement: ['Impressionnisme'] } }, schema)
+
+    const expected = ['vu-en-vrai/peut-être', 'mer', 'mouvement/Impressionnisme']
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Subject': expected, 'IPTC:Keywords': expected },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
   it('retire le tag du champ vidé sans toucher aux autres', async () => {
     vi.mocked(exiftool.read).mockResolvedValue({
       'XMP:Subject': ['mer', 'mouvement/Impressionnisme', 'type/Huile'],

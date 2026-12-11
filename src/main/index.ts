@@ -8,7 +8,12 @@ import { FieldSchemaStore } from './fieldSchemaStore'
 import { rebuildThumbnailCache } from './thumbnails'
 import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
 import type { ScannedImage } from './scanner'
-import { LibraryIndex, indexedFileFromStat, type IndexedFile, type StoredEntry } from './libraryIndex'
+import {
+  LibraryIndex,
+  indexedFileFromStat,
+  type IndexedFile,
+  type StoredEntry
+} from './libraryIndex'
 import { stableId } from './files'
 import {
   setRegistry,
@@ -671,7 +676,8 @@ async function refreshCatalogWithSchema(folder: string): Promise<void> {
   }
 }
 
-function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {  const running = catalogWarmups.get(folder)
+function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {
+  const running = catalogWarmups.get(folder)
   if (running && !running.controller.signal.aborted) {
     return
   }
@@ -1031,15 +1037,24 @@ app.whenReady()
 
   ipcMain.handle(
     IPC.setFieldSchema,
-    async (_event, vaultPath: unknown, schema: unknown): Promise<FieldSchema> => {
+    async (
+      _event,
+      vaultPath: unknown,
+      schema: unknown,
+      refreshCatalog: unknown
+    ): Promise<FieldSchema> => {
       const folder = requireCurrentVault(vaultPath)
       // La normalisation du store remet les champs de base et écarte les slugs
       // réservés : le renderer ne peut pas casser les invariants du schéma.
       const saved = getFieldSchemaStore().set(folder, schema as FieldSchema)
       // La relecture du catalogue relit chaque image avec exiftool : l'attendre
       // ferait patienter le panneau plusieurs secondes sur un coffre fourni.
-      // Elle se poursuit en arrière-plan et diffuse ses mises à jour.
-      void refreshCatalogWithSchema(folder)
+      // Elle se poursuit en arrière-plan et diffuse ses mises à jour. Un
+      // appelant qui sait le catalogue déjà relu (renommage migré, première
+      // ouverture) la saute explicitement.
+      if (refreshCatalog !== false) {
+        void refreshCatalogWithSchema(folder)
+      }
       return saved
     }
   )
@@ -1180,6 +1195,7 @@ app.whenReady()
       if (!field || field.kind !== 'text') {
         throw new Error(`Champ inconnu : ${slug}`)
       }
+      const target = normalizeText(from)
       if (to !== null) {
         const invalid = fieldValueError(schema, slug, to)
         if (invalid) {
@@ -1187,7 +1203,6 @@ app.whenReady()
         }
         // Pas de fusion silencieuse : deux orthographes qui ne diffèrent que par
         // la casse ou les accents restent deux décisions distinctes.
-        const target = normalizeText(from)
         const clash = (await fieldValuesFor(folder, slug)).some(
           (value) =>
             normalizeText(value.value) === normalizeText(to) &&
@@ -1207,14 +1222,22 @@ app.whenReady()
         if (folder !== currentVaultPath) {
           break
         }
-        const values = metadata.fields[slug] ?? []
-        const next =
-          to === null ? removeFieldValue(values, from) : replaceFieldValue(values, from, to)
-        if (next === values) {
+        // Filtre bon marché sur l'instantané : seules les œuvres qui portaient
+        // la valeur sont relues. Le fichier tranche ensuite, car le catalogue
+        // peut avoir vieilli depuis le préchauffage.
+        const knownValues = metadata.fields[slug] ?? []
+        if (!knownValues.some((value) => normalizeText(value) === target)) {
           continue
         }
         try {
           const path = getSourcePath(id)
+          const fresh = await readImageMetadata(path, schema)
+          const values = fresh.fields[slug] ?? []
+          const next =
+            to === null ? removeFieldValue(values, from) : replaceFieldValue(values, from, to)
+          if (next === values) {
+            continue
+          }
           const written = await writeMetadata(path, { fields: { [slug]: [...next] } }, schema)
           markWrite(path)
           await rememberCatalogEntry(folder, id, path, written, true)

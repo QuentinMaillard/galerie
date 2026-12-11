@@ -140,7 +140,10 @@ réglages, **afin que** le coffre parle mon vocabulaire sans outil externe.
   après confirmation, et de façon idempotente. Supprimer un custom le retire du
   schéma ; ses tags redeviennent des tags libres, jamais détruits.
 - Un champ custom ne peut pas usurper un champ conventionné ni un préfixe
-  réservé. Le mot-clé `Vu en vrai` devient le booléen `vu-en-vrai/true`.
+  réservé. Le mot-clé historique `Vu en vrai` reste un tag libre : aucune
+  conversion rétroactive vers `vu-en-vrai/true` (décision du 2026-12-11, pas de
+  donnée à préserver). Le booléen ne s'écrit que pour les œuvres cochées
+  désormais.
 - Hors périmètre : types date, nombre, liste ; valeurs obligatoires ; champs
   calculés ; import/export de schéma.
 
@@ -175,13 +178,10 @@ détectés, et un refus n'est pas redemandé.
 
 ## Synthèse de session
 
-2026-12-11 — État : S1 à S4 implémentées sur `refactor/champs-tags-prefixes` ; 488 tests verts, build OK.
-Tranché : champs custom en tags préfixés (`XMP-dc:Subject` + `IPTC:Keywords`), conventionnés inchangés ; `.galerie/fields.json` porte noms, types et visibilité ; renommage migré après confirmation, suppression rend les tags libres.
-Tranché : tout champ custom est supprimable, y compris Collection, Mouvement, Type et Vu en vrai ; un tableau `custom` vide reste vide, un fichier sans tableau retombe sur les défauts.
-Tranché : l'invite ne s'affiche que si un préfixe inconnu est détecté ; réglages en brouillon (Enregistrer explicite, Échap seul avec confirmation) ; nomenclature Custom/Base.
-Tranché : masquer ou supprimer un champ (Artiste, Type, Mouvement, Favori) retire aussi son menu de filtre en haut et abandonne sa sélection en cours (`visibleFilters`).
-Corrigé : les proxys Svelte ne franchissent pas l'IPC ; `cloneFieldSchema` copie le schéma avant `fields:set`.
-Corrigé : la synchro catalogue→panneau comparait des références (proxys, copies IPC) ; `sameMetadata` compare le contenu, fin de la boucle qui bloquait ~500 ms chaque commit.
-Vérifié en direct (CDP) : commit à 25 ms, plus de `effect_update_depth_exceeded` ; adoption et suppression testées, coffres temporaires retirés, `oeuvres/` intact.
-Ouvert : vérification manuelle de `## À vérifier` sur une copie du coffre ; aucune image de `oeuvres/` n'a été modifiée.
-Ensuite : suivre la liste `## À vérifier`, puis revue seulement sur demande explicite.
+2026-12-11 — État : corrections de revue sur `refactor/champs-tags-prefixes` ; 503 tests verts, `tsc` et build OK ; commits `69850b6` et le suivant.
+Tranché : aucune conversion rétroactive de `Vu en vrai` (pas de donnée sensible) ; S4 amendé en conséquence.
+Tranché : booléen inconnu et tag préfixé vide restent des tags libres ; slugs lus normalisés ; type d'un champ de base imposé ; recherche ignore les valeurs de champs.
+Tranché : `fields:set` accepte `refreshCatalog=false` ; première ouverture sans préfixe clôt l'invite sans relecture ; un réglage seul ne relit plus le coffre.
+Tranché : `editFieldValue` relit chaque fichier avant écriture ; renommage du panneau en éditeur inline, erreur affichée.
+Ouvert : `refusedTags` toujours non lu (conforme au contrat) ; pas de tests des handlers IPC ni des `.svelte`.
+Ensuite : vérification manuelle de `## À vérifier` sur une copie du coffre, puis revue de sortie.

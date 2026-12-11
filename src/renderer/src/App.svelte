@@ -210,6 +210,16 @@
       !fieldSchema.firstOpenDone &&
       detectedPrefixes.length > 0
   )
+  // Une ouverture où aucun préfixe n'est détecté n'a aucune question à poser :
+  // le drapeau est posé pour que l'invite ne surgisse pas plus tard, après un
+  // tag ajouté à la main. Le catalogue est considéré complet quand chaque image
+  // a son entrée ; aucun fichier n'est relu pour autant.
+  $effect(() => {
+    if (!vault || !fieldSchemaReady || fieldSchema.firstOpenDone) return
+    if (images.length === 0 || metadata.size < images.length) return
+    if (detectedPrefixes.length > 0) return
+    void applyFieldSchema({ ...fieldSchema, firstOpenDone: true }, false)
+  })
   const folderOptions: FolderOption[] = $derived(buildFolderOptions(images))
   // Un dossier renommé ou déplacé disparaît des lieux connus : le filtre ne
   // doit pas rester accroché à un chemin qui n'existe plus et vider la grille.
@@ -674,7 +684,8 @@
     cacheState = 'idle'
   }
 
-  async function loadVaultSettings(vaultPath: string): Promise<void> {    try {
+  async function loadVaultSettings(vaultPath: string): Promise<void> {
+    try {
       const loaded = await window.api.getVaultSettings(vaultPath)
       if (sourceFolder !== vaultPath) {
         return
@@ -710,7 +721,10 @@
     }
   }
 
-  async function applyFieldSchema(schema: FieldSchema): Promise<void> {
+  async function applyFieldSchema(
+    schema: FieldSchema,
+    refreshCatalog = true
+  ): Promise<void> {
     const vaultPath = sourceFolder
     if (!vaultPath) {
       return
@@ -723,7 +737,7 @@
     const revision = ++fieldSchemaRevision
     fieldSchema = payload
     try {
-      const saved = await window.api.setFieldSchema(vaultPath, payload)
+      const saved = await window.api.setFieldSchema(vaultPath, payload, refreshCatalog)
       if (sourceFolder === vaultPath && revision === fieldSchemaRevision) {
         fieldSchema = saved
       }
@@ -806,6 +820,12 @@
     })
   }
 
+  // Signature stable d'un schéma : sert à ne pas relire tout le coffre quand
+  // seuls les réglages d'affichage ont changé.
+  function schemaKey(schema: FieldSchema): string {
+    return JSON.stringify(cloneFieldSchema(schema))
+  }
+
   // Enregistrement explicite de la feuille : les renommages d'abord (ils
   // réécrivent les tags des fichiers), puis le schéma final et les préférences.
   // Un renommage déjà appliqué est sauté : une reprise après panne reste sûre.
@@ -837,10 +857,13 @@
           fieldSchema = currentSchema
         }
       }
-      const schema = await window.api.setFieldSchema(
-        vaultPath,
-        cloneFieldSchema(changes.schema)
-      )
+      // Un renommage réécrit déjà le catalogue et le schéma : ne repasser par
+      // `fields:set` que si le brouillon contient encore autre chose. Sans ce
+      // garde-fou, un simple réglage de diaporama relisait tout le coffre.
+      const schema =
+        schemaKey(changes.schema) === schemaKey(fieldSchema)
+          ? fieldSchema
+          : await window.api.setFieldSchema(vaultPath, cloneFieldSchema(changes.schema))
       const saved = await window.api.setVaultSettings(vaultPath, {
         slideshowSeconds: changes.settings.slideshowSeconds,
         imageWidth: changes.settings.imageWidth
@@ -1815,7 +1838,9 @@
             Métadonnées écrites, nom inchangé : {bulkRenameNotices.join(' ; ')}
           </p>
         {/if}
-        <span class="bulk-hint">{shortcutModifier}A tout sélectionner · esc pour désélectionner</span>
+        <span class="bulk-hint">
+          {shortcutModifier}A tout sélectionner · esc pour désélectionner
+        </span>
         <datalist id="bulk-tag-options">
           {#each bulkSuggestions.tags as option}
             <option value={option}></option>
