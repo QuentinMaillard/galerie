@@ -5,8 +5,10 @@ import {
   EMPTY_FILTERS,
   hasActiveFilters,
   matchesFilters,
+  visibleFilters,
   type Filters
 } from '../src/renderer/src/library/filters'
+import { defaultFieldSchema } from '../src/shared/fields'
 
 function filters(overrides: Partial<Filters> = {}): Filters {
   return { ...EMPTY_FILTERS, ...overrides }
@@ -28,9 +30,7 @@ describe('matchesFilters', () => {
   const image = entry('starry')
   const data = metadata({
     artist: 'Vincent van Gogh',
-    collection: '',
-    types: ['Peinture', 'Huile'],
-    movements: ['Post-impressionnisme'],
+    fields: { type: ['Peinture', 'Huile'], mouvement: ['Post-impressionnisme'] },
     tags: ['ciel', 'nuit']
   })
   const noFavorites = new Set<string>()
@@ -119,5 +119,38 @@ describe('matchesFilters', () => {
     expect(
       matchesFilters(image, data, filters({ movements: ['Cubisme'] }), noFavorites)
     ).toBe(false)
+  })
+})
+
+describe('visibleFilters', () => {
+  it('propose tous les menus pour le schéma par défaut', () => {
+    expect(visibleFilters(defaultFieldSchema())).toEqual({
+      artist: true,
+      types: true,
+      movements: true,
+      favorites: true
+    })
+  })
+
+  it('retire le menu d’un champ masqué', () => {
+    const schema = defaultFieldSchema()
+    schema.conventional.artist.hidden = true
+    schema.custom[2].hidden = true
+
+    expect(visibleFilters(schema)).toMatchObject({ artist: false, types: false })
+  })
+
+  it('retire le menu d’un champ supprimé', () => {
+    const schema = defaultFieldSchema()
+    schema.custom = schema.custom.filter((field) => field.slug !== 'mouvement')
+
+    expect(visibleFilters(schema).movements).toBe(false)
+  })
+
+  it('retire le bouton favoris quand le champ Favori est masqué', () => {
+    const schema = defaultFieldSchema()
+    schema.conventional.favorite.hidden = true
+
+    expect(visibleFilters(schema).favorites).toBe(false)
   })
 })

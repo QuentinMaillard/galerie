@@ -33,6 +33,9 @@
   let query = $state('')
   let open = $state(false)
   let failed = $state(false)
+  // Message du refus (mot-clé trop long, champ inconnu…) : « non enregistré »
+  // seul ne dirait pas à l'amateur quoi corriger.
+  let errorMessage = $state<string | null>(null)
   let focused = $state(false)
   let inputEl = $state<HTMLInputElement>()
   const hintsVisible = $derived(focused || query.trim().length > 0 || failed)
@@ -98,11 +101,15 @@
       return
     }
     failed = false
+    errorMessage = null
     try {
       await onchange([...next])
     } catch (error) {
       console.error('Valeurs non enregistrées', error)
       failed = true
+      const message = error instanceof Error ? error.message : ''
+      errorMessage =
+        message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || null
     }
   }
 
@@ -226,6 +233,9 @@
   {/if}
 
   {#if failed}
+    {#if errorMessage}
+      <p class="failure" role="alert">{errorMessage}</p>
+    {/if}
     <button type="button" class="retry" onclick={() => void persist(draft)}>
       non enregistré
     </button>
@@ -356,6 +366,13 @@
   .options .create {
     color: var(--muted);
     font-style: italic;
+  }
+
+  .failure {
+    margin: 0;
+    color: var(--ink);
+    font-size: 11px;
+    line-height: 1.4;
   }
 
   .retry {

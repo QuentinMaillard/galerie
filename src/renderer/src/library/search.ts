@@ -16,8 +16,7 @@ function searchableFields(image: ImageEntry, metadata?: ImageMetadata): string[]
   return [
     visibleTitle(image, metadata),
     metadata.artist,
-    ...metadata.types,
-    ...metadata.movements,
+    ...Object.values(metadata.fields).flat(),
     ...metadata.tags
   ]
 }

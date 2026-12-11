@@ -3,21 +3,21 @@ import { writeMetadataFor } from '../src/main/metadataWriteRequest'
 
 const knownId = 'a'.repeat(64)
 
+const emptyMetadata = {
+  title: '',
+  artist: '',
+  year: '',
+  favorite: false,
+  comment: '',
+  tags: [],
+  fields: {}
+}
+
 function deps(overrides: Partial<Parameters<typeof writeMetadataFor>[2]> = {}) {
   return {
     isValidId: (id: string) => /^[0-9a-f]{64}$/.test(id),
     sourcePath: vi.fn((id: string) => (id === knownId ? '/tmp/oeuvre.jpg' : undefined)),
-    write: vi.fn(async () => ({
-      title: '',
-      artist: '',
-      collection: '',
-      types: [],
-      movements: [],
-      year: '',
-      tags: [],
-      favorite: false,
-      comment: ''
-    })),
+    write: vi.fn(async () => emptyMetadata),
     ...overrides
   }
 }
@@ -72,15 +72,15 @@ describe('writeMetadataFor', () => {
     expect(spies.write).not.toHaveBeenCalled()
   })
 
-  it('refuse des types ou des mouvements qui ne sont pas des listes de chaînes', async () => {
+  it('refuse des champs qui ne sont pas un dictionnaire de listes', async () => {
     const spies = deps()
 
-    await expect(writeMetadataFor(knownId, { types: 'huile' }, spies)).rejects.toThrow(
-      /types/
+    await expect(writeMetadataFor(knownId, { fields: 'huile' }, spies)).rejects.toThrow(
+      /fields/
     )
     await expect(
-      writeMetadataFor(knownId, { movements: ['Cubisme', 7] }, spies)
-    ).rejects.toThrow(/movements/)
+      writeMetadataFor(knownId, { fields: { mouvement: ['Cubisme', 7] } }, spies)
+    ).rejects.toThrow(/fields/)
     expect(spies.write).not.toHaveBeenCalled()
   })
 
@@ -108,8 +108,7 @@ describe('writeMetadataFor', () => {
       knownId,
       {
         title: 'La Tempête',
-        types: ['Peinture à l’huile'],
-        movements: ['Romantisme'],
+        fields: { mouvement: ['Romantisme'], type: ['Huile'] },
         year: '1888',
         tags: ['mer']
       },
@@ -118,28 +117,16 @@ describe('writeMetadataFor', () => {
 
     expect(written.id).toBe(knownId)
     expect(written.source).toBe('/tmp/oeuvre.jpg')
-    expect(written.metadata).toEqual({
-      title: '',
-      artist: '',
-      collection: '',
-      types: [],
-      movements: [],
-      year: '',
-      tags: [],
-      favorite: false,
-      comment: ''
-    })
+    expect(written.metadata).toEqual(emptyMetadata)
     expect(written.changes).toEqual({
       title: 'La Tempête',
-      types: ['Peinture à l’huile'],
-      movements: ['Romantisme'],
+      fields: { mouvement: ['Romantisme'], type: ['Huile'] },
       year: '1888',
       tags: ['mer']
     })
     expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
       title: 'La Tempête',
-      types: ['Peinture à l’huile'],
-      movements: ['Romantisme'],
+      fields: { mouvement: ['Romantisme'], type: ['Huile'] },
       year: '1888',
       tags: ['mer']
     })
@@ -153,17 +140,6 @@ describe('writeMetadataFor', () => {
     expect(written.changes).toEqual({ comment: 'Vue à Orsay' })
     expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
       comment: 'Vue à Orsay'
-    })
-  })
-
-  it('transmet la collection comme un champ texte', async () => {
-    const spies = deps()
-
-    const written = await writeMetadataFor(knownId, { collection: 'Collection test' }, spies)
-
-    expect(written.changes).toEqual({ collection: 'Collection test' })
-    expect(spies.write).toHaveBeenCalledWith('/tmp/oeuvre.jpg', {
-      collection: 'Collection test'
     })
   })
 

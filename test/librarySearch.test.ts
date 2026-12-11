@@ -35,9 +35,7 @@ describe('matchesQuery', () => {
   const starryMetadata = metadata({
     title: 'La Nuit étoilée',
     artist: 'Vincent van Gogh',
-    collection: '',
-    types: ['Peinture'],
-    movements: ['Post-impressionnisme'],
+    fields: { type: ['Peinture'], mouvement: ['Post-impressionnisme'] },
     tags: ['ciel', 'nuit']
   })
 

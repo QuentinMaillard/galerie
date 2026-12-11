@@ -1,5 +1,7 @@
 // Le dossier est l'identité d'un coffre ; le nom n'est qu'une étiquette.
 import type { VaultSettings, VaultSettingsPatch } from './settings'
+import type { FieldSchema } from './fields'
+import type { FieldValue } from './fieldValues'
 
 export interface Vault {
   path: string
@@ -40,13 +42,15 @@ export interface LibraryReload {
 export interface ImageMetadata {
   title: string
   artist: string
-  collection: string
-  types: string[]
-  movements: string[]
   year: string
-  tags: string[]
   favorite: boolean
   comment: string
+  // Tags libres seulement : les tags préfixés connus du schéma vivent dans
+  // `fields`, sous leur slug.
+  tags: string[]
+  // Valeurs brutes par slug de champ custom. Un booléen vrai vaut ['true'],
+  // un booléen faux est absent.
+  fields: Record<string, string[]>
 }
 
 // Champs éditables depuis le panneau. Tous sont optionnels : une écriture ne
@@ -54,20 +58,19 @@ export interface ImageMetadata {
 export interface MetadataChanges {
   title?: string
   artist?: string
-  collection?: string
-  types?: string[]
-  movements?: string[]
   year?: string
   tags?: string[]
   comment?: string
+  // Remplace les valeurs des slugs nommés ; les autres champs restent intacts.
+  fields?: Record<string, string[]>
 }
 
 // Valeurs déjà présentes dans la collection, proposées en autocomplétion.
 // C'est un cache : le fichier reste la source de vérité.
 export interface Vocabulary {
   artists: string[]
-  types: string[]
-  movements: string[]
+  // Valeurs par slug de champ custom.
+  fields: Record<string, string[]>
   tags: string[]
 }
 
@@ -117,6 +120,16 @@ export interface MetadataWriteResult {
   renameError?: string
 }
 
+// Résultat d'une correction du vocabulaire d'un champ : le nombre d'œuvres
+// réécrites et la liste à jour, pour rafraîchir la modale sans relire le coffre.
+export interface FieldValuesEdit {
+  updated: number
+  // Écritures refusées par le système (fichier verrouillé, disque plein…) :
+  // les autres œuvres ont bien été modifiées.
+  failed: number
+  values: FieldValue[]
+}
+
 export interface RendererApi {
   getVaults(): Promise<VaultSetup>
   chooseVaultFolder(): Promise<ChooseVaultResult>
@@ -138,6 +151,23 @@ export interface RendererApi {
     changes: MetadataChanges
   ): Promise<MetadataWriteResult>
   getVocabulary(vaultPath: string): Promise<Vocabulary>
+  // Schéma des champs du coffre : source des noms, types et visibilités.
+  getFieldSchema(vaultPath: string): Promise<FieldSchema>
+  // Enregistre un schéma complet (masquage, ajout, suppression, libellés) :
+  // aucune valeur d'image n'est touchée.
+  setFieldSchema(vaultPath: string, schema: FieldSchema): Promise<FieldSchema>
+  // Renomme un champ. Pour un champ custom, le préfixe des fichiers migre après
+  // confirmation ; pour un champ conventionné, seul le libellé change.
+  renameField(vaultPath: string, slug: string, label: string): Promise<FieldSchema>
+  // Valeurs distinctes d'un champ custom texte, avec le nombre d'œuvres.
+  getFieldValues(vaultPath: string, slug: string): Promise<FieldValue[]>
+  // Renomme une valeur partout ; `to` à null la supprime. Écrit les fichiers.
+  editFieldValue(
+    vaultPath: string,
+    slug: string,
+    from: string,
+    to: string | null
+  ): Promise<FieldValuesEdit>
   listFavorites(vaultPath: string): Promise<string[]>
   setFavorite(vaultPath: string, id: string, favorite: boolean): Promise<void>
   getVaultSettings(vaultPath: string): Promise<VaultSettings>
@@ -171,6 +201,11 @@ export const IPC = {
   backfillMetadata: 'metadata:backfill',
   writeMetadata: 'metadata:write',
   getVocabulary: 'vocabulary:get',
+  getFieldSchema: 'fields:schema',
+  setFieldSchema: 'fields:set',
+  renameField: 'fields:rename',
+  getFieldValues: 'fields:values',
+  editFieldValue: 'fields:value-edit',
   listFavorites: 'favorites:list',
   setFavorite: 'favorite:set',
   getVaultSettings: 'settings:get',

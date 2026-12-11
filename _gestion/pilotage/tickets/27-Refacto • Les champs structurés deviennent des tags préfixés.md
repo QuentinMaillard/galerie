@@ -1,240 +1,187 @@
 ---
-status: Backlog
+status: À vérifier
 top_prio: false
-depends_on: []
+depends_on:
+  - "[[13-Feature • Réglages]]"
+  - "[[17-Feature • Deux champs de plus]]"
+  - "[[20-Feature • Coffres à la Obsidian]]"
 epic: "[[EPIC 0 — La galerie contemplative]]"
-branch:
+branch: refactor/champs-tags-prefixes
 branch_url:
 ---
 
 # 27-Refacto • Les champs structurés deviennent des tags préfixés
 
-**Valeur.** Mes champs gardent leur nom dans l'app, mais le fichier ne parle plus
-qu'une langue : le mot-clé. Une œuvre décrite ici reste lisible partout ailleurs,
-et un mot que j'ajoute à la main ne se confond jamais avec un champ que j'ai
-rempli.
+**Valeur.** Mes champs gardent leur nom dans l'app, mais le fichier parle une
+langue simple : le mot-clé pour le custom, les propriétés conventionnées pour le
+reste. Une œuvre décrite ici reste lisible ailleurs, et un mot ajouté à la main
+ne se confond jamais avec un champ rempli.
 
 ## Le principe
 
-Un seul réservoir de vocabulaire dans le fichier : les mots-clés
-(`XMP-dc:Subject` + `IPTC:Keywords`, déjà fusionnés à la lecture). Il s'y range
-deux natures, distinguées par la forme :
+Deux réservoirs, et une frontière explicite.
 
-- **Un champ structuré** (collection, type, mouvement, champ personnalisé)
-  s'écrit en tag préfixé : `Collection/Portraits de famille`,
-  `Mouvement/Impressionnisme`, `Technique/Huile sur toile`,
-  `Nom-du-champ/Info` ;
-- **Un tag libre** reste flottant, sans barre oblique, à la racine du vocabulaire.
+Champs conventionnés, toujours lus et écrits dans leurs propriétés standard,
+jamais dupliqués en tags :
+- titre → `XMP-dc:Title`
+- artiste → `XMP-dc:Creator`
+- année → `XMP-dc:Date` (jamais la date de création du fichier)
+- favori → `XMP-xmp:Marked`
+- commentaire → `XMP-dc:Description`
 
-Le préfixe n'est qu'un rangement de stockage : dans l'app, un champ reste un
-champ, à sa place dans le panneau, avec son libellé et son éditeur propres. Un
-tag préfixé n'est pas une nouvelle manière de saisir les champs ; c'est la trace
-que le fichier en garde.
+Champs custom, en tags préfixés dans `XMP-dc:Subject` + `IPTC:Keywords` :
+`Collection/`, `Mouvement/`, `Type/` et les champs créés par l'utilisateur. Un tag
+libre reste flottant, sans barre oblique.
 
-**Ce que ce refacto change quand même — à assumer franchement.** La définition
-d'un `refacto` est « un travail sans effet observable voulu » ; ce ticket la
-déborde. Le contenu des mots-clés écrits dans le fichier change, donc un
-observateur extérieur (exiftool, ExifToolGUI, un autre catalogue) voit autre
-chose après qu'avant, et les fichiers déjà décrits doivent être relus puis
-migrés. L'interface, elle, ne doit pas bouger : c'est la seule partie qui
-ressemble à un refacto. Le type est retenu parce que la valeur est de
-consolidation, non de capacité nouvelle ; si la passe `Next up` conclut autrement,
-elle peut le requalifier en `feature` sans changer la story.
+Le préfixe est un slug stable (minuscules, tirets, accents repliés) ; le libellé
+affiché vit dans le schéma du coffre et peut être renommé sans toucher aux
+fichiers. La valeur conserve casse, accents et emojis.
 
-**État des lieux (au 2026-12-09).** Collection vit dans `XMP-dc:Relation`,
-Mouvement dans `XMP-iptcCore:IntellectualGenre` (liste séparée par `;`), Type
-dans `XMP-dc:Type` (liste), les tags libres dans `XMP-dc:Subject` + `IPTC:Keywords`.
-Titre, artiste, année, favori et commentaire vivent dans des propriétés
-standard propres (`XMP-dc:Title`, `XMP-dc:Creator`, `XMP-dc:Date`,
-`XMP-xmp:Marked`, `XMP-dc:Description`) : ce sont des champs *standard*, pas des
-champs *originaux*, et ils ne sont pas concernés par le basculement — sauf
-arbitrage contraire ci-dessous.
+Le schéma des champs custom vit dans un dossier caché du coffre,
+`.galerie/fields.json` (nom provisoire, tenu dans une seule constante). Il
+contient : les champs custom (slug, libellé, type, ordre, masquage), les
+préférences des champs conventionnés (libellé, masquage), la liste des tags
+détectés refusés, et un drapeau de première ouverture. L'image reste la source de
+vérité des valeurs ; le schéma est la source de vérité des noms et de la
+visibilité.
 
-## S1 — Fixer le modèle et les préfixes
+## S1 — Fixer le modèle et le schéma
 
-**En tant que** concepteur de la galerie, **quand** je regarde un fichier décrit
-par l'app, **je veux** un vocabulaire de préfixes arrêté une fois pour toutes,
-**afin que** deux œuvres du même coffre parlent exactement la même langue.
+**En tant que** concepteur, **quand** je regarde un coffre décrit par l'app, **je
+veux** un contrat unique et un fichier de schéma, **afin que** deux œuvres du
+même coffre parlent exactement la même langue.
 
-**Particularités (propositions à trancher).**
+**Particularités.**
+- Contrat écrit dans `docs/engineering/` : préfixes, slug, séparateur (premier
+  `/` uniquement, pas de sous-niveau), normalisation, limite de 64 octets par
+  mot-clé complet (préfixe compris), règle booléenne (`true` écrit, absence =
+  faux, `false` jamais écrit), règles de collision.
+- Champs de base `Collection`, `Mouvement`, `Type` présents par défaut dans le
+  schéma ; renommables et masquables, supprimables depuis le 2026-12-11 (décision
+  d'usage). `Type` pourra s'afficher « Technique » sans changer le préfixe.
+- Tout champ custom est typé texte ou booléen. Les noms vides, en double (après
+  normalisation) ou trop longs sont refusés.
+- Aucune écriture dans les images, aucune ligne de code dans cette story.
 
-- Un tableau clos des préfixes : `Collection`, `Type`, `Mouvement`, puis les
-  champs personnalisés du coffre. Un préfixe inconnu n'est jamais inventé à la
-  lecture.
-- Le libellé affiché dans le panneau et le préfixe écrit dans le fichier sont
-  deux choses distinctes ; le préfixe est stable, le libellé peut être plus
-  aimable (« Mouvement » plutôt que `Mouvement`).
-- La casse et les accents du *préfixe* sont normalisés à l'écriture ; la casse
-  et les accents de la *valeur* sont conservés tels que saisis (la lecture reste
-  insensible à la casse, comme aujourd'hui).
-- Un document court consigne le modèle (préfixes, séparateur, normalisation,
-  règles de collision) : c'est le contrat que S2 et S3 appliquent, et ce que
-  l'implémenteur ne doit pas avoir à réinventer.
-- Aucune écriture dans les fichiers, aucune ligne de code dans cette story.
-
-**Critère observable.** Le document existe ; il nomme chaque préfixe, dit ce
-qu'on fait d'une valeur contenant une barre oblique, et permet d'écrire la story
-d'écriture sans nouvelle question produit.
+**Critère observable.** Le document existe ; le schéma se crée à la première
+ouverture d'un coffre ; renommer un libellé ne modifie aucun fichier.
 
 **Dépend de.** Rien.
 
-## S2 — Projeter les tags préfixés sur les champs
+## S2 — Lire les tags préfixés
 
 **En tant qu'**amateur qui ouvre un fichier écrit par un autre outil, **quand**
-il porte `Mouvement/Impressionnisme` dans ses mots-clés, **je veux** voir
-« Impressionnisme » dans le champ Mouvement, **afin de** ne pas avoir à recopier
-ce que le fichier sait déjà.
+il porte `Mouvement/Impressionnisme`, **je veux** voir « Impressionnisme » dans
+le champ Mouvement, **afin de** ne pas recopier ce que le fichier sait déjà.
 
-**Particularités (propositions à trancher).**
+**Particularités.**
+- Un tag préfixé dont le préfixe est dans le schéma remplit le champ
+  correspondant ; plusieurs tags du même préfixe donnent plusieurs valeurs.
+- Un préfixe inconnu du schéma n'est jamais adopté : il reste un tag libre,
+  affiché tel quel, invisible dans les champs. Aucune lecture des anciennes
+  propriétés `Relation`, `IntellectualGenre`, `Type`.
+- Les champs conventionnés se lisent comme aujourd'hui. Un champ masqué
+  n'apparaît nulle part dans l'interface mais reste lu.
+- Le cache de vocabulaire alimente l'autocomplétion sans y inviter les tags
+  préfixés ; les filtres génériques par tag et la recherche ignorent ces tags
+  pour ne pas doubler les filtres de champs.
+- Lecture seule : aucun fichier réécrit.
 
-- Lecture : tout mot-clé préfixé d'un préfixe connu remplit le champ
-  correspondant ; les mots-clés sans préfixe connu restent des tags libres,
-  inchangés et affichés comme tels.
-- Les anciennes propriétés standard (`Relation`, `IntellectualGenre`, `Type`)
-  restent lues tant que la migration n'a pas eu lieu, avec la règle de priorité
-  à fixer en cas de désaccord entre les deux sources.
-- Une valeur déjà écrite en tag préfixé et en propriété standard ne doit
-  jamais apparaître deux fois dans le panneau ni se dédoubler au filtrage.
-- Le cache de vocabulaire (`Vocabulary`) continue d'alimenter l'autocomplétion
-  des champs sans que les tags préfixés ne s'y invitent comme tags libres.
-- Lecture seule : aucun fichier n'est réécrit par cette story.
-
-**Critère observable.** Je prends une copie d'œuvre, j'y ajoute à la main le
-mot-clé `Mouvement/Impressionnisme`, je relance l'app : le champ Mouvement
-affiche « Impressionnisme », et l'éditeur de tags ne le présente pas comme un
-tag ordinaire.
+**Critère observable.** J'ajoute `Mouvement/Impressionnisme` sur une copie, je
+relance : le champ l'affiche, l'éditeur de tags ne le présente pas comme un tag
+ordinaire, et un préfixe inconnu reste un tag libre.
 
 **Dépend de.** S1.
 
-## S3 — Écrire les champs en tags et migrer l'existant
+## S3 — Écrire les champs custom
 
-**En tant qu'**amateur, **quand** je renseigne un champ, **je veux** que le
-fichier n'en garde qu'une trace, **afin que** la même information ne se
-contredise jamais d'un outil à l'autre.
+**En tant qu'**amateur, **quand** je renseigne un champ custom, **je veux** que
+le fichier n'en garde qu'une trace, **afin que** la même information ne se
+contredise pas d'un outil à l'autre.
 
-**Particularités (propositions à trancher).**
+**Particularités.**
+- Écrire un champ ajoute ou retire uniquement le tag préfixé correspondant, sans
+  toucher aux autres mots-clés. Vider le champ retire ses tags.
+- Un booléen vrai pose `préfixe/true` ; faux retire le tag. Les tags
+  `préfixe/false` venus d'ailleurs valent faux et sont remplacés à la première
+  écriture.
+- Une saisie qui dépasserait 64 octets est refusée avec un message explicite,
+  jamais tronquée.
+- Les préfixes inconnus ne sont jamais détruits par une écriture voisine.
+- Aucune migration : la donnée de développement n'a pas de valeur. Les anciennes
+  propriétés sont simplement ignorées ; les œuvres d'exemple seront redécrites.
+- Essais sur copie en dossier temporaire, jamais sur le coffre réel.
 
-- Écrire un champ, c'est ajouter/retirer le seul tag préfixé correspondant,
-  sans toucher aux autres mots-clés ; vider un champ retire ses tags préfixés.
-- Une migration explicite et idempotente des fichiers déjà décrits : les
-  propriétés standard sont converties en tags préfixés, puis — selon
-  l'arbitrage sur le double stockage — conservées en miroir ou supprimées.
-  Aucun fichier n'est migré en silence au scan ; l'action se demande.
-- Une migration interrompue ne laisse ni doublon ni perte : relancer la
-  migration achève le travail sans réécrire ce qui est déjà juste.
-- Les préfixes écrits par une version future ou un autre outil ne sont jamais
-  détruits par une écriture de champ voisin.
-- Une copie dans un dossier temporaire sert de terrain d'essai ; le coffre réel
-  n'est jamais le laboratoire.
-
-**Critère observable.** Sur une copie, je remplis Mouvement avec
-« Impressionnisme » : le fichier porte le tag préfixé et plus la propriété
-standard ; je vide le champ : le tag disparaît et les tags libres restent. Je
-lance la migration sur un fichier ancien : il est converti une fois, et une
-seconde exécution ne change rien.
+**Critère observable.** Sur une copie, je remplis Mouvement : le fichier porte
+`Mouvement/Impressionnisme`, les tags libres sont intacts ; je vide le champ : le
+tag disparaît ; une valeur trop longue est refusée.
 
 **Dépend de.** S1 et S2.
 
-### S4 — Ajouter un champ au coffre
+## S4 — Gérer les champs du coffre
 
-**En tant qu'**amateur dont la collection demande un champ que les standards
-ignorent, **je veux** créer ce champ depuis le panneau d'informations,
-**afin que** toutes les œuvres du coffre puissent le recevoir sans passer par un
-outil externe.
+**En tant qu'**amateur dont la collection demande ses propres champs, **je veux**
+les créer, les renommer, les masquer et les supprimer depuis le panneau ou les
+réglages, **afin que** le coffre parle mon vocabulaire sans outil externe.
 
 **Particularités.**
-- Un champ personnalisé appartient à un coffre. Il est stocké comme tag préfixé
-  (`Champ/<nom>`) pour rester lisible hors de l'app, et son libellé est le nom
-  donné par l'amateur.
-- La création se fait depuis le panneau d'informations, dans une zone discrète ;
-  les réglages pourront reprendre la même action plus tard sans changer le
-  modèle.
-- Une fois créé, le champ est proposé pour toutes les œuvres du coffre, vide par
-  défaut. Il n'écrit rien tant que l'amateur ne saisit pas de valeur.
-- Renommer le champ met à jour le préfixe sur les fichiers concernés, après
-  confirmation. Supprimer le champ le retire de l'interface et laisse les tags
-  dans les fichiers : aucune destruction silencieuse.
-- Un champ personnalisé ne peut pas usurper un champ standard ni le mot-clé
-  réservé `Vu en vrai`. Les noms vides, en double ou excessivement longs sont
-  refusés.
-- Hors périmètre : types de champ (date, nombre, booléen), valeurs obligatoires,
-  champs calculés, import/export de schéma.
+- Section Champs dans les réglages : liste des champs (custom et conventionnés),
+  ajout, renommage du libellé, masquage, suppression d'un custom, réinitialisation
+  du libellé.
+- Le panneau d'informations propose les mêmes gestes sur un champ visible, et une
+  action discrète « Transformer en champ » quand une œuvre porte un tag préfixé
+  inconnu du schéma.
+- À la première ouverture d'un coffre, une invite unique : champs de base à
+  afficher, et tags détectés à convertir. Un refus est mémorisé dans le schéma ;
+  la conversion reste possible plus tard depuis les réglages ou le panneau.
+- Créer un champ n'écrit rien tant qu'aucune valeur n'est saisie ; il est proposé
+  vide sur toutes les œuvres.
+- Renommer un champ custom met à jour le préfixe sur les fichiers concernés,
+  après confirmation, et de façon idempotente. Supprimer un custom le retire du
+  schéma ; ses tags redeviennent des tags libres, jamais détruits.
+- Un champ custom ne peut pas usurper un champ conventionné ni un préfixe
+  réservé. Le mot-clé `Vu en vrai` devient le booléen `vu-en-vrai/true`.
+- Hors périmètre : types date, nombre, liste ; valeurs obligatoires ; champs
+  calculés ; import/export de schéma.
 
-**Critère observable.** Je crée « Techniques » dans le panneau : le champ
-apparaît sur toutes les œuvres du coffre. Je saisis « Huile » sur une œuvre : le
-fichier porte `Champ/Techniques=Huile`. Je renomme le champ : le tag suit après
-confirmation. Je le supprime : le tag reste dans le fichier.
+**Critère observable.** Je crée « Techniques », saisis « Huile » : le fichier
+porte `Techniques/Huile`. Je renomme : les tags suivent après confirmation. Je
+masque un champ : il disparaît partout. Je supprime : le tag reste en tag libre.
+J'ouvre un coffre neuf : l'invite propose les champs de base et les tags
+détectés, et un refus n'est pas redemandé.
 
-**Dépend de.** S1 à S3 (modèle de tags préfixés).
+**Dépend de.** S1 à S3, [[13-Feature • Réglages]],
+[[17-Feature • Deux champs de plus]] et
+[[20-Feature • Coffres à la Obsidian]].
 
 ## Hors périmètre
-- Créer un système d'albums, de dossiers-tags ou de hiérarchie navigable : la
-  barre oblique range, elle n'ouvre pas un arbre.
-- Réécrire l'éditeur de tags, les filtres ou la recherche : leurs évolutions
-  éventuelles se discutent ailleurs, une fois le modèle arrêté.
-- Toucher aux champs standard (titre, artiste, année, favori, commentaire) et au
-  mot-clé réservé `Vu en vrai` de [[17-Feature • Deux champs de plus]], sauf arbitrage
-  explicite.
-- Migrer en masse sans geste de l'amateur, et écrire quoi que ce soit au scan.
+- Double écriture et interopérabilité avec les vocabulaires standard : ticket
+  Interopérabilité à créer.
+- Migration des fichiers existants et lecture des anciennes propriétés.
+- Hiérarchie de tags, albums, sous-champs.
+- Réécriture de l'éditeur de tags, des filtres et de la recherche au-delà de
+  l'exclusion des tags préfixés.
 
 ## À vérifier
 
-<!-- Provisoire : la liste complète s'écrit à la passe Next up, quand les
-arbitrages ci-dessous sont rendus. -->
+<!-- Provisoire : la liste complète s'écrit à la passe Next up. -->
 
-- [ ] Le panneau affiche les mêmes champs qu'avant le refacto ; ni libellé, ni
-      place, ni geste ne changent.
-- [ ] Ouvert dans un outil de métadonnées, un fichier décrit porte ses champs en
-      tags préfixés, et ses tags libres sont intacts.
-- [ ] Une œuvre ancienne, non migrée, reste lisible dans l'app ; la migration
-      faite une fois ne se rejoue pas.
+- [x] Le panneau affiche les mêmes champs conventionnés qu'avant ; les champs custom masqués n'apparaissent nulle part.
+- [x] Un fichier décrit porte ses champs custom en tags préfixés, ses tags libres intacts, et tient dans 64 octets. 
+- [ ] Un préfixe inconnu reste un tag libre ; le panneau et les réglages proposent de le convertir, jamais tout seuls.
+- [ ] L'invite de première ouverture ne revient pas après un refus.
+- [ ] Renommer un libellé de champ de base ne modifie aucun fichier ; renommer un champ custom réécrit les tags après confirmation.
+- [ ] Le dossier `.galerie` est ignoré par le scan, le watcher, les lieux et les tests.
 
-## Questions ouvertes à trancher
+## Synthèse de session
 
-1. **Les préfixes exacts, et leur casse.** `Mouvement`, `Type` et `Collection`
-   suffisent-ils, ou faut-il un préfixe plus explicite (`Champ/Mouvement`) pour
-   qu'un tag préfixé ne ressemble jamais à un tag libre thématique ? Singulier
-   ou pluriel ? Accents conservés (`Mouvement` n'en porte pas, `Année` si) ?
-2. **La barre oblique dans une valeur.** `Collection/A/B` est-il un chemin à
-   deux niveaux ou une valeur contenant une barre ? On échappe, on remplace, on
-   refuse la saisie ? La règle doit être unique et écrite.
-3. **La collision avec un tag libre.** Que faire d'un tag libre déjà nommé
-   exactement `Mouvement/Impressionnisme`, venu d'un autre outil ? On l'adopte
-   comme champ, on le laisse flottant, on le signale ? Et si l'amateur tape ce
-   texte dans l'éditeur de tags, devient-il un mouvement ?
-4. **La lecture des anciennes métadonnées et la migration.** Les propriétés
-   standard restent-elles lues indéfiniment, ou seulement jusqu'à migration ?
-   En cas de désaccord entre `IntellectualGenre` et `Mouvement/…`, laquelle
-   gagne ? La migration est-elle opt-in, proposée au premier lancement, ou
-   automatique à la première écriture de l'œuvre ?
-5. **Le double stockage des propriétés standard.** `XMP-dc:Type` est un champ
-   DCMI standard et `IntellectualGenre` un champ IPTC pensé pour cela : les
-   quitter pour un mot-clé, c'est perdre la lisibilité par les outils qui
-   connaissent ces vocabulaires. Trois voies : un seul stockage en mot-clé
-   (simple, mais rupture avec le tableau §4) ; double écriture (lisible partout,
-   mais deux sources à réconcilier) ; conservation des propriétés standard et
-   tags préfixés seulement pour les champs personnalisés (le plus prudent, le
-   moins conforme à la demande). Le choix engage `docs/PRODUIT.md` §4, qui devra être
-   amendé à la passe `Next up` — sans quoi le ticket contredira la spec.
-6. **Les champs standard à conserver.** Titre, artiste, année, favori,
-   commentaire restent-ils dans leurs propriétés propres ? La réponse rapide est
-   oui (ce sont des champs standard, lus par tous les outils, et le nom de
-   fichier en dérive) ; il faut le dire explicitement, car c'est la frontière du
-   basculement.
-7. **La création des champs personnalisés.** Qui nomme un champ, et où ? Un
-   champ créé dans un coffre, ou pour toute l'app ? Le préfixe est-il figé à la
-   création (renommer un champ réécrit-il tous les fichiers) ? Cela recoupe la
-   demande de champs par coffre consignée en [[26-Feature • Les dossiers sont des lieux]] : un seul mécanisme, ou deux ?
-8. **La visibilité dans l'éditeur de tags et les filtres.** Un tag préfixé
-   apparaît-il dans l'éditeur de tags, en lecture seule, masqué, ou éditable ?
-   S'il est masqué, comment l'amateur retire-t-il un mouvement hérité d'un autre
-   outil ? S'il est visible, le filtre générique par tag double-t-il le filtre
-   Mouvement, et la recherche renvoie-t-elle deux fois la même œuvre ?
-9. **Le mot-clé réservé `Vu en vrai`.** Doit-il devenir lui aussi un tag
-   préfixé (`Marqueur/Vu en vrai`) pour l'homogénéité, ou rester flottant comme
-   décidé en [[17-Feature • Deux champs de plus]] ? Le convertir rouvre une décision
-   récente ; le laisser crée une exception assumée.
-10. **Les limites du format.** `IPTC:Keywords` est une liste plate, parfois
-    bornée en longueur ; un préfixe allonge chaque valeur. Ce point se vérifie
-    techniquement (plan / Igor), mais la réponse peut contraindre la longueur
-    des préfixes, donc il remonte au produit.
+2026-12-11 — État : S1 à S4 implémentées sur `refactor/champs-tags-prefixes` ; 488 tests verts, build OK.
+Tranché : champs custom en tags préfixés (`XMP-dc:Subject` + `IPTC:Keywords`), conventionnés inchangés ; `.galerie/fields.json` porte noms, types et visibilité ; renommage migré après confirmation, suppression rend les tags libres.
+Tranché : tout champ custom est supprimable, y compris Collection, Mouvement, Type et Vu en vrai ; un tableau `custom` vide reste vide, un fichier sans tableau retombe sur les défauts.
+Tranché : l'invite ne s'affiche que si un préfixe inconnu est détecté ; réglages en brouillon (Enregistrer explicite, Échap seul avec confirmation) ; nomenclature Custom/Base.
+Tranché : masquer ou supprimer un champ (Artiste, Type, Mouvement, Favori) retire aussi son menu de filtre en haut et abandonne sa sélection en cours (`visibleFilters`).
+Corrigé : les proxys Svelte ne franchissent pas l'IPC ; `cloneFieldSchema` copie le schéma avant `fields:set`.
+Corrigé : la synchro catalogue→panneau comparait des références (proxys, copies IPC) ; `sameMetadata` compare le contenu, fin de la boucle qui bloquait ~500 ms chaque commit.
+Vérifié en direct (CDP) : commit à 25 ms, plus de `effect_update_depth_exceeded` ; adoption et suppression testées, coffres temporaires retirés, `oeuvres/` intact.
+Ouvert : vérification manuelle de `## À vérifier` sur une copie du coffre ; aucune image de `oeuvres/` n'a été modifiée.
+Ensuite : suivre la liste `## À vérifier`, puis revue seulement sur demande explicite.

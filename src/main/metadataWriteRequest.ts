@@ -21,15 +21,12 @@ const INVALID_FIELD = 'Valeur de champ invalide'
 const WRITABLE_FIELDS = new Set([
   'title',
   'artist',
-  'collection',
-  'types',
-  'movements',
   'year',
   'tags',
-  'comment'
+  'comment',
+  'fields'
 ])
-const TEXT_FIELDS = ['title', 'artist', 'collection', 'year', 'comment'] as const
-const LIST_FIELDS = ['types', 'movements'] as const
+const TEXT_FIELDS = ['title', 'artist', 'year', 'comment'] as const
 
 // Le renderer n'envoie qu'un sous-ensemble des champs du modèle. On refuse les
 // clés inconnues plutôt que de les ignorer : une faute de frappe ne doit pas
@@ -65,15 +62,23 @@ export async function writeMetadataFor(
     fields[field] = value
   }
 
-  for (const field of LIST_FIELDS) {
-    if (!(field in record)) {
-      continue
+  if ('fields' in record) {
+    const incoming = record.fields
+    if (typeof incoming !== 'object' || incoming === null || Array.isArray(incoming)) {
+      throw new Error(`${INVALID_FIELD} : fields`)
     }
-    const value = record[field]
-    if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-      throw new Error(`${INVALID_FIELD} : ${field}`)
+    const normalized: Record<string, string[]> = {}
+    for (const [slug, values] of Object.entries(incoming)) {
+      if (
+        !slug ||
+        !Array.isArray(values) ||
+        values.some((value) => typeof value !== 'string')
+      ) {
+        throw new Error(`${INVALID_FIELD} : fields`)
+      }
+      normalized[slug] = values
     }
-    fields[field] = value
+    fields.fields = normalized
   }
 
   if ('tags' in record) {

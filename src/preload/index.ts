@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/types'
 import type {
   CatalogUpdate,
+  FieldValuesEdit,
   LibraryReload,
   LibraryUpdate,
   MetadataChanges,
@@ -9,6 +10,8 @@ import type {
   VaultAvailability,
   Vocabulary
 } from '../shared/types'
+import type { FieldSchema } from '../shared/fields'
+import type { FieldValue } from '../shared/fieldValues'
 import type { VaultSettingsPatch } from '../shared/settings'
 
 const api: RendererApi = {
@@ -31,6 +34,21 @@ const api: RendererApi = {
     ipcRenderer.invoke(IPC.writeMetadata, vaultPath, id, changes),
   getVocabulary: (vaultPath: string): Promise<Vocabulary> =>
     ipcRenderer.invoke(IPC.getVocabulary, vaultPath),
+  getFieldSchema: (vaultPath: string): Promise<FieldSchema> =>
+    ipcRenderer.invoke(IPC.getFieldSchema, vaultPath),
+  setFieldSchema: (vaultPath: string, schema: FieldSchema): Promise<FieldSchema> =>
+    ipcRenderer.invoke(IPC.setFieldSchema, vaultPath, schema),
+  renameField: (vaultPath: string, slug: string, label: string): Promise<FieldSchema> =>
+    ipcRenderer.invoke(IPC.renameField, vaultPath, slug, label),
+  getFieldValues: (vaultPath: string, slug: string): Promise<FieldValue[]> =>
+    ipcRenderer.invoke(IPC.getFieldValues, vaultPath, slug),
+  editFieldValue: (
+    vaultPath: string,
+    slug: string,
+    from: string,
+    to: string | null
+  ): Promise<FieldValuesEdit> =>
+    ipcRenderer.invoke(IPC.editFieldValue, vaultPath, slug, from, to),
   listFavorites: (vaultPath: string) => ipcRenderer.invoke(IPC.listFavorites, vaultPath),
   setFavorite: (vaultPath: string, id: string, favorite: boolean) =>
     ipcRenderer.invoke(IPC.setFavorite, vaultPath, id, favorite),

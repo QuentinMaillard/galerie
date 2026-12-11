@@ -22,13 +22,11 @@ function entry(path: string, overrides: Partial<Parameters<LibraryIndex['reconci
 const metadata = {
   title: 'Nuit étoilée',
   artist: 'Van Gogh',
-  collection: '',
-  types: ['Peinture'],
-  movements: ['Post-impressionnisme'],
   year: '1889',
-  tags: ['nuit', 'ciel'],
   favorite: false,
-  comment: ''
+  comment: '',
+  tags: ['nuit', 'ciel'],
+  fields: { type: ['Peinture'], mouvement: ['Post-impressionnisme'] }
 }
 
 beforeEach(() => {
@@ -515,6 +513,7 @@ describe('LibraryIndex', () => {
               size: 1000,
               mtimeMs: 1_800_000_000_000,
               addedAt: 123,
+              backfilled: true,
               metadata: { title: 42 }
             }
           ]
@@ -523,10 +522,50 @@ describe('LibraryIndex', () => {
     )
 
     const index = new LibraryIndex(file)
-    const dates = index.reconcile(folder, [entry('/art/a.jpg', { id: 'id-a' })])
+    const fileEntry = entry('/art/a.jpg', { id: 'id-a' })
+    const dates = index.reconcile(folder, [fileEntry])
 
     expect(dates.get('/art/a.jpg')).toBe(123)
     expect(index.metadataMap(folder).size).toBe(0)
+    // La trace de remplissage tombe avec la métadonnée : le warmup relira.
+    expect(index.missingMetadata(folder, [fileEntry])).toEqual([fileEntry])
+  })
+
+  it('écarte un ancien format de métadonnées et le fera relire', () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        folders: {
+          [folder]: [
+            {
+              id: 'id-a',
+              path: '/art/a.jpg',
+              size: 1000,
+              mtimeMs: 1_800_000_000_000,
+              addedAt: 123,
+              backfilled: true,
+              metadata: {
+                title: 'Ancien',
+                artist: 'Artiste',
+                collection: '',
+                types: ['Peinture'],
+                movements: ['Baroque'],
+                year: '1900',
+                tags: [],
+                favorite: false
+              }
+            }
+          ]
+        }
+      })
+    )
+
+    const index = new LibraryIndex(file)
+    const fileEntry = entry('/art/a.jpg', { id: 'id-a' })
+    index.reconcile(folder, [fileEntry])
+
+    expect(index.metadataMap(folder).size).toBe(0)
+    expect(index.missingMetadata(folder, [fileEntry])).toEqual([fileEntry])
   })
 
   it('rend les dimensions d’un fichier inchangé et les oublie s’il change', () => {

@@ -29,9 +29,7 @@ describe('triggersRename', () => {
   })
 
   it('ignore les champs qui ne composent pas le nom', () => {
-    expect(triggersRename({ collection: 'C', types: ['peinture'], tags: ['x'] })).toBe(
-      false
-    )
+    expect(triggersRename({ tags: ['x'], fields: { type: ['peinture'] } })).toBe(false)
   })
 })
 

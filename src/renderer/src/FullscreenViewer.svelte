@@ -21,7 +21,9 @@
   } from './library/folderSuggestions'
   import { normalizeText } from './library/normalize'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
-  import { isSeen, withSeen } from './editing/seen'
+  import { visibleFields } from '../../shared/fields'
+  import { BASE_SLUGS, slugify, splitKeyword } from '../../shared/fields'
+  import type { CustomField, FieldSchema } from '../../shared/fields'
   import { moveIndex } from './viewer/navigation'
   import { viewerIntent } from './viewer/shortcuts'
   import { clampTranslation, maxOffset, nextScale } from './viewer/zoom'
@@ -59,6 +61,7 @@
     index,
     favorites,
     catalog,
+    fieldSchema,
     showAddedPeriod,
     slideSeconds,
     folderFilter = null,
@@ -79,6 +82,8 @@
     // Métadonnées déjà connues du catalogue : une œuvre connue n'a pas besoin
     // d'être relue et complétée à chaque navigation.
     catalog: ReadonlyMap<string, ImageMetadata>
+    // Noms, types et visibilité des champs du coffre.
+    fieldSchema: FieldSchema
     showAddedPeriod: boolean
     // Durée d'une œuvre en diaporama, choisie dans les réglages du coffre.
     slideSeconds: number
@@ -100,6 +105,10 @@
     // divergerait dès la première navigation.
     oncurrentchange: (index: number) => void
     onsuggestiondismiss: (key: string) => void
+    onrenamefield: (slug: string, label: string) => Promise<void>
+    onhidefield: (slug: string, hidden: boolean) => void
+    ondeletefield: (slug: string) => void
+    onconvertfield: (prefix: string) => void
   } = $props()
 
   const IDLE_DELAY_MS = DUR_SLEEP_MS
@@ -144,20 +153,23 @@
   // se faire passer pour celle de l'œuvre affichée.
   let metadata = $state<{ id: string; data: ImageMetadata } | null>(null)
   let metadataStatus = $state<'idle' | 'loading' | 'loaded' | 'failed'>('idle')
+  // Dernière entrée du catalogue appliquée au panneau. Les écritures locales et
+  // leur diffusion arrivent en deux copies distinctes : comparer les références
+  // ne suffit pas, et les proxys d'état de Svelte 5 ont leur propre identité.
+  let syncedCatalogEntry: ImageMetadata | null = null
   let metadataRequest = 0
   // Compteur de battement : chaque bascule relance l'animation d'opacité.
   let beat = $state(0)
-  // « Vu en vrai » n'est qu'une autre vue du tag réservé : aucune métadonnée
-  // dédiée, aucun booléen à entretenir en parallèle.
-  let seenBusy = $state(false)
-  let seenFailed = $state(false)
-  let seenDraft = $state(false)
-  let seenTarget = $state(false)
+  // Échec d'écriture par slug : le bouton de réessai du champ booléen s'y
+  // accroche. Les champs texte gèrent leur propre brouillon.
+  let fieldFailures = $state<Record<string, boolean>>({})
+  // Brouillon optimiste des booléens : une case ne revient pas en arrière
+  // pendant l'écriture exiftool.
+  let booleanDrafts = $state<Record<string, boolean>>({})
   // Valeurs déjà présentes dans la collection, pour l'autocomplétion.
   let vocabulary = $state<Vocabulary>({
     artists: [],
-    types: [],
-    movements: [],
+    fields: {},
     tags: []
   })
   let vocabularyLoaded = false
@@ -205,9 +217,6 @@
   const relativeFolder = $derived(image ? parentFolder(image.relativePath) : '')
   const revealLabel = /Windows/.test(navigator.userAgent) ? "l'Explorateur" : 'le Finder'
   const panelShortcut = /Windows/.test(navigator.userAgent) ? 'Ctrl+Maj+E' : '⌘⇧E'
-  const movementOptions = $derived(
-    mergeOptions(MOVEMENT_OPTIONS, vocabulary.movements)
-  )
   // Le filtre dossier, quand il est actif, est le lieu de la vue d'origine ;
   // sinon seul le dossier parent immédiat de l'œuvre parle.
   const suggestionFolder = $derived(folderFilter ?? relativeFolder)
@@ -219,22 +228,44 @@
       ? folderSuggestion(suggestionFolder)
       : null
   )
-  const typeSuggestionValue = $derived(
-    metadataStatus === 'loaded' &&
-      imageMetadata &&
-      imageMetadata.types.length === 0 &&
-      suggestionFolder
-      ? folderSuggestion(suggestionFolder)
-      : null
-  )
-  const movementSuggestionValue = $derived(
-    metadataStatus === 'loaded' &&
-      imageMetadata &&
-      imageMetadata.movements.length === 0 &&
-      suggestionFolder
-      ? folderSuggestion(suggestionFolder)
-      : null
-  )
+  // Champs custom visibles, dans l'ordre du schéma. Un champ masqué est lu
+  // mais n'apparaît nulle part dans l'interface.
+  const shownFields = $derived(visibleFields(fieldSchema))
+  // Tags préfixés inconnus du schéma : proposés à la conversion, jamais adoptés
+  // tout seuls. Un seul bouton par préfixe.
+  const unknownPrefixedTags = $derived.by(() => {
+    const known = new Set(fieldSchema.custom.map((field) => field.slug))
+    const seen = new Set<string>()
+    const found: Array<{ prefix: string; tag: string }> = []
+    for (const tag of imageMetadata?.tags ?? []) {
+      const parts = splitKeyword(tag)
+      if (!parts || known.has(parts.prefix) || seen.has(parts.prefix)) {
+        continue
+      }
+      seen.add(parts.prefix)
+      found.push({ prefix: parts.prefix, tag })
+    }
+    return found
+  })
+  function fieldOptions(field: CustomField): string[] {
+    const extra = vocabulary.fields[field.slug] ?? []
+    if (field.slug === 'type') {
+      return mergeOptions(TYPE_OPTIONS, extra)
+    }
+    if (field.slug === 'mouvement') {
+      return mergeOptions(MOVEMENT_OPTIONS, extra)
+    }
+    return extra
+  }
+  function fieldSuggestionValue(field: CustomField): string | null {
+    if (field.kind !== 'text' || metadataStatus !== 'loaded' || !imageMetadata) {
+      return null
+    }
+    if ((imageMetadata.fields[field.slug] ?? []).length > 0 || !suggestionFolder) {
+      return null
+    }
+    return folderSuggestion(suggestionFolder)
+  }
   const yearSuggestionValue = $derived(
     metadataStatus === 'loaded' &&
       imageMetadata &&
@@ -255,12 +286,6 @@
     return imageMetadata.tags.some((tag) => normalizeText(tag) === normalized)
       ? null
       : value
-  })
-  const seenInReal = $derived(isSeen(imageMetadata?.tags ?? []))
-  $effect(() => {
-    if (!seenBusy) {
-      seenDraft = seenInReal
-    }
   })
   const displayTitle = $derived(imageMetadata?.title || image?.name || '')
   // Le repère de période n'a de sens que si l'on vient de la timeline.
@@ -381,8 +406,7 @@
     editEpoch += 1
     panelOpener = undefined
     renameNotice = null
-    seenFailed = false
-    seenTarget = false
+    fieldFailures = {}
     cancelPageTransition()
     resetView()
     slideshow = true
@@ -492,10 +516,8 @@
     metadata = null
     metadataStatus = 'idle'
     renameNotice = null
-    // Un échec de « Vu en vrai » appartient à l'œuvre quittée : sa cible ne
-    // doit jamais être reportée sur la suivante.
-    seenFailed = false
-    seenTarget = false
+    // Un échec d'écriture appartient à l'œuvre quittée.
+    fieldFailures = {}
     beat = 0
     current = next
     currentId = images[next]?.id
@@ -637,8 +659,7 @@
     // cet epoch, donc les composants sont remontés à la prochaine ouverture.
     editEpoch += 1
     renameNotice = null
-    seenFailed = false
-    seenTarget = false
+    fieldFailures = {}
     wake()
     // Le focus revient à celui qui a ouvert le panneau ; au clavier, c'est la
     // visionneuse qui le portait déjà. Il faut attendre que la classe `.idle`
@@ -695,7 +716,7 @@
   }
 
   async function commitField(
-    field: 'title' | 'artist' | 'collection' | 'year' | 'comment',
+    field: 'title' | 'artist' | 'year' | 'comment',
     value: string
   ): Promise<void> {
     const id = image?.id
@@ -715,37 +736,83 @@
     await applyWrite(id, { tags: [...tags] })
   }
 
-  async function commitSeen(checked: boolean): Promise<void> {
-    if (!imageMetadata || seenBusy) {
-      return
-    }
-    seenDraft = checked
-    seenTarget = checked
-    seenBusy = true
-    seenFailed = false
-    try {
-      await commitTags(withSeen(imageMetadata.tags, checked))
-    } catch (error) {
-      console.error('Vu en vrai non enregistré', error)
-      seenFailed = true
-    } finally {
-      seenBusy = false
-    }
-  }
-
-  async function commitList(
-    field: 'types' | 'movements',
-    values: string[]
-  ): Promise<void> {
+  // Une écriture de champ remplace les seules valeurs du slug nommé ; le
+  // fichier conserve les autres champs et les tags libres.
+  async function commitFields(slug: string, values: string[]): Promise<void> {
     const id = image?.id
     if (!id || !imageMetadata) {
       return
     }
-    // Même précaution que pour les tags : l'état Svelte est un proxy.
-    await applyWrite(id, { [field]: [...values] })
+    const failures = { ...fieldFailures }
+    delete failures[slug]
+    fieldFailures = failures
+    try {
+      // Même précaution que pour les tags : l'état Svelte est un proxy.
+      await applyWrite(id, { fields: { [slug]: [...values] } })
+    } catch (error) {
+      fieldFailures = { ...fieldFailures, [slug]: true }
+      throw error
+    }
   }
 
-  type SuggestionField = 'artist' | 'type' | 'movement' | 'year' | 'tag'
+  // Le brouillon suit l'état du fichier, sauf pendant une saisie en vol :
+  // l'effet ne dépend que des métadonnées, pas du brouillon.
+  $effect(() => {
+    if (metadataStatus !== 'loaded' || !imageMetadata) {
+      return
+    }
+    const next: Record<string, boolean> = {}
+    for (const field of shownFields) {
+      if (field.kind === 'boolean') {
+        next[field.slug] = (imageMetadata.fields[field.slug] ?? []).some(
+          (value) => value === 'true'
+        )
+      }
+    }
+    booleanDrafts = next
+  })
+
+  function toggleBoolean(field: CustomField): void {
+    const next = !(booleanDrafts[field.slug] ?? false)
+    booleanDrafts = { ...booleanDrafts, [field.slug]: next }
+    void commitFields(field.slug, next ? ['true'] : []).catch(() => {})
+  }
+
+  function retryBoolean(field: CustomField): void {
+    const next = booleanDrafts[field.slug] ?? false
+    void commitFields(field.slug, next ? ['true'] : []).catch(() => {})
+  }
+
+  // Gestes du panneau sur un champ visible : renommer, masquer, supprimer.
+  async function renameShownField(field: CustomField): Promise<void> {
+    const label = prompt(`Nom du champ « ${field.label} »`, field.label)
+    if (!label || !label.trim() || label.trim() === field.label) {
+      return
+    }
+    if (
+      !BASE_SLUGS.has(field.slug) &&
+      slugify(label) !== field.slug &&
+      !confirm(
+        'Renommer ce champ mettra à jour son préfixe sur les fichiers concernés. Continuer ?'
+      )
+    ) {
+      return
+    }
+    try {
+      await onrenamefield(field.slug, label)
+    } catch (error) {
+      console.error('Champ non renommé', error)
+    }
+  }
+
+  function deleteShownField(field: CustomField): void {
+    if (!confirm(`Supprimer le champ « ${field.label} » ? Ses tags redeviendront libres.`)) {
+      return
+    }
+    ondeletefield(field.slug)
+  }
+
+  type SuggestionField = string
 
   function suggestionKey(field: SuggestionField, value: string): string {
     return `${vaultPath}\u0000${image?.id ?? ''}\u0000${field}\u0000${value}`
@@ -790,8 +857,6 @@
       console.error('Révélation dans le Finder impossible', error)
     }
   }
-
-  const typeOptions = $derived(mergeOptions(TYPE_OPTIONS, vocabulary.types))
 
   // Ouvrir le tiroir rétrécit la scène : les bornes du zoom changent, et
   // `transitionend` les corrige une fois la largeur posée. Le focus entre
@@ -1019,22 +1084,52 @@
     return () => clearTimeout(timer)
   })
 
+  // Les métadonnées traversent l'IPC en copies : comparer les références ne
+  // dit rien de leur contenu. Elles sont petites, une comparaison explicite
+  // suffit et évite de réinitialiser un brouillon pour un écho identique.
+  function sameMetadata(a: ImageMetadata, b: ImageMetadata): boolean {
+    if (
+      a.title !== b.title ||
+      a.artist !== b.artist ||
+      a.year !== b.year ||
+      a.favorite !== b.favorite ||
+      a.comment !== b.comment ||
+      a.tags.length !== b.tags.length ||
+      a.tags.some((tag, index) => tag !== b.tags[index])
+    ) {
+      return false
+    }
+    const keys = Object.keys(a.fields)
+    if (keys.length !== Object.keys(b.fields).length) {
+      return false
+    }
+    return keys.every((key) => {
+      const left = a.fields[key] ?? []
+      const right = b.fields[key] ?? []
+      return (
+        left.length === right.length &&
+        left.every((value, index) => value === right[index])
+      )
+    })
+  }
+
   // Une modification externe arrive par le catalogue : le panneau ouvert suit
   // sans relire exiftool. Les champs non modifiés se resynchronisent ; un
   // brouillon local garde sa saisie.
+  //
+  // L'écho d'une écriture locale est une copie égale mais distincte : sans ce
+  // garde-fou, l'effet se relancerait à chaque diffusion du catalogue.
   $effect(() => {
     const id = image?.id
-    if (
-      !id ||
-      !panelOpen ||
-      metadataStatus !== 'loaded' ||
-      !metadata ||
-      metadata.id !== id
-    ) {
+    if (!id || !panelOpen || metadataStatus !== 'loaded') {
       return
     }
     const fresh = catalog.get(id)
-    if (!fresh || fresh === metadata.data) {
+    if (!fresh || fresh === syncedCatalogEntry) {
+      return
+    }
+    syncedCatalogEntry = fresh
+    if (metadata?.id === id && sameMetadata(metadata.data, fresh)) {
       return
     }
     metadata = { id, data: fresh }
@@ -1236,67 +1331,104 @@
         {/if}
 
         {#key `${image.id}:${editEpoch}`}
-          <TextField
-            variant="title"
-            value={imageMetadata?.title ?? ''}
-            placeholder={metadataStatus === 'loading' ? '…' : image.name}
-            disabled={metadataStatus !== 'loaded'}
-            oncommit={(value) => commitField('title', value)}
-          />
+          {#if !fieldSchema.conventional.title.hidden}
+            <TextField
+              variant="title"
+              value={imageMetadata?.title ?? ''}
+              placeholder={metadataStatus === 'loading' ? '…' : image.name}
+              disabled={metadataStatus !== 'loaded'}
+              oncommit={(value) => commitField('title', value)}
+            />
+          {/if}
 
-          <TextField
-            label="Artiste"
-            value={imageMetadata?.artist ?? ''}
-            placeholder={metadataStatus === 'loading' ? '…' : ''}
-            disabled={metadataStatus !== 'loaded'}
-            suggestions={vocabulary.artists}
-            listId="artist-options"
-            suggestion={buildSuggestion('artist', 'artiste', artistSuggestionValue, (value) =>
-              commitField('artist', value)
-            )}
-            oncommit={(value) => commitField('artist', value)}
-          />
+          {#if !fieldSchema.conventional.artist.hidden}
+            <TextField
+              label={fieldSchema.conventional.artist.label}
+              value={imageMetadata?.artist ?? ''}
+              placeholder={metadataStatus === 'loading' ? '…' : ''}
+              disabled={metadataStatus !== 'loaded'}
+              suggestions={vocabulary.artists}
+              listId="artist-options"
+              suggestion={buildSuggestion('artist', 'artiste', artistSuggestionValue, (value) =>
+                commitField('artist', value)
+              )}
+              oncommit={(value) => commitField('artist', value)}
+            />
+          {/if}
 
-          <TextField
-            label="Collection"
-            value={imageMetadata?.collection ?? ''}
-            placeholder={metadataStatus === 'loading' ? '…' : 'Nom de la collection'}
-            disabled={metadataStatus !== 'loaded'}
-            oncommit={(value) => commitField('collection', value)}
-          />
+          {#each shownFields as field (field.slug)}
+            {#if field.kind === 'boolean'}
+              <div class="field">
+                <label class="seen">
+                  <input
+                    type="checkbox"
+                    checked={booleanDrafts[field.slug] ?? false}
+                    disabled={metadataStatus !== 'loaded'}
+                    onchange={() => toggleBoolean(field)}
+                  />
+                  {field.label}
+                </label>
+                {#if fieldFailures[field.slug]}
+                  <button type="button" class="retry" onclick={() => retryBoolean(field)}>
+                    non enregistré
+                  </button>
+                {/if}
+              </div>
+            {:else}
+              <MultiSelect
+                label={field.label}
+                values={imageMetadata?.fields[field.slug] ?? []}
+                options={fieldOptions(field)}
+                disabled={metadataStatus !== 'loaded'}
+                suggestion={buildSuggestion(
+                  field.slug,
+                  field.label.toLowerCase(),
+                  fieldSuggestionValue(field),
+                  (value) => commitFields(field.slug, [value])
+                )}
+                onchange={(values) => commitFields(field.slug, values)}
+              />
+            {/if}
+            <div class="field-actions">
+              <button type="button" onclick={() => void renameShownField(field)}>
+                Renommer
+              </button>
+              <button type="button" onclick={() => onhidefield(field.slug, true)}>
+                Masquer
+              </button>
+              <button type="button" onclick={() => deleteShownField(field)}>
+                Supprimer
+              </button>
+            </div>
+          {/each}
 
-          <MultiSelect
-            label="Type"
-            values={imageMetadata?.types ?? []}
-            options={typeOptions}
-            disabled={metadataStatus !== 'loaded'}
-            suggestion={buildSuggestion('type', 'type', typeSuggestionValue, (value) =>
-              commitList('types', [value])
-            )}
-            onchange={(values) => commitList('types', values)}
-          />
+          {#if unknownPrefixedTags.length > 0}
+            <div class="field">
+              <span class="label">Tags à transformer</span>
+              {#each unknownPrefixedTags as entry (entry.prefix)}
+                <button
+                  type="button"
+                  class="field-convert"
+                  onclick={() => onconvertfield(entry.prefix)}
+                >
+                  Transformer « {entry.tag} » en champ
+                </button>
+              {/each}
+            </div>
+          {/if}
 
-          <MultiSelect
-            label="Mouvement"
-            values={imageMetadata?.movements ?? []}
-            options={movementOptions}
-            disabled={metadataStatus !== 'loaded'}
-            suggestion={buildSuggestion('movement', 'mouvement', movementSuggestionValue, (value) =>
-              commitList('movements', [value])
-            )}
-            onchange={(values) => commitList('movements', values)}
-          />
-
-          <TextField
-            label="Année de création"
-            value={imageMetadata?.year ?? ''}
-            placeholder={metadataStatus === 'loading' ? '…' : '1888'}
-            disabled={metadataStatus !== 'loaded'}
-            suggestion={buildSuggestion('year', 'année', yearSuggestionValue, (value) =>
-              commitField('year', value)
-            )}
-            oncommit={(value) => commitField('year', value)}
-          />
+          {#if !fieldSchema.conventional.year.hidden}
+            <TextField
+              label={fieldSchema.conventional.year.label}
+              value={imageMetadata?.year ?? ''}
+              placeholder={metadataStatus === 'loading' ? '…' : '1888'}
+              disabled={metadataStatus !== 'loaded'}
+              suggestion={buildSuggestion('year', 'année', yearSuggestionValue, (value) =>
+                commitField('year', value)
+              )}
+              oncommit={(value) => commitField('year', value)}
+            />
+          {/if}
 
           <TagEditor
             tags={imageMetadata?.tags ?? []}
@@ -1309,56 +1441,39 @@
             onchange={commitTags}
           />
 
+          {#if !fieldSchema.conventional.comment.hidden}
+            <CommentField
+              value={imageMetadata?.comment ?? ''}
+              disabled={metadataStatus !== 'loaded'}
+              oncommit={(value) => commitField('comment', value)}
+            />
+          {/if}
+        {/key}
+
+        {#if !fieldSchema.conventional.favorite.hidden}
           <div class="field">
-            <label class="seen">
-              <input
-                type="checkbox"
-                checked={seenDraft}
-                disabled={metadataStatus !== 'loaded' || seenBusy}
-                onchange={(event) => void commitSeen(event.currentTarget.checked)}
-              />
-              Vu en vrai
-            </label>
-            {#if seenFailed}
+            <span class="label">{fieldSchema.conventional.favorite.label}</span>
+            {#if metadataStatus === 'loading'}
+              <p class="value empty">…</p>
+            {:else}
               <button
                 type="button"
-                class="retry"
-                onclick={() => void commitSeen(seenTarget)}
+                class="favorite-toggle"
+                class:favorite
+                aria-pressed={favorite}
+                aria-label={favorite
+                  ? 'Retirer cette œuvre des favoris'
+                  : 'Ajouter cette œuvre aux favoris'}
+                title={favorite
+                  ? 'Retirer cette œuvre des favoris'
+                  : 'Ajouter cette œuvre aux favoris'}
+                onclick={toggleFavorite}
               >
-                non enregistré
+                <Heart size={16} filled={favorite} />
               </button>
             {/if}
           </div>
-
-          <CommentField
-            value={imageMetadata?.comment ?? ''}
-            disabled={metadataStatus !== 'loaded'}
-            oncommit={(value) => commitField('comment', value)}
-          />
-        {/key}
-
-        <div class="field">
-          <span class="label">Coup de cœur</span>
-          {#if metadataStatus === 'loading'}
-            <p class="value empty">…</p>
-          {:else}
-            <button
-              type="button"
-              class="favorite-toggle"
-              class:favorite
-              aria-pressed={favorite}
-              aria-label={favorite
-                ? 'Retirer cette œuvre des favoris'
-                : 'Ajouter cette œuvre aux favoris'}
-              title={favorite
-                ? 'Retirer cette œuvre des favoris'
-                : 'Ajouter cette œuvre aux favoris'}
-              onclick={toggleFavorite}
-            >
-              <Heart size={16} filled={favorite} />
-            </button>
-          {/if}
-        </div>
+        {/if}
 
         <div class="field">
           <span class="label">Date d'ajout</span>
@@ -1704,6 +1819,37 @@
   }
 
   .seen:has(input:focus-visible) {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .field-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: -2px;
+  }
+
+  .field-actions button,
+  .field-convert {
+    align-self: flex-start;
+    padding: 0;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color var(--dur-touch) var(--ease-settle);
+  }
+
+  .field-actions button:hover,
+  .field-convert:hover {
+    color: var(--ink);
+  }
+
+  .field-actions button:focus-visible,
+  .field-convert:focus-visible {
     outline: 1px solid var(--ink);
     outline-offset: 2px;
   }

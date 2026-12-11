@@ -65,6 +65,13 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
+function isFieldMap(value: unknown): value is Record<string, string[]> {
+  if (!isRecord(value)) {
+    return false
+  }
+  return Object.values(value).every(isStringArray)
+}
+
 function isImageMetadata(value: unknown): value is ImageMetadata {
   if (!isRecord(value)) {
     return false
@@ -72,13 +79,11 @@ function isImageMetadata(value: unknown): value is ImageMetadata {
   return (
     typeof value.title === 'string' &&
     typeof value.artist === 'string' &&
-    (value.collection === undefined || typeof value.collection === 'string') &&
     typeof value.year === 'string' &&
     typeof value.favorite === 'boolean' &&
     typeof value.comment === 'string' &&
-    isStringArray(value.types) &&
-    isStringArray(value.movements) &&
-    isStringArray(value.tags)
+    isStringArray(value.tags) &&
+    isFieldMap(value.fields)
   )
 }
 
@@ -111,14 +116,13 @@ function parseStoredIndex(parsed: unknown): StoredIndex | null {
         // Une métadonnée corrompue ne doit pas coûter la date d'ajout : on
         // l'écarte et le warmup la relira.
         if (entry.metadata !== undefined && !isImageMetadata(entry.metadata)) {
+          // La métadonnée n'est plus au format courant : la retirer sans
+          // oublier de retirer la trace de remplissage, sinon le warmup
+          // croirait le fichier déjà traité et ne le relirait jamais.
           const clean = { ...entry }
           delete clean.metadata
+          delete clean.backfilled
           return clean
-        }
-        // Les index écrits avant l'ajout de Collection n'ont pas ce champ :
-        // on le complète sans jeter le cache de métadonnées.
-        if (entry.metadata !== undefined && entry.metadata.collection === undefined) {
-          return { ...entry, metadata: { ...entry.metadata, collection: '' } }
         }
         return entry
       })

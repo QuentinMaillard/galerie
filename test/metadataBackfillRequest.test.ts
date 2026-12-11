@@ -6,12 +6,11 @@ const knownId = 'a'.repeat(64)
 const empty: ImageMetadata = {
   title: '',
   artist: '',
-  collection: '',
-  types: [],
-  movements: [],
   year: '',
   tags: [],
-  favorite: false
+  favorite: false,
+  comment: '',
+  fields: {}
 }
 
 function deps(overrides: Partial<Parameters<typeof backfillMetadataFor>[1]> = {}) {

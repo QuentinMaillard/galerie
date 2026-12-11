@@ -46,12 +46,12 @@ export function bulkChanges(
     case 'artist':
       return metadata.artist.trim() === value ? null : { artist: value }
     case 'type-add':
-      return contains(metadata.types, value)
+      return contains(metadata.fields['type'] ?? [], value)
         ? null
-        : { types: [...metadata.types, value] }
+        : { fields: { type: [...(metadata.fields['type'] ?? []), value] } }
     case 'movement-add':
-      return contains(metadata.movements, value)
+      return contains(metadata.fields['mouvement'] ?? [], value)
         ? null
-        : { movements: [...metadata.movements, value] }
+        : { fields: { mouvement: [...(metadata.fields['mouvement'] ?? []), value] } }
   }
 }

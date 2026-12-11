@@ -16,23 +16,26 @@
   import ActiveChips from './ActiveChips.svelte'
   import ShortcutSheet from './ShortcutSheet.svelte'
   import SettingsSheet from './settings/SettingsSheet.svelte'
+  import FieldInvite from './settings/FieldInvite.svelte'
   import { shortcutModifier } from './shortcuts'
-  import {
-    DEFAULT_VAULT_SETTINGS,
-    normalizeImageWidth,
-    normalizeSlideSeconds
-  } from '../../shared/settings'
-  import type { VaultSettings, VaultSettingsPatch } from '../../shared/settings'
+  import { DEFAULT_VAULT_SETTINGS } from '../../shared/settings'
+  import type { VaultSettings } from '../../shared/settings'
   import { buildTimeline } from './timeline/grouping'
   import { bulkChanges } from './library/bulkEdit'
   import type { BulkAction } from './library/bulkEdit'
   import { bulkKeyAction } from './library/bulkKeys'
   import { FavoriteWriter } from './favorites/favoriteWriter'
   import { countVocabulary } from './library/counts'
+  import {
+    cloneFieldSchema,
+    defaultFieldSchema,
+    detectUnknownPrefixes
+  } from '../../shared/fields'
+  import type { FieldRename, FieldSchema } from '../../shared/fields'
   import { buildFolderOptions, folderBreadcrumb } from './library/folders'
   import type { FolderOption } from './library/folders'
   import { MOVEMENT_OPTIONS, TYPE_OPTIONS, mergeOptions } from './editing/artOptions'
-  import { hasActiveFilters } from './library/filters'
+  import { hasActiveFilters, visibleFilters } from './library/filters'
   import type { Filters } from './library/filters'
   import { drawRanks } from './library/random'
   import { keepKnownDimensions } from './library/imageEntries'
@@ -70,15 +73,19 @@
   let view = $state<'grid' | 'timeline'>('grid')
   let shortcutSheetOpen = $state(false)
   // Réglages du coffre : préférences d'affichage, jamais une donnée de l'œuvre.
-  // `settings` est l'état affiché (le curseur le bouge sans écrire), et
-  // `persistedSettings` le dernier état réellement enregistré.
+  // Ils ne changent qu'à l'enregistrement explicite de la feuille.
   let settingsOpen = $state(false)
   let settings = $state<VaultSettings>({ ...DEFAULT_VAULT_SETTINGS })
-  let persistedSettings = $state<VaultSettings>({ ...DEFAULT_VAULT_SETTINGS })
+  // Schéma des champs du coffre : noms, types et visibilités. Les valeurs,
+  // elles, restent dans les fichiers.
+  let fieldSchema = $state<FieldSchema>(defaultFieldSchema())
+  // Faux tant que le schéma du coffre ouvert n'a pas été lu : l'invite de
+  // première ouverture ne doit pas apparaître sur les valeurs par défaut.
+  let fieldSchemaReady = $state(false)
+  // Chaque changement de schéma reçoit un numéro : une réponse tardive ne doit
+  // jamais écraser un changement plus récent déjà appliqué à l'écran.
+  let fieldSchemaRevision = 0
   let settingsError = $state<string | null>(null)
-  // Une réponse d'enregistrement plus ancienne qu'une autre ne doit ni écraser
-  // l'état courant ni restaurer un réglage déjà remplacé.
-  let settingsIntents = 0
   let cacheState = $state<'idle' | 'working' | 'done' | 'failed'>('idle')
   let viewerIndex = $state<number | null>(null)
   // La visionneuse suit l'ordre de la vue qui l'a ouverte : grille ou timeline.
@@ -176,6 +183,33 @@
   })
   const context = $derived({ metadata, favorites })
   const counts = $derived(countVocabulary(images, metadata))
+  // Menus de filtre encore pertinents : un champ masqué ou supprimé disparaît
+  // aussi du haut de la galerie.
+  const filterVisibility = $derived(visibleFilters(fieldSchema))
+  // Masquer un champ abandonne son filtre en cours : la grille ne doit pas
+  // rester contrainte par un menu devenu invisible, sans moyen de l'effacer.
+  $effect(() => {
+    if (!filterVisibility.artist) artist = null
+    if (!filterVisibility.types && selectedTypes.size > 0) selectedTypes.clear()
+    if (!filterVisibility.movements && selectedMovements.size > 0) selectedMovements.clear()
+    if (!filterVisibility.favorites) favoritesOnly = false
+  })
+  // Préfixes inconnus repérés dans les tags : proposés à la conversion, jamais
+  // adoptés d'office.
+  const detectedPrefixes = $derived(
+    detectUnknownPrefixes(
+      fieldSchema,
+      [...metadata.values()].flatMap((entry) => entry.tags)
+    )
+  )
+  // L'invite de première ouverture ne s'affiche que s'il y a quelque chose à
+  // convertir : sans préfixe détecté, elle n'aurait aucune décision à prendre.
+  const showFieldInvite = $derived(
+    vault !== null &&
+      fieldSchemaReady &&
+      !fieldSchema.firstOpenDone &&
+      detectedPrefixes.length > 0
+  )
   const folderOptions: FolderOption[] = $derived(buildFolderOptions(images))
   // Un dossier renommé ou déplacé disparaît des lieux connus : le filtre ne
   // doit pas rester accroché à un chemin qui n'existe plus et vider la grille.
@@ -441,11 +475,8 @@
     }
 
     if (settingsOpen) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        settingsOpen = false
-      }
+      // La feuille des réglages capte Échap elle-même (brouillon, modale des
+      // valeurs) et ferme ce qu'il faut ; le raccourci global se retire.
       return
     }
 
@@ -632,25 +663,23 @@
     favorites.clear()
     persisted.clear()
     dismissedSuggestions.clear()
+    fieldSchemaReady = false
     clearSelection()
     clearBulkFailure()
   }
 
   function resetSettings(): void {
     settings = { ...DEFAULT_VAULT_SETTINGS }
-    persistedSettings = { ...DEFAULT_VAULT_SETTINGS }
     settingsError = null
     cacheState = 'idle'
   }
 
-  async function loadVaultSettings(vaultPath: string): Promise<void> {
-    try {
+  async function loadVaultSettings(vaultPath: string): Promise<void> {    try {
       const loaded = await window.api.getVaultSettings(vaultPath)
       if (sourceFolder !== vaultPath) {
         return
       }
       settings = loaded
-      persistedSettings = loaded
       settingsError = null
     } catch (cause) {
       // Les réglages sont une commodité : leur échec ne bloque jamais la
@@ -662,38 +691,171 @@
     }
   }
 
-  // L'interface bouge d'abord, le disque suit à la fin du geste. Un échec
-  // ramène à la dernière valeur connue plutôt que de laisser croire au succès.
-  async function saveSettings(patch: VaultSettingsPatch): Promise<void> {
+  // Le schéma ne bloque jamais la galerie : un échec retombe sur les champs de
+  // base, et les valeurs déjà écrites restent lisibles comme tags libres.
+  async function loadFieldSchema(vaultPath: string): Promise<void> {
+    try {
+      const loaded = await window.api.getFieldSchema(vaultPath)
+      if (sourceFolder !== vaultPath) {
+        return
+      }
+      fieldSchema = loaded
+      fieldSchemaReady = true
+    } catch (cause) {
+      console.error('Schéma des champs illisible', cause)
+      if (sourceFolder === vaultPath) {
+        fieldSchema = defaultFieldSchema()
+        fieldSchemaReady = true
+      }
+    }
+  }
+
+  async function applyFieldSchema(schema: FieldSchema): Promise<void> {
     const vaultPath = sourceFolder
     if (!vaultPath) {
       return
     }
-    const token = ++settingsIntents
-    settingsError = null
+    // Application immédiate : la pastille, le panneau et l'invite réagissent au
+    // clic sans attendre l'écriture du fichier. L'échec restaure l'état d'avant.
+    // La copie simple est indispensable : un proxy Svelte ne franchit pas l'IPC.
+    const payload = cloneFieldSchema(schema)
+    const previous = fieldSchema
+    const revision = ++fieldSchemaRevision
+    fieldSchema = payload
     try {
-      const saved = await window.api.setVaultSettings(vaultPath, patch)
-      if (sourceFolder !== vaultPath) {
-        return
+      const saved = await window.api.setFieldSchema(vaultPath, payload)
+      if (sourceFolder === vaultPath && revision === fieldSchemaRevision) {
+        fieldSchema = saved
       }
-      persistedSettings = saved
     } catch (cause) {
-      if (sourceFolder !== vaultPath || token !== settingsIntents) {
-        return
+      if (sourceFolder === vaultPath && revision === fieldSchemaRevision) {
+        fieldSchema = previous
       }
-      console.error('Réglage non enregistré', cause)
-      settings = persistedSettings
-      settingsError = 'Réglage non enregistré.'
+      // Le schéma est une préférence du coffre : son échec ne bloque jamais la
+      // contemplation, mais il ne doit pas passer sous silence.
+      console.error('Schéma des champs non enregistré', cause)
+      error = 'Schéma des champs non enregistré.'
     }
   }
 
-  function previewImageWidth(width: number): void {
-    settings = { ...settings, imageWidth: normalizeImageWidth(width) }
+  async function renameField(slug: string, label: string): Promise<void> {
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      throw new Error('Aucun coffre ouvert')
+    }
+    const saved = await window.api.renameField(vaultPath, slug, label)
+    if (sourceFolder === vaultPath) {
+      fieldSchema = saved
+    }
   }
 
-  function chooseSlideshow(seconds: number): void {
-    settings = { ...settings, slideshowSeconds: normalizeSlideSeconds(seconds) }
-    void saveSettings({ slideshowSeconds: seconds })
+  function setFieldHidden(slug: string, hidden: boolean): void {
+    void applyFieldSchema({
+      ...fieldSchema,
+      custom: fieldSchema.custom.map((field) =>
+        field.slug === slug ? { ...field, hidden } : field
+      )
+    })
+  }
+
+  function deleteField(slug: string): void {
+    void applyFieldSchema({
+      ...fieldSchema,
+      custom: fieldSchema.custom.filter((field) => field.slug !== slug)
+    })
+  }
+
+  function adoptField(prefix: string, label = prefix): void {
+    if (fieldSchema.custom.some((field) => field.slug === prefix)) {
+      return
+    }
+    void applyFieldSchema({
+      ...fieldSchema,
+      custom: [
+        ...fieldSchema.custom,
+        {
+          slug: prefix,
+          label,
+          kind: 'text',
+          order: fieldSchema.custom.length,
+          hidden: false
+        }
+      ]
+    })
+  }
+
+  // L'invite de première ouverture : les champs de base restent tels quels, les
+  // préfixes cochés deviennent des champs, les autres sont refusés pour de bon.
+  function closeFieldInvite(adopted: readonly string[]): void {
+    const known = new Set(fieldSchema.custom.map((field) => field.slug))
+    const added = adopted
+      .filter((prefix) => !known.has(prefix))
+      .map((prefix, index) => ({
+        slug: prefix,
+        label: prefix,
+        kind: 'text' as const,
+        order: fieldSchema.custom.length + index,
+        hidden: false
+      }))
+    const refused = detectedPrefixes.filter((prefix) => !adopted.includes(prefix))
+    void applyFieldSchema({
+      ...fieldSchema,
+      custom: [...fieldSchema.custom, ...added],
+      refusedTags: [...new Set([...fieldSchema.refusedTags, ...refused])],
+      firstOpenDone: true
+    })
+  }
+
+  // Enregistrement explicite de la feuille : les renommages d'abord (ils
+  // réécrivent les tags des fichiers), puis le schéma final et les préférences.
+  // Un renommage déjà appliqué est sauté : une reprise après panne reste sûre.
+  async function saveSettingsSheet(changes: {
+    settings: VaultSettings
+    schema: FieldSchema
+    renames: FieldRename[]
+  }): Promise<{ settings: VaultSettings; schema: FieldSchema }> {
+    const vaultPath = sourceFolder
+    if (!vaultPath) {
+      throw new Error('Aucun coffre ouvert')
+    }
+    settingsError = null
+    try {
+      let currentSchema = fieldSchema
+      for (const rename of changes.renames) {
+        const pending = currentSchema.custom.some(
+          (field) => field.slug === rename.from
+        )
+        if (!pending) {
+          continue
+        }
+        currentSchema = await window.api.renameField(
+          vaultPath,
+          rename.from,
+          rename.label
+        )
+        if (sourceFolder === vaultPath) {
+          fieldSchema = currentSchema
+        }
+      }
+      const schema = await window.api.setFieldSchema(
+        vaultPath,
+        cloneFieldSchema(changes.schema)
+      )
+      const saved = await window.api.setVaultSettings(vaultPath, {
+        slideshowSeconds: changes.settings.slideshowSeconds,
+        imageWidth: changes.settings.imageWidth
+      })
+      if (sourceFolder === vaultPath) {
+        fieldSchema = schema
+        settings = saved
+      }
+      return { settings: saved, schema }
+    } catch (cause) {
+      console.error('Réglages non enregistrés', cause)
+      settingsError =
+        cause instanceof Error ? cause.message : 'Réglages non enregistrés.'
+      throw cause
+    }
   }
 
   function openSettings(): void {
@@ -1066,6 +1228,7 @@
       // Chargés avant la grille pour que la largeur soit déjà la bonne, sans
       // reflow visible à l'arrivée des images.
       await loadVaultSettings(result.vault.path)
+      await loadFieldSchema(result.vault.path)
       images = result.images
       window.scrollTo({ top: 0 })
 
@@ -1452,6 +1615,7 @@
       showSort={view === 'grid'}
       {filters}
       {counts}
+      visibility={filterVisibility}
       folders={folderOptions}
       imageCount={images.length}
       onquery={(value) => (query = value)}
@@ -1681,6 +1845,7 @@
       images={viewerImages}
       {favorites}
       catalog={metadata}
+      {fieldSchema}
       index={viewerIndex}
       showAddedPeriod={viewerSource === 'timeline'}
       slideSeconds={settings.slideshowSeconds}
@@ -1693,6 +1858,10 @@
       onidentitychange={renameImage}
       oncurrentchange={(index) => (viewerIndex = index)}
       onsuggestiondismiss={(key) => dismissedSuggestions.add(key)}
+      onrenamefield={renameField}
+      onhidefield={setFieldHidden}
+      ondeletefield={deleteField}
+      onconvertfield={adoptField}
       onclose={closeViewer}
     />
   {/if}
@@ -1713,16 +1882,20 @@
 
 <SettingsSheet
   open={settingsOpen}
+  vaultPath={sourceFolder}
   {settings}
+  {fieldSchema}
   error={settingsError}
   {cacheState}
   inert={shortcutSheetOpen}
   onclose={() => (settingsOpen = false)}
-  onslideshow={chooseSlideshow}
-  onwidthinput={previewImageWidth}
-  onwidthcommit={(width) => void saveSettings({ imageWidth: width })}
   onrebuild={() => void rebuildCache()}
+  onsave={saveSettingsSheet}
 />
+
+{#if showFieldInvite}
+  <FieldInvite prefixes={detectedPrefixes} onclose={closeFieldInvite} />
+{/if}
 
 <ShortcutSheet open={shortcutSheetOpen} onclose={() => (shortcutSheetOpen = false)} />
 

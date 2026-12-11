@@ -5,12 +5,11 @@ export function metadata(overrides: Partial<ImageMetadata> = {}): ImageMetadata 
   return {
     title: '',
     artist: '',
-    collection: '',
-    types: [],
-    movements: [],
     year: '',
-    tags: [],
     favorite: false,
+    comment: '',
+    tags: [],
+    fields: {},
     ...overrides
   }
 }

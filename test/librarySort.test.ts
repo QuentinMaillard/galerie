@@ -57,8 +57,8 @@ describe('sortImages', () => {
       entry('empty', { addedAt: 1 })
     ]
     const data = catalog({
-      b: metadata({ types: ['Sculpture', 'Aquarelle'], movements: ['Baroque'] }),
-      a: metadata({ types: ['Dessin'], movements: ['Cubisme', 'Abstraction'] }),
+      b: metadata({ fields: { type: ['Sculpture', 'Aquarelle'], mouvement: ['Baroque'] } }),
+      a: metadata({ fields: { type: ['Dessin'], mouvement: ['Cubisme', 'Abstraction'] } }),
       empty: metadata()
     })
 

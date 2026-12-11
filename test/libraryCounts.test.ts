@@ -9,9 +9,9 @@ describe('countVocabulary', () => {
     const counts = countVocabulary(
       images,
       catalog({
-        a: metadata({ artist: 'Monet', types: ['Peinture'], tags: ['nuit', 'ciel'] }),
-        b: metadata({ artist: 'Monet', types: ['Peinture'], tags: ['nuit'] }),
-        c: metadata({ artist: 'Van Gogh', types: ['Dessin'], tags: ['ciel'] })
+        a: metadata({ artist: 'Monet', fields: { type: ['Peinture'] }, tags: ['nuit', 'ciel'] }),
+        b: metadata({ artist: 'Monet', fields: { type: ['Peinture'] }, tags: ['nuit'] }),
+        c: metadata({ artist: 'Van Gogh', fields: { type: ['Dessin'] }, tags: ['ciel'] })
       })
     )
 
@@ -34,8 +34,7 @@ describe('countVocabulary', () => {
       [entry('a')],
       catalog({
         a: metadata({
-          types: ['Peinture', 'Huile'],
-          movements: ['Impressionnisme', 'Pointillisme'],
+          fields: { type: ['Peinture', 'Huile'], mouvement: ['Impressionnisme', 'Pointillisme'] },
           tags: ['mer', 'lumière']
         })
       })
@@ -75,7 +74,7 @@ describe('countVocabulary', () => {
     const counts = countVocabulary(
       [entry('a'), entry('b')],
       catalog({
-        a: metadata({ artist: '  ', types: [''], tags: ['   ', 'nuit'] })
+        a: metadata({ artist: '  ', fields: { type: [''] }, tags: ['   ', 'nuit'] })
       })
     )
 

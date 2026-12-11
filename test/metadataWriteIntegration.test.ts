@@ -10,6 +10,7 @@ import {
   readImageMetadata,
   writeMetadata
 } from '../src/main/metadata'
+import { defaultFieldSchema } from '../src/shared/fields'
 
 // Écritures réelles sur une copie temporaire : `oeuvres/` n'est jamais touché.
 let root: string
@@ -42,27 +43,35 @@ afterAll(async () => {
 })
 
 describe('writeMetadata', () => {
-  it('écrit titre, artiste, types, mouvements, année et tags sans toucher à l’étiquette couleur', async () => {
+  it('écrit les champs conventionnés et custom sans toucher à l’étiquette couleur', async () => {
     const before = await stat(file)
 
-    await writeMetadata(file, {
-      title: 'La Tempête',
-      artist: 'Anders Zorn',
-      collection: 'Collection test',
-      types: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
-      movements: ['Romantisme', 'Japonisme'],
-      year: '1888',
-      tags: ['Mer', 'nuit', 'mer']
-    })
+    await writeMetadata(
+      file,
+      {
+        title: 'La Tempête',
+        artist: 'Anders Zorn',
+        year: '1888',
+        tags: ['Mer', 'nuit', 'mer'],
+        fields: {
+          collection: ['Collection test'],
+          type: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
+          mouvement: ['Romantisme', 'Japonisme']
+        }
+      },
+      defaultFieldSchema()
+    )
 
-    await expect(readImageMetadata(file)).resolves.toMatchObject({
+    await expect(readImageMetadata(file, defaultFieldSchema())).resolves.toMatchObject({
       title: 'La Tempête',
       artist: 'Anders Zorn',
-      collection: 'Collection test',
-      types: ['Peinture à l’huile', 'Gravure'],
-      movements: ['Romantisme', 'Japonisme'],
       year: '1888',
-      tags: ['Mer', 'nuit']
+      tags: ['Mer', 'nuit'],
+      fields: {
+        collection: ['Collection test'],
+        type: ['Peinture à l’huile', 'Gravure'],
+        mouvement: ['Romantisme', 'Japonisme']
+      }
     })
 
     const raw = (await exiftool.read(file, {
@@ -94,13 +103,18 @@ describe('writeMetadata', () => {
   })
 
   it('vide un champ sans perdre les autres', async () => {
-    await writeMetadata(file, { title: '', types: [], movements: [], year: '', tags: [] })
+    await writeMetadata(
+      file,
+      { title: '', year: '', tags: [], fields: { type: [], mouvement: [] } },
+      defaultFieldSchema()
+    )
 
-    const metadata = await readImageMetadata(file)
+    const metadata = await readImageMetadata(file, defaultFieldSchema())
     expect(metadata.title).toBe('')
     expect(metadata.tags).toEqual([])
-    expect(metadata.types).toEqual([])
-    expect(metadata.movements).toEqual([])
+    expect(metadata.fields.type).toBeUndefined()
+    expect(metadata.fields.mouvement).toBeUndefined()
+    expect(metadata.fields.collection).toEqual(['Collection test'])
     expect(metadata.year).toBe('')
     expect(metadata.artist).toBe('Anders Zorn')
   })

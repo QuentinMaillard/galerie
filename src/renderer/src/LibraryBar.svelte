@@ -4,7 +4,7 @@
   import SortSelect from './SortSelect.svelte'
   import FilterMenu from './FilterMenu.svelte'
   import type { VocabularyCounts } from './library/counts'
-  import type { Filters } from './library/filters'
+  import type { Filters, FilterVisibility } from './library/filters'
   import type { FolderOption } from './library/folders'
   import type { SortKey } from './library/sort'
 
@@ -16,6 +16,7 @@
     showSort,
     filters,
     counts,
+    visibility,
     folders,
     imageCount,
     onquery,
@@ -33,6 +34,7 @@
     showSort: boolean
     filters: Filters
     counts: VocabularyCounts
+    visibility: FilterVisibility
     folders: readonly FolderOption[]
     imageCount: number
     onquery: (value: string) => void
@@ -73,30 +75,36 @@
         onclear={() => onclear('folder')}
       />
     {/if}
-    <FilterMenu
-      label="Artiste"
-      options={counts.artists}
-      selected={filters.artist ? [filters.artist] : []}
-      multiple={false}
-      ontoggle={onartist}
-      onclear={() => onclear('artist')}
-    />
-    <FilterMenu
-      label="Type"
-      options={counts.types}
-      selected={filters.types}
-      multiple
-      ontoggle={ontype}
-      onclear={() => onclear('types')}
-    />
-    <FilterMenu
-      label="Mouvement"
-      options={counts.movements}
-      selected={filters.movements}
-      multiple
-      ontoggle={onmovement}
-      onclear={() => onclear('movements')}
-    />
+    {#if visibility.artist}
+      <FilterMenu
+        label="Artiste"
+        options={counts.artists}
+        selected={filters.artist ? [filters.artist] : []}
+        multiple={false}
+        ontoggle={onartist}
+        onclear={() => onclear('artist')}
+      />
+    {/if}
+    {#if visibility.types}
+      <FilterMenu
+        label="Type"
+        options={counts.types}
+        selected={filters.types}
+        multiple
+        ontoggle={ontype}
+        onclear={() => onclear('types')}
+      />
+    {/if}
+    {#if visibility.movements}
+      <FilterMenu
+        label="Mouvement"
+        options={counts.movements}
+        selected={filters.movements}
+        multiple
+        ontoggle={onmovement}
+        onclear={() => onclear('movements')}
+      />
+    {/if}
     <FilterMenu
       label="Tag"
       options={counts.tags}
@@ -107,17 +115,19 @@
     />
   </div>
 
-  <button
-    type="button"
-    class="favorites"
-    class:active={filters.favoritesOnly}
-    aria-pressed={filters.favoritesOnly}
-    aria-label="N’afficher que les favoris"
-    onclick={onfavoritesonly}
-  >
-    <Heart size={13} filled={filters.favoritesOnly} />
-    <span>Favoris</span>
-  </button>
+  {#if visibility.favorites}
+    <button
+      type="button"
+      class="favorites"
+      class:active={filters.favoritesOnly}
+      aria-pressed={filters.favoritesOnly}
+      aria-label="N’afficher que les favoris"
+      onclick={onfavoritesonly}
+    >
+      <Heart size={13} filled={filters.favoritesOnly} />
+      <span>Favoris</span>
+    </button>
+  {/if}
 </div>
 
 <style>

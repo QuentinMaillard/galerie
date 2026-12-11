@@ -5,12 +5,11 @@ import type { ImageMetadata } from '../src/shared/types'
 const metadata: ImageMetadata = {
   title: 'Nuit étoilée',
   artist: 'Van Gogh',
-  collection: '',
-  types: ['Peinture'],
-  movements: ['Post-impressionnisme'],
   year: '1889',
   tags: ['nuit', 'ciel'],
-  favorite: false
+  favorite: false,
+  comment: '',
+  fields: { type: ['Peinture'], mouvement: ['Post-impressionnisme'] }
 }
 
 describe('bulkChanges', () => {
@@ -38,13 +37,13 @@ describe('bulkChanges', () => {
   it('ajoute un type ou un mouvement sans doublon', () => {
     expect(bulkChanges(metadata, { kind: 'type-add', value: 'PEINTURE' })).toBeNull()
     expect(bulkChanges(metadata, { kind: 'type-add', value: 'Dessin' })).toEqual({
-      types: ['Peinture', 'Dessin']
+      fields: { type: ['Peinture', 'Dessin'] }
     })
     expect(
       bulkChanges(metadata, { kind: 'movement-add', value: 'Post-impressionnisme' })
     ).toBeNull()
     expect(bulkChanges(metadata, { kind: 'movement-add', value: 'Symbolisme' })).toEqual({
-      movements: ['Post-impressionnisme', 'Symbolisme']
+      fields: { mouvement: ['Post-impressionnisme', 'Symbolisme'] }
     })
   })
 

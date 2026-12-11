@@ -73,8 +73,8 @@ export function countVocabulary(
       return
     }
     addValue(artists, entry.artist)
-    addUniqueValues(types, entry.types)
-    addUniqueValues(movements, entry.movements)
+    addUniqueValues(types, entry.fields['type'] ?? [])
+    addUniqueValues(movements, entry.fields['mouvement'] ?? [])
     addUniqueValues(tags, entry.tags)
   })
 

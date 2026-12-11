@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { VaultStore } from './vaultStore'
 import { SettingsStore } from './settingsStore'
+import { FieldSchemaStore } from './fieldSchemaStore'
 import { rebuildThumbnailCache } from './thumbnails'
 import { scanFile, scanImagesDetailed, toImageEntry, withAddedAt } from './scanner'
 import type { ScannedImage } from './scanner'
@@ -41,6 +42,22 @@ import { VocabularyCache } from './vocabularyCache'
 import { warmCatalog } from './catalogWarmup'
 import { registerImageProtocol, registerThumbProtocol } from './protocol'
 import { IPC } from '../shared/types'
+import {
+  BASE_SLUGS,
+  MAX_LABEL_LENGTH,
+  RESERVED_SLUGS,
+  slugify
+} from '../shared/fields'
+import type { FieldSchema } from '../shared/fields'
+import { migrateFieldValues } from './fieldRename'
+import {
+  countFieldValues,
+  fieldValueError,
+  removeFieldValue,
+  replaceFieldValue
+} from '../shared/fieldValues'
+import type { FieldValue } from '../shared/fieldValues'
+import { normalizeText } from '../shared/text'
 import type { VaultSettings, VaultSettingsPatch } from '../shared/settings'
 import type {
   Vault,
@@ -50,6 +67,7 @@ import type {
   ImageCatalog,
   ImageEntry,
   ImageMetadata,
+  FieldValuesEdit,
   MetadataWriteResult,
   Vocabulary
 } from '../shared/types'
@@ -82,6 +100,7 @@ let favoriteCache: FavoriteCache | null = null
 let vocabularyCache: VocabularyCache | null = null
 let vaultStore: VaultStore | null = null
 let settingsStore: SettingsStore | null = null
+let fieldSchemaStore: FieldSchemaStore | null = null
 // Le coffre ouvert gouverne toutes les lectures et écritures. Les identifiants
 // d'œuvre sont relatifs à la racine : deux coffres peuvent porter le même id,
 // d'où la vérification du chemin à chaque demande.
@@ -118,6 +137,11 @@ function getVaultStore(): VaultStore {
 function getSettingsStore(): SettingsStore {
   settingsStore ??= new SettingsStore(join(app.getPath('userData'), 'settings.json'))
   return settingsStore
+}
+
+function getFieldSchemaStore(): FieldSchemaStore {
+  fieldSchemaStore ??= new FieldSchemaStore()
+  return fieldSchemaStore
 }
 
 // Une demande d'écriture ou de lecture porte le coffre qu'elle visait. Si
@@ -286,16 +310,16 @@ function rememberVocabulary(
   folder: string | null,
   values: {
     artist?: string
-    types?: readonly string[]
-    movements?: readonly string[]
+    fields?: Record<string, readonly string[]>
     tags?: readonly string[]
-  }
+  },
+  persist = true
 ): void {
   if (!folder) {
     return
   }
   try {
-    getVocabularyCache().remember(folder, values)
+    getVocabularyCache().remember(folder, values, persist)
   } catch (error) {
     // Le cache d'autocomplétion ne doit jamais faire échouer une lecture ni une
     // écriture de métadonnées.
@@ -342,6 +366,8 @@ async function handleWatchedUpsert(
   }
 
   let metadata: ImageMetadata | undefined
+  // Le schéma du coffre décide quels tags préfixés sont des champs.
+  const schema = getFieldSchemaStore().get(folder)
   // Un repli de lecture ne prouve pas que le backfill a réussi : le fichier
   // sera relu au prochain passage plutôt que marqué comme traité.
   let backfilled = false
@@ -350,7 +376,7 @@ async function handleWatchedUpsert(
       // Un ajout bénéficie du remplissage depuis le nom. Une modification
       // externe, elle, se contente d'être relue : l'app ne réécrit pas une
       // métadonnée que quelqu'un vient volontairement de changer.
-      const result = await writeMissingFromFilename(path)
+      const result = await writeMissingFromFilename(path, schema)
       metadata = result.metadata
       backfilled = true
       if (result.wrote) {
@@ -361,12 +387,12 @@ async function handleWatchedUpsert(
         }
       }
     } else {
-      metadata = await readImageMetadata(path)
+      metadata = await readImageMetadata(path, schema)
     }
   } catch (error) {
     console.warn(`Métadonnées non complétées : ${path}`, error)
     try {
-      metadata = await readImageMetadata(path)
+      metadata = await readImageMetadata(path, schema)
     } catch (readError) {
       // Fichier illisible : on garde ce que l'app sait déjà de l'œuvre.
       console.warn(`Métadonnées illisibles : ${path}`, readError)
@@ -504,6 +530,9 @@ async function openVaultFolder(path: string, name?: string): Promise<OpenVaultRe
   // On scanne avant de persister un nouveau coffre : un dossier illisible ne
   // doit pas laisser une entrée fautive dans la liste.
   const images = await scanFolder(path)
+  // Le schéma naît avec le coffre : il porte les noms des champs, pas leurs
+  // valeurs, et ne bloque jamais l'ouverture de la galerie.
+  getFieldSchemaStore().get(path)
   const vault = known ?? store.add(path, name ?? basename(path))
   if (known) {
     store.touch(path)
@@ -579,12 +608,13 @@ async function refreshCatalogFingerprint(
 }
 
 async function backfillAndRemember(folder: string, id: unknown): Promise<ImageMetadata> {
+  const schema = getFieldSchemaStore().get(folder)
   const { id: imageId, source, metadata, writeError } = await backfillMetadataFor(id, {
     isValidId: isValidImageId,
     sourcePath: getSourcePath,
-    read: readImageMetadata,
-    write: writeMetadata,
-    backfill: writeMissingFromFilename
+    read: (file) => readImageMetadata(file, schema),
+    write: (file, changes) => writeMetadata(file, changes, schema),
+    backfill: (file) => writeMissingFromFilename(file, schema)
   })
   if (writeError) {
     console.warn(`Remplissage depuis le nom de fichier échoué : ${imageId}`, writeError)
@@ -598,23 +628,66 @@ async function backfillAndRemember(folder: string, id: unknown): Promise<ImageMe
   return metadata
 }
 
-function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {
-  const running = catalogWarmups.get(folder)
+// Une correction de vocabulaire doit voir tout le coffre : le préchauffage peut
+// encore lire des métadonnées quand la modale s'ouvre.
+async function fieldValuesFor(folder: string, slug: string): Promise<FieldValue[]> {
+  await catalogWarmups.get(folder)?.promise
+  return countFieldValues(
+    [...getLibraryIndex().metadataMap(folder).values()].map(
+      (metadata) => metadata.fields[slug] ?? []
+    )
+  )
+}
+
+// Un changement de schéma ne modifie pas les fichiers, mais change la façon
+// dont leurs mots-clés se répartissent : le catalogue doit être relu avec le
+// nouveau schéma, sinon l'interface montrerait l'ancienne lecture jusqu'au
+// prochain redémarrage.
+async function refreshCatalogWithSchema(folder: string): Promise<void> {
+  const schema = getFieldSchemaStore().get(folder)
+  let files: ScannedImage[]
+  try {
+    files = await scanFolder(folder)
+  } catch (error) {
+    console.warn(`Catalogue non relu après changement de schéma : ${folder}`, error)
+    return
+  }
+  for (const file of files) {
+    try {
+      const metadata = await readImageMetadata(file.path, schema)
+      // Un renommage change les slugs : l'autocomplétion doit suivre sans
+      // attendre le prochain préchauffage. L'écriture est groupée à la fin.
+      rememberVocabulary(folder, metadata, false)
+      await rememberCatalogEntry(folder, file.id, file.path, metadata, true)
+      broadcastCatalog(folder, [{ id: file.id, metadata }])
+    } catch (error) {
+      console.warn(`Métadonnées non relues : ${file.path}`, error)
+    }
+  }
+  try {
+    getVocabularyCache().flush()
+  } catch (error) {
+    console.warn('Vocabulaire non enregistré', error)
+  }
+}
+
+function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]): void {  const running = catalogWarmups.get(folder)
   if (running && !running.controller.signal.aborted) {
     return
   }
   const controller = new AbortController()
+  const schema = getFieldSchemaStore().get(folder)
   let task: Promise<void>
   task = warmCatalog(
     folder,
     entries,
     {
-      read: readImageMetadata,
+      read: (file) => readImageMetadata(file, schema),
       backfill: async (file) => {
         try {
           // Lecture, calcul et écriture atomiques : une édition utilisateur
           // concurrente ne peut pas être écrasée par un état lu plus tôt.
-          const { metadata, wrote } = await writeMissingFromFilename(file.path)
+          const { metadata, wrote } = await writeMissingFromFilename(file.path, schema)
           // Une écriture change la taille du fichier : l'index doit garder
           // l'empreinte réelle, sinon le prochain scan jetterait le cache.
           if (!wrote) {
@@ -643,7 +716,7 @@ function warmCatalogInBackground(folder: string, entries: readonly IndexedFile[]
           // intact pour indexer le fichier, sans le marquer comme rempli.
           console.warn(`Remplissage depuis le nom de fichier échoué : ${file.path}`, error)
           try {
-            const metadata = await readImageMetadata(file.path)
+            const metadata = await readImageMetadata(file.path, schema)
             return { metadata, file, backfilled: false }
           } catch {
             // Même la lecture de repli échoue : le warmup ne peut rien indexer.
@@ -875,10 +948,11 @@ app.whenReady()
       changes: unknown
     ): Promise<MetadataWriteResult> => {
       const folder = requireCurrentVault(vaultPath)
+      const schema = getFieldSchemaStore().get(folder)
       const written = await writeMetadataFor(id, changes, {
         isValidId: isValidImageId,
         sourcePath: getSourcePath,
-        write: writeMetadata
+        write: (file, fields) => writeMetadata(file, fields, schema)
       })
       // Le chemin est celui résolu avant l'écriture. Le relire depuis le
       // registre après l'attente pourrait désigner un fichier homonyme du
@@ -944,6 +1018,227 @@ app.whenReady()
       // on l'attend pour ne pas proposer une autocomplétion vide.
       await catalogWarmups.get(folder)?.promise
       return getVocabularyCache().get(folder)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.getFieldSchema,
+    (_event, vaultPath: unknown): FieldSchema => {
+      const folder = requireCurrentVault(vaultPath)
+      return getFieldSchemaStore().get(folder)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.setFieldSchema,
+    async (_event, vaultPath: unknown, schema: unknown): Promise<FieldSchema> => {
+      const folder = requireCurrentVault(vaultPath)
+      // La normalisation du store remet les champs de base et écarte les slugs
+      // réservés : le renderer ne peut pas casser les invariants du schéma.
+      const saved = getFieldSchemaStore().set(folder, schema as FieldSchema)
+      // La relecture du catalogue relit chaque image avec exiftool : l'attendre
+      // ferait patienter le panneau plusieurs secondes sur un coffre fourni.
+      // Elle se poursuit en arrière-plan et diffuse ses mises à jour.
+      void refreshCatalogWithSchema(folder)
+      return saved
+    }
+  )
+
+  ipcMain.handle(
+    IPC.renameField,
+    async (
+      _event,
+      vaultPath: unknown,
+      slug: unknown,
+      label: unknown
+    ): Promise<FieldSchema> => {
+      const folder = requireCurrentVault(vaultPath)
+      if (typeof slug !== 'string' || typeof label !== 'string') {
+        throw new Error('Champ invalide')
+      }
+      const existing = getFieldSchemaStore().get(folder)
+      const field = existing.custom.find((candidate) => candidate.slug === slug)
+      if (!field) {
+        throw new Error(`Champ inconnu : ${slug}`)
+      }
+
+      const trimmed = label.trim()
+      if (!trimmed || trimmed.length > MAX_LABEL_LENGTH) {
+        throw new Error('Libellé invalide')
+      }
+      const nextSlug = slugify(trimmed)
+      if (!nextSlug || RESERVED_SLUGS.includes(nextSlug)) {
+        throw new Error('Ce nom est réservé.')
+      }
+      // Un renommage interrompu peut avoir laissé les deux préfixes dans le
+      // schéma : on le reprend au lieu de refuser.
+      const clash = existing.custom.find(
+        (candidate) => candidate.slug === nextSlug && candidate.slug !== slug
+      )
+      const resumed = clash?.label === trimmed
+      if (clash && BASE_SLUGS.has(nextSlug)) {
+        throw new Error('Ce nom est réservé.')
+      }
+      if (clash && !resumed) {
+        throw new Error('Un champ porte déjà ce nom.')
+      }
+
+      // Champ de base ou simple retouche de libellé : aucune valeur à migrer.
+      if (BASE_SLUGS.has(field.slug) || nextSlug === field.slug) {
+        return getFieldSchemaStore().set(folder, {
+          ...existing,
+          custom: existing.custom.map((candidate) =>
+            candidate.slug === slug ? { ...candidate, label: trimmed } : candidate
+          )
+        })
+      }
+
+      const renamed = { ...field, slug: nextSlug, label: trimmed }
+      const intermediate: FieldSchema = {
+        ...existing,
+        custom: [
+          ...existing.custom,
+          clash ?? { ...renamed, order: existing.custom.length }
+        ]
+      }
+      // Le schéma intermédiaire rend les deux préfixes lisibles : une panne au
+      // milieu de la migration ne transforme pas les valeurs déjà recopiées en
+      // tags libres.
+      getFieldSchemaStore().set(folder, intermediate)
+
+      try {
+        const files = (await scanFolder(folder)).map((file) => file.path)
+        await migrateFieldValues({
+          files,
+          fromSchema: existing,
+          writeSchema: intermediate,
+          fromSlug: field.slug,
+          toSlug: nextSlug,
+          read: readImageMetadata,
+          write: (file, changes, schema) => writeMetadata(file, changes, schema)
+        })
+      } catch (error) {
+        console.warn(`Migration du champ interrompue : ${slug}`, error)
+        throw error
+      }
+
+      const saved = getFieldSchemaStore().set(folder, {
+        ...existing,
+        custom: existing.custom.flatMap((candidate) => {
+          if (candidate.slug === slug) {
+            return [renamed]
+          }
+          // Un renommage repris après panne laisse les deux préfixes ; le
+          // nouveau prend la place de l'ancien, une seule fois.
+          return candidate.slug === nextSlug ? [] : [candidate]
+        })
+      })
+      await refreshCatalogWithSchema(folder)
+      return saved
+    }
+  )
+
+  ipcMain.handle(
+    IPC.getFieldValues,
+    async (_event, vaultPath: unknown, slug: unknown): Promise<FieldValue[]> => {
+      const folder = requireCurrentVault(vaultPath)
+      if (typeof slug !== 'string') {
+        throw new Error('Champ invalide')
+      }
+      const field = getFieldSchemaStore()
+        .get(folder)
+        .custom.find((candidate) => candidate.slug === slug)
+      if (!field || field.kind !== 'text') {
+        throw new Error(`Champ inconnu : ${slug}`)
+      }
+      return fieldValuesFor(folder, slug)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.editFieldValue,
+    async (
+      _event,
+      vaultPath: unknown,
+      slug: unknown,
+      from: unknown,
+      to: unknown
+    ): Promise<FieldValuesEdit> => {
+      const folder = requireCurrentVault(vaultPath)
+      if (
+        typeof slug !== 'string' ||
+        typeof from !== 'string' ||
+        (to !== null && typeof to !== 'string')
+      ) {
+        throw new Error('Valeur invalide')
+      }
+      if (!normalizeText(from)) {
+        throw new Error('Valeur invalide')
+      }
+      const schema = getFieldSchemaStore().get(folder)
+      const field = schema.custom.find((candidate) => candidate.slug === slug)
+      if (!field || field.kind !== 'text') {
+        throw new Error(`Champ inconnu : ${slug}`)
+      }
+      if (to !== null) {
+        const invalid = fieldValueError(schema, slug, to)
+        if (invalid) {
+          throw new Error(invalid)
+        }
+        // Pas de fusion silencieuse : deux orthographes qui ne diffèrent que par
+        // la casse ou les accents restent deux décisions distinctes.
+        const target = normalizeText(from)
+        const clash = (await fieldValuesFor(folder, slug)).some(
+          (value) =>
+            normalizeText(value.value) === normalizeText(to) &&
+            normalizeText(value.value) !== target
+        )
+        if (clash) {
+          throw new Error('Cette valeur existe déjà.')
+        }
+      }
+
+      let updated = 0
+      let failed = 0
+      let firstFailure: unknown = null
+      for (const [id, metadata] of getLibraryIndex().metadataMap(folder)) {
+        // L'utilisateur peut changer de coffre pendant les écritures : le
+        // registre ne décrit plus les fichiers de `folder`.
+        if (folder !== currentVaultPath) {
+          break
+        }
+        const values = metadata.fields[slug] ?? []
+        const next =
+          to === null ? removeFieldValue(values, from) : replaceFieldValue(values, from, to)
+        if (next === values) {
+          continue
+        }
+        try {
+          const path = getSourcePath(id)
+          const written = await writeMetadata(path, { fields: { [slug]: [...next] } }, schema)
+          markWrite(path)
+          await rememberCatalogEntry(folder, id, path, written, true)
+          broadcastCatalog(folder, [{ id, metadata: written }])
+          updated += 1
+        } catch (error) {
+          // Une œuvre verrouillée ne doit pas empêcher les autres : on continue
+          // et la modale signale les échecs.
+          failed += 1
+          firstFailure ??= error
+          console.warn(`Valeur non mise à jour : ${metadata.title || id}`, error)
+        }
+      }
+
+      if (updated === 0 && failed > 0) {
+        throw firstFailure
+      }
+      const values = await fieldValuesFor(folder, slug)
+      getVocabularyCache().setFieldValues(
+        folder,
+        slug,
+        values.map((value) => value.value)
+      )
+      return { updated, failed, values }
     }
   )
 

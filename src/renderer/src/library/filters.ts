@@ -1,4 +1,5 @@
 import type { ImageEntry, ImageMetadata } from '../../../shared/types'
+import type { FieldSchema } from '../../../shared/fields'
 import { isInFolder } from './folders'
 import { normalizeText } from './normalize'
 
@@ -18,6 +19,27 @@ export const EMPTY_FILTERS: Filters = {
   movements: [],
   tags: [],
   favoritesOnly: false
+}
+
+// Filtres qui gardent un sens pour le schéma courant. Un champ masqué ou
+// supprimé n'a plus de menu : cacher « Type » dans les réglages retire aussi le
+// filtre Type, qui n'aurait plus de vocabulaire distinct à montrer.
+export interface FilterVisibility {
+  artist: boolean
+  types: boolean
+  movements: boolean
+  favorites: boolean
+}
+
+export function visibleFilters(schema: FieldSchema): FilterVisibility {
+  const custom = (slug: string): boolean =>
+    schema.custom.some((field) => field.slug === slug && !field.hidden)
+  return {
+    artist: !schema.conventional.artist.hidden,
+    types: custom('type'),
+    movements: custom('mouvement'),
+    favorites: !schema.conventional.favorite.hidden
+  }
 }
 
 export function hasActiveFilters(filters: Filters): boolean {
@@ -72,8 +94,8 @@ export function matchesFilters(
     )
   }
   return (
-    matchesOneOf(metadata.types, filters.types) &&
-    matchesOneOf(metadata.movements, filters.movements) &&
+    matchesOneOf(metadata.fields['type'] ?? [], filters.types) &&
+    matchesOneOf(metadata.fields['mouvement'] ?? [], filters.movements) &&
     matchesOneOf(metadata.tags, filters.tags)
   )
 }

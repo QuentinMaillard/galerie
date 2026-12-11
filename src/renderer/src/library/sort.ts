@@ -44,9 +44,9 @@ function primaryText(
     case 'artist':
       return trimmedOrNull(metadata?.artist)
     case 'type':
-      return metadata ? firstAlphabetical(metadata.types) : null
+      return metadata ? firstAlphabetical(metadata.fields['type'] ?? []) : null
     case 'movement':
-      return metadata ? firstAlphabetical(metadata.movements) : null
+      return metadata ? firstAlphabetical(metadata.fields['mouvement'] ?? []) : null
     case 'title':
       return trimmedOrNull(visibleTitle(image, metadata))
     default:

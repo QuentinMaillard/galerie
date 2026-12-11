@@ -9,12 +9,11 @@ const file = '/tmp/Claude_Monet_Impression-Sunrise_1872.jpg'
 const empty: ImageMetadata = {
   title: '',
   artist: '',
-  collection: '',
-  types: [],
-  movements: [],
   year: '',
   tags: [],
-  favorite: false
+  favorite: false,
+  comment: '',
+  fields: {}
 }
 
 describe('missingFilenameFields', () => {

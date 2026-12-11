@@ -17,12 +17,11 @@ function metadata(artist: string, tags: string[] = []): ImageMetadata {
   return {
     title: '',
     artist,
-    collection: '',
-    types: ['Gravure'],
-    movements: ['Baroque'],
     year: '',
     tags,
-    favorite: false
+    favorite: false,
+    comment: '',
+    fields: { type: ['Gravure'], mouvement: ['Baroque'] }
   }
 }
 

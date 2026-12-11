@@ -5,12 +5,11 @@ import type { ImageEntry, ImageMetadata } from '../src/shared/types'
 const empty: ImageMetadata = {
   title: '',
   artist: '',
-  collection: '',
-  types: [],
-  movements: [],
   year: '',
   tags: [],
-  favorite: false
+  favorite: false,
+  comment: '',
+  fields: {}
 }
 
 function entry(overrides: Partial<ImageEntry> = {}): ImageEntry {

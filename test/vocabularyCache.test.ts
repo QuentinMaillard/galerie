@@ -21,8 +21,7 @@ describe('VocabularyCache', () => {
   it('part vide quand le fichier n’existe pas', () => {
     expect(new VocabularyCache(file).get('/art')).toEqual({
       artists: [],
-      types: [],
-      movements: [],
+      fields: {},
       tags: []
     })
   })
@@ -31,34 +30,46 @@ describe('VocabularyCache', () => {
     const cache = new VocabularyCache(file)
     cache.remember('/art', {
       artist: 'Zorn',
-      types: ['Gravure', 'Peinture'],
-      movements: ['Portrait', 'Baroque'],
+      fields: {
+        type: ['Gravure', 'Peinture'],
+        mouvement: ['Portrait', 'Baroque']
+      },
       tags: ['Mer', 'nuit']
     })
     cache.remember('/art', {
       artist: 'zorn',
-      types: ['gravure', 'Aquarelle'],
-      movements: ['portrait', 'Cubisme'],
+      fields: {
+        type: ['gravure', 'Aquarelle'],
+        mouvement: ['portrait', 'Cubisme']
+      },
       tags: ['mer', 'Orage']
     })
 
     const expected = {
       artists: ['Zorn'],
-      types: ['Gravure', 'Peinture', 'Aquarelle'],
-      movements: ['Portrait', 'Baroque', 'Cubisme'],
+      fields: {
+        type: ['Gravure', 'Peinture', 'Aquarelle'],
+        mouvement: ['Portrait', 'Baroque', 'Cubisme']
+      },
       tags: ['Mer', 'nuit', 'Orage']
     }
     expect(cache.get('/art')).toEqual(expected)
     expect(new VocabularyCache(file).get('/art')).toEqual(expected)
   })
 
-  it('reprend un ancien cache « genres » comme mouvements', () => {
+  it('ignore les anciennes listes types et mouvements du cache', () => {
     writeFileSync(
       file,
-      JSON.stringify({ '/art': { artists: [], genres: ['Baroque'], tags: [], warmed: false } })
+      JSON.stringify({
+        '/art': { artists: [], types: ['Ancien'], movements: ['Baroque'], tags: [], warmed: false }
+      })
     )
 
-    expect(new VocabularyCache(file).get('/art').movements).toEqual(['Baroque'])
+    expect(new VocabularyCache(file).get('/art')).toEqual({
+      artists: [],
+      fields: {},
+      tags: []
+    })
   })
 
   it('isole les dossiers', () => {
@@ -74,15 +85,13 @@ describe('VocabularyCache', () => {
     const cache = new VocabularyCache(file)
     cache.remember('/art', {
       artist: '  ',
-      types: ['', '  '],
-      movements: [''],
+      fields: { type: ['', '  '], mouvement: [] },
       tags: ['', '  ']
     })
 
     expect(cache.get('/art')).toEqual({
       artists: [],
-      types: [],
-      movements: [],
+      fields: {},
       tags: []
     })
   })
@@ -118,8 +127,7 @@ describe('VocabularyCache', () => {
 
     expect(new VocabularyCache(file).get('/art')).toEqual({
       artists: [],
-      types: [],
-      movements: [],
+      fields: {},
       tags: []
     })
     expect(warn).toHaveBeenCalled()

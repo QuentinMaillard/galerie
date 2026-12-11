@@ -1,6 +1,15 @@
 import { exiftool } from 'exiftool-vendored'
 import type { GroupedTags, WriteTags } from 'exiftool-vendored'
 import type { ImageMetadata, MetadataChanges } from '../shared/types'
+import {
+  composeKeywords,
+  EMPTY_FIELD_SCHEMA,
+  keywordBytes,
+  MAX_KEYWORD_BYTES,
+  normalizeFieldValues,
+  splitKeywords
+} from '../shared/fields'
+import type { FieldSchema } from '../shared/fields'
 import { missingFilenameFields } from './filenameBackfill'
 
 // Tags bruts d'exiftool, groupés par famille (`XMP:Title`, `IPTC:Keywords`).
@@ -8,15 +17,10 @@ import { missingFilenameFields } from './filenameBackfill'
 export type TagBag = Record<string, unknown>
 
 // Famille 0 : le préfixe `XMP:` couvre tout le namespace XMP, pas seulement
-// `XMP-dc`. Les noms retenus (Title, Creator, Type, IntellectualGenre, Date,
-// Subject, Marked) ne sont pas ambigus dans ce modèle.
+// `XMP-dc`. Les noms retenus (Title, Creator, Date, Subject, Marked) ne sont pas
+// ambigus dans ce modèle.
 const TITLE = 'XMP:Title'
 const ARTIST = 'XMP:Creator'
-// `dc:relation` est le champ texte standard le plus proche d'une appartenance
-// à une collection ; il voyage avec le fichier comme les autres champs DC.
-const COLLECTION = 'XMP:Relation'
-const TYPE = 'XMP:Type'
-const MOVEMENT = 'XMP:IntellectualGenre'
 const DATE = 'XMP:Date'
 const SUBJECT = 'XMP:Subject'
 const KEYWORDS = 'IPTC:Keywords'
@@ -80,17 +84,6 @@ function text(value: unknown): string {
   return ''
 }
 
-// Les listes Type et Mouvement sont stockées comme des listes, mais certains
-// outils peuvent les rendre en texte séparé par des points-virgules. On accepte
-// les deux formes et on fusionne sans doublon.
-function listFromText(value: unknown): string[] {
-  const sources = Array.isArray(value) ? value : [value]
-  const parts = sources.flatMap((source) =>
-    typeof source === 'string' ? source.split(';') : []
-  )
-  return mergeTags(parts)
-}
-
 // `XMP-dc:Date` est un champ date : exiftool peut le rendre en nombre, en
 // chaîne ou en objet structuré. L'app n'affiche que l'année, qui est la
 // précision utile pour une œuvre picturale.
@@ -135,24 +128,31 @@ export function mergeTags(...sources: unknown[]): string[] {
   return tags
 }
 
-export function toImageMetadata(input: TagBag | GroupedTags): ImageMetadata {
+export function toImageMetadata(
+  input: TagBag | GroupedTags,
+  schema: FieldSchema = EMPTY_FIELD_SCHEMA
+): ImageMetadata {
   // GroupedTags est une interface nominative : au-delà du typage, c'est bien un
   // dictionnaire de tags indexé par famille.
   const tags = input as TagBag
+  // Les deux familles de mots-clés sont fusionnées, puis réparties entre tags
+  // libres et champs selon le schéma du coffre.
+  const split = splitKeywords(schema, mergeTags(tags[SUBJECT], tags[KEYWORDS]))
   return {
     title: text(tags[TITLE]),
     artist: text(tags[ARTIST]),
-    collection: text(tags[COLLECTION]),
-    types: mergeTags(tags[TYPE]),
-    movements: listFromText(tags[MOVEMENT]),
     year: yearText(tags[DATE]),
-    tags: mergeTags(tags[SUBJECT], tags[KEYWORDS]),
     favorite: flag(tags[MARKED]),
-    comment: text(tags[DESCRIPTION])
+    comment: text(tags[DESCRIPTION]),
+    tags: split.tags,
+    fields: split.fields
   }
 }
 
-export async function readImageMetadata(file: string): Promise<ImageMetadata> {
+export async function readImageMetadata(
+  file: string,
+  schema: FieldSchema = EMPTY_FIELD_SCHEMA
+): Promise<ImageMetadata> {
   // `-fast` par défaut d'exiftool s'arrête avant la fin du payload : des tags
   // XMP de PNG ou de TIFF écrits après les données image seraient perdus sans
   // le moindre avertissement.
@@ -167,7 +167,7 @@ export async function readImageMetadata(file: string): Promise<ImageMetadata> {
     console.warn(`Avertissements de métadonnées : ${file}`, tags.warnings)
   }
 
-  return toImageMetadata(tags)
+  return toImageMetadata(tags, schema)
 }
 
 // Bascule le favori dans le booléen XMP standard `Marked`. Le fichier reste la
@@ -194,7 +194,11 @@ export function writeFavorite(file: string, favorite: boolean): Promise<void> {
 // propre tâche sérialisée sans réenfiler une seconde écriture.
 async function writeChanges(
   file: string,
-  changes: MetadataChanges
+  changes: MetadataChanges,
+  schema: FieldSchema,
+  // État déjà lu par l'appelant, pour ne pas relire deux fois. Absent, il est
+  // relu ici : seuls les tags et les champs en ont besoin.
+  current?: ImageMetadata
 ): Promise<ImageMetadata> {
   const tags: Record<string, unknown> = {}
 
@@ -204,30 +208,8 @@ async function writeChanges(
   if (changes.artist !== undefined) {
     tags['XMP-dc:Creator'] = changes.artist.trim() || null
   }
-  if (changes.collection !== undefined) {
-    tags['XMP-dc:Relation'] = changes.collection.trim() || null
-  }
-  if (changes.types !== undefined) {
-    const values = mergeTags(changes.types)
-    tags['XMP-dc:Type'] = values.length > 0 ? values : null
-  }
-  if (changes.movements !== undefined) {
-    // `IntellectualGenre` est une propriété simple : on y range la liste
-    // lisible séparée par des points-virgules, et la lecture la redécoupe.
-    // C'est le champ le plus proche du mouvement pour les autres outils.
-    const values = mergeTags(changes.movements)
-    tags['XMP-iptcCore:IntellectualGenre'] = values.length > 0 ? values.join('; ') : null
-  }
   if (changes.year !== undefined) {
     tags['XMP-dc:Date'] = changes.year.trim() || null
-  }
-  if (changes.tags !== undefined) {
-    const tagsValue = mergeTags(changes.tags)
-    // Les deux sources sont maintenues ensemble : le modèle de lecture les
-    // fusionne, et les outils qui ne lisent qu'IPTC ou que XMP voient la
-    // même liste.
-    tags['XMP-dc:Subject'] = tagsValue.length > 0 ? tagsValue : null
-    tags['IPTC:Keywords'] = tagsValue.length > 0 ? tagsValue : null
   }
   if (changes.comment !== undefined) {
     // Une seule description, sans version par langue : le champ vidé disparaît
@@ -235,8 +217,39 @@ async function writeChanges(
     tags['XMP-dc:Description'] = changes.comment.trim() || null
   }
 
+  if (changes.tags !== undefined || changes.fields !== undefined) {
+    const existing = current ?? (await readImageMetadata(file, schema))
+    // Les mots-clés sont reconstruits en entier : tags libres, préfixes
+    // inconnus (restés libres) et champs du schéma. Une écriture de champ ne
+    // peut donc jamais détruire un mot-clé qu'elle ne nomme pas.
+    const freeTags =
+      changes.tags !== undefined ? mergeTags(changes.tags) : existing.tags
+    if (changes.tags !== undefined) {
+      for (const tag of freeTags) {
+        if (keywordBytes(tag) > MAX_KEYWORD_BYTES) {
+          throw new Error(`Le mot-clé « ${tag} » dépasse ${MAX_KEYWORD_BYTES} octets.`)
+        }
+      }
+    }
+    const fields: Record<string, string[]> = { ...existing.fields }
+    if (changes.fields !== undefined) {
+      for (const [slug, values] of Object.entries(changes.fields)) {
+        if (!Array.isArray(values) || values.some((value) => typeof value !== 'string')) {
+          throw new Error(`Valeur de champ invalide : ${slug}`)
+        }
+        fields[slug] = normalizeFieldValues(schema, slug, values)
+      }
+    }
+    const keywords = mergeTags(composeKeywords(schema, freeTags, fields))
+    // Les deux sources sont maintenues ensemble : le modèle de lecture les
+    // fusionne, et les outils qui ne lisent qu'IPTC ou que XMP voient la
+    // même liste.
+    tags['XMP-dc:Subject'] = keywords.length > 0 ? keywords : null
+    tags['IPTC:Keywords'] = keywords.length > 0 ? keywords : null
+  }
+
   if (Object.keys(tags).length === 0) {
-    return readImageMetadata(file)
+    return current ?? (await readImageMetadata(file, schema))
   }
 
   // Les noms de groupe complets sont acceptés à l'exécution mais absents du
@@ -245,14 +258,15 @@ async function writeChanges(
 
   // Relecture dans la même tâche sérialisée : aucune écriture suivante ne
   // peut s'intercaler, et le renderer reçoit l'état réel du fichier.
-  return readImageMetadata(file)
+  return readImageMetadata(file, schema)
 }
 
 export function writeMetadata(
   file: string,
-  changes: MetadataChanges
+  changes: MetadataChanges,
+  schema: FieldSchema = EMPTY_FIELD_SCHEMA
 ): Promise<ImageMetadata> {
-  return enqueueWrite(file, () => writeChanges(file, changes))
+  return enqueueWrite(file, () => writeChanges(file, changes, schema))
 }
 
 // Complète depuis le nom de fichier les seuls champs encore vides. La lecture,
@@ -261,15 +275,16 @@ export function writeMetadata(
 // être écrasé par un état lu plus tôt. Rend l'état relu et indique si une
 // écriture a eu lieu.
 export function writeMissingFromFilename(
-  file: string
+  file: string,
+  schema: FieldSchema = EMPTY_FIELD_SCHEMA
 ): Promise<{ metadata: ImageMetadata; wrote: boolean }> {
   return enqueueWrite(file, async () => {
-    const current = await readImageMetadata(file)
+    const current = await readImageMetadata(file, schema)
     const changes = missingFilenameFields(file, current)
     if (!changes) {
       return { metadata: current, wrote: false }
     }
-    const metadata = await writeChanges(file, changes)
+    const metadata = await writeChanges(file, changes, schema, current)
     return { metadata, wrote: true }
   })
 }

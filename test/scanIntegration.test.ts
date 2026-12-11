@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { exiftool } from 'exiftool-vendored'
 import type { WriteTags } from 'exiftool-vendored'
 import { readImageMetadata, closeMetadataReader } from '../src/main/metadata'
+import { defaultFieldSchema } from '../src/shared/fields'
 import { scanImages } from '../src/main/scanner'
 import { LibraryIndex } from '../src/main/libraryIndex'
 
@@ -43,8 +44,8 @@ beforeAll(async () => {
     'XMP-dc:Type': ['Peinture à l’huile', 'Gravure'],
     'XMP-iptcCore:IntellectualGenre': 'Portrait; Baroque',
     'XMP-dc:Date': '1888',
-    'XMP-dc:Subject': ['mer', 'nuit'],
-    'IPTC:Keywords': ['mer', 'orage'],
+    'XMP-dc:Subject': ['mer', 'nuit', 'Mouvement/Portrait', 'inconnu/x'],
+    'IPTC:Keywords': ['mer', 'orage', 'Type/Gravure', 'Collection/La mer'],
     Marked: true
   } as unknown as WriteTags
 
@@ -60,23 +61,25 @@ afterAll(async () => {
 
 describe('readImageMetadata', () => {
   it('relit les champs écrits, favori compris, avec les doublons de tags fusionnés', async () => {
-    await expect(readImageMetadata(annotated)).resolves.toEqual({
+    await expect(readImageMetadata(annotated, defaultFieldSchema())).resolves.toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
-      collection: '',
-      types: ['Peinture à l’huile', 'Gravure'],
-      movements: ['Portrait', 'Baroque'],
       year: '1888',
-      tags: ['mer', 'nuit', 'orage'],
+      tags: ['mer', 'nuit', 'inconnu/x', 'orage'],
       favorite: true,
-      comment: ''
+      comment: '',
+      fields: {
+        mouvement: ['Portrait'],
+        type: ['Gravure'],
+        collection: ['La mer']
+      }
     })
   })
 
   it('lit aussi les métadonnées d’un PNG', async () => {
-    const metadata = await readImageMetadata(png)
+    const metadata = await readImageMetadata(png, defaultFieldSchema())
     expect(metadata.title).toBe('La Tempête')
-    expect(metadata.tags).toEqual(['mer', 'nuit', 'orage'])
+    expect(metadata.tags).toEqual(['mer', 'nuit', 'inconnu/x', 'orage'])
     expect(metadata.favorite).toBe(true)
   })
 })
@@ -106,6 +109,21 @@ describe('scanImages', () => {
       expect(warn).toHaveBeenCalled()
     } finally {
       warn.mockRestore()
+    }
+  })
+
+  it('ignore le dossier caché du schéma, même avec un nom d’image dedans', async () => {
+    const collection = await mkdtemp(join(tmpdir(), 'galerie-schema-'))
+    try {
+      await mkdir(join(collection, '.galerie'), { recursive: true })
+      await writeFile(join(collection, '.galerie', 'dedans.jpg'), 'pas une image')
+      await writeFile(join(collection, '.galerie', 'fields.json'), '{}')
+
+      const entries = await scanImages(collection)
+
+      expect(entries).toEqual([])
+    } finally {
+      await rm(collection, { recursive: true, force: true })
     }
   })
 

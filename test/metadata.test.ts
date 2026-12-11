@@ -7,6 +7,7 @@ import {
   writeMetadata,
   writeMissingFromFilename
 } from '../src/main/metadata'
+import { defaultFieldSchema } from '../src/shared/fields'
 import { exiftool } from 'exiftool-vendored'
 
 vi.mock('exiftool-vendored', () => ({
@@ -15,44 +16,68 @@ vi.mock('exiftool-vendored', () => ({
 
 beforeEach(() => vi.clearAllMocks())
 
+const schema = defaultFieldSchema()
+
 describe('toImageMetadata', () => {
-  it('lit les champs XMP de l’application', () => {
-    const metadata = toImageMetadata({
-      'XMP:Title': '  La Tempête  ',
-      'XMP:Creator': 'Anders Zorn',
-      'XMP:Relation': '  Collection de la mer  ',
-      'XMP:Type': ['Peinture à l’huile', 'Gravure'],
-      'XMP:IntellectualGenre': 'Impressionnisme; Japonisme',
-      'XMP:Date': [1888],
-      'XMP:Subject': ['mer', 'nuit'],
-      'XMP:Marked': true,
-      'XMP:Description': '  Une mer démontée  '
-    })
+  it('lit les champs conventionnés et répartit les mots-clés selon le schéma', () => {
+    const metadata = toImageMetadata(
+      {
+        'XMP:Title': '  La Tempête  ',
+        'XMP:Creator': 'Anders Zorn',
+        'XMP:Date': [1888],
+        'XMP:Subject': [
+          'mer',
+          'nuit',
+          'Mouvement/Impressionnisme',
+          'Collection/Collection de la mer',
+          'Inconnu/Valeur'
+        ],
+        'IPTC:Keywords': ['mer', 'Type/Peinture à l’huile'],
+        'XMP:Marked': true,
+        'XMP:Description': '  Une mer démontée  '
+      },
+      schema
+    )
 
     expect(metadata).toEqual({
       title: 'La Tempête',
       artist: 'Anders Zorn',
-      collection: 'Collection de la mer',
-      types: ['Peinture à l’huile', 'Gravure'],
-      movements: ['Impressionnisme', 'Japonisme'],
       year: '1888',
-      tags: ['mer', 'nuit'],
       favorite: true,
-      comment: 'Une mer démontée'
+      comment: 'Une mer démontée',
+      tags: ['mer', 'nuit', 'Inconnu/Valeur'],
+      fields: {
+        collection: ['Collection de la mer'],
+        mouvement: ['Impressionnisme'],
+        type: ['Peinture à l’huile']
+      }
     })
+  })
+
+  it('laisse un préfixe inconnu en tag libre et ignore les anciennes propriétés', () => {
+    const metadata = toImageMetadata(
+      {
+        'XMP:Relation': 'Ancienne collection',
+        'XMP:Type': ['Ancien type'],
+        'XMP:IntellectualGenre': 'Ancien mouvement',
+        'XMP:Subject': ['Inconnu/Non déclaré']
+      },
+      schema
+    )
+
+    expect(metadata.fields).toEqual({})
+    expect(metadata.tags).toEqual(['Inconnu/Non déclaré'])
   })
 
   it('laisse vides les champs absents', () => {
     expect(toImageMetadata({})).toEqual({
       title: '',
       artist: '',
-      collection: '',
-      types: [],
-      movements: [],
       year: '',
-      tags: [],
       favorite: false,
-      comment: ''
+      comment: '',
+      tags: [],
+      fields: {}
     })
   })
 
@@ -79,6 +104,14 @@ describe('toImageMetadata', () => {
     expect(toImageMetadata({ 'XMP:Marked': false }).favorite).toBe(false)
     expect(toImageMetadata({ 'XMP:Marked': 'non' }).favorite).toBe(false)
     expect(toImageMetadata({ 'XMP:Label': 'favori' }).favorite).toBe(false)
+  })
+
+  it('lit un booléen vrai et ignore faux ou une valeur inconnue', () => {
+    expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/true'] }, schema).fields).toEqual({
+      'vu-en-vrai': ['true']
+    })
+    expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/false'] }, schema).fields).toEqual({})
+    expect(toImageMetadata({ 'XMP:Subject': ['vu-en-vrai/peut-être'] }, schema).fields).toEqual({})
   })
 })
 
@@ -174,25 +207,17 @@ describe('writeMetadata', () => {
     )
   })
 
-  it('écrit artiste, collection, types, mouvements et année dans leurs groupes respectifs', async () => {
+  it('écrit artiste, année et commentaire dans leurs groupes respectifs', async () => {
     vi.mocked(exiftool.write).mockResolvedValue({} as never)
 
-    await writeMetadata(file, {
-      artist: 'Zorn',
-      collection: '  Collection de la mer  ',
-      types: ['Peinture à l’huile', 'Gravure', 'peinture à l’huile'],
-      movements: ['Impressionnisme', 'Japonisme'],
-      year: '1888'
-    })
+    await writeMetadata(file, { artist: 'Zorn', year: '1888', comment: 'Vue à Orsay' })
 
     expect(exiftool.write).toHaveBeenCalledWith(
       file,
       {
         'XMP-dc:Creator': 'Zorn',
-        'XMP-dc:Relation': 'Collection de la mer',
-        'XMP-dc:Type': ['Peinture à l’huile', 'Gravure'],
-        'XMP-iptcCore:IntellectualGenre': 'Impressionnisme; Japonisme',
-        'XMP-dc:Date': '1888'
+        'XMP-dc:Date': '1888',
+        'XMP-dc:Description': 'Vue à Orsay'
       },
       { writeArgs: ['-overwrite_original', '-P'] }
     )
@@ -210,16 +235,89 @@ describe('writeMetadata', () => {
     )
   })
 
-  it('écrit le commentaire dans XMP-dc:Description', async () => {
+  it('écrit un champ custom en tag préfixé et conserve les tags libres inconnus', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({
+      'XMP:Subject': ['mer', 'Inconnu/X', 'Collection/Ancienne'],
+      'IPTC:Keywords': ['mer']
+    } as never)
     vi.mocked(exiftool.write).mockResolvedValue({} as never)
 
-    await writeMetadata(file, { comment: '  Vue à Orsay  ' })
+    await writeMetadata(file, { fields: { mouvement: ['Impressionnisme'] } }, schema)
 
+    const expected = [
+      'mer',
+      'Inconnu/X',
+      'collection/Ancienne',
+      'mouvement/Impressionnisme'
+    ]
     expect(exiftool.write).toHaveBeenCalledWith(
       file,
-      { 'XMP-dc:Description': 'Vue à Orsay' },
+      { 'XMP-dc:Subject': expected, 'IPTC:Keywords': expected },
       { writeArgs: ['-overwrite_original', '-P'] }
     )
+  })
+
+  it('retire le tag du champ vidé sans toucher aux autres', async () => {
+    vi.mocked(exiftool.read).mockResolvedValue({
+      'XMP:Subject': ['mer', 'mouvement/Impressionnisme', 'type/Huile'],
+      'IPTC:Keywords': []
+    } as never)
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { fields: { mouvement: [] } }, schema)
+
+    const expected = ['mer', 'type/Huile']
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Subject': expected, 'IPTC:Keywords': expected },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('pose true et retire le booléen, sans jamais écrire false', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await writeMetadata(file, { fields: { 'vu-en-vrai': ['true'] } }, schema)
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Subject': ['vu-en-vrai/true'], 'IPTC:Keywords': ['vu-en-vrai/true'] },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+
+    vi.mocked(exiftool.write).mockClear()
+    await writeMetadata(file, { fields: { 'vu-en-vrai': ['false'] } }, schema)
+    expect(exiftool.write).toHaveBeenCalledWith(
+      file,
+      { 'XMP-dc:Subject': null, 'IPTC:Keywords': null },
+      { writeArgs: ['-overwrite_original', '-P'] }
+    )
+  })
+
+  it('refuse un mot-clé qui dépasserait 64 octets', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await expect(
+      writeMetadata(file, { fields: { mouvement: ['a'.repeat(60)] } }, schema)
+    ).rejects.toThrow(/dépasse 64 octets/)
+    expect(exiftool.write).not.toHaveBeenCalled()
+  })
+
+  it('refuse un tag libre qui dépasserait 64 octets', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await expect(
+      writeMetadata(file, { tags: ['a'.repeat(65)] })
+    ).rejects.toThrow(/dépasse 64 octets/)
+    expect(exiftool.write).not.toHaveBeenCalled()
+  })
+
+  it('refuse un champ absent du schéma', async () => {
+    vi.mocked(exiftool.write).mockResolvedValue({} as never)
+
+    await expect(
+      writeMetadata(file, { fields: { inconnu: ['valeur'] } }, schema)
+    ).rejects.toThrow(/Champ inconnu/)
+    expect(exiftool.write).not.toHaveBeenCalled()
   })
 
   it('supprime les propriétés quand un champ est vidé', async () => {
@@ -228,9 +326,6 @@ describe('writeMetadata', () => {
     await writeMetadata(file, {
       title: '',
       artist: '   ',
-      collection: '   ',
-      types: [],
-      movements: [],
       year: '  ',
       tags: [],
       comment: '   '
@@ -241,9 +336,6 @@ describe('writeMetadata', () => {
       {
         'XMP-dc:Title': null,
         'XMP-dc:Creator': null,
-        'XMP-dc:Relation': null,
-        'XMP-dc:Type': null,
-        'XMP-iptcCore:IntellectualGenre': null,
         'XMP-dc:Date': null,
         'XMP-dc:Subject': null,
         'IPTC:Keywords': null,
