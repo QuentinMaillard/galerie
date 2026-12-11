@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Livrée
 top_prio: false
 depends_on:
   - "[[27-Refacto • Les champs structurés deviennent des tags préfixés]]"

@@ -1,5 +1,5 @@
 ---
-status: À vérifier
+status: Livrée
 top_prio: false
 depends_on:
   - "[[13-Feature • Réglages]]"

@@ -1,2 +1,3 @@
 - Liens entre peintures comme dans obsidian
 - Pouvoir creer moodboards à partir d'un tag, une collection sauvegardée selon un critère en somme, avec une vue canva pour disposer les oeuvres à sa guise
+- Ce szrait cool si ma galerie avait une fonction pour montrer à ses potes sa colec via un lien

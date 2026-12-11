@@ -37,6 +37,8 @@ views:
       - epic
       - file.ctime
     sort:
+      - property: epic
+        direction: ASC
       - property: top_prio
         direction: DESC
       - property: file.name
